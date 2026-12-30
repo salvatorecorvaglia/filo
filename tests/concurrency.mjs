@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, randomBytes } from "node:crypto";
+import test from "node:test";
 import postgres from "postgres";
 
 assert.match(process.env.PGDATABASE, /^release_restored_\d+$/);
@@ -78,3 +79,8 @@ const task = board.tasks.find((t) => t.num === 500);
 assert.equal(task.title, `Winner ${results.indexOf(200)}`);
 assert.equal(task.version, 2);
 console.log("Concurrent edit checks passed");
+await test("BUG-03 title-only edit preserves description", {
+  todo: "Phase 1",
+}, () => {
+  assert.equal(task.description, "Example description");
+});

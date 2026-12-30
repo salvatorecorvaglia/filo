@@ -6,7 +6,7 @@ import postgres from "postgres";
 const db = postgres();
 const sid = randomBytes(32).toString("hex");
 const [project] = await db`select id from projects`;
-await db`insert into sessions(token,account) select ${createHash("sha256").update(sid).digest("hex")},id from accounts`;
+await db`insert into sessions(token,account) select ${createHash("sha256").update(sid).digest("hex")},id from accounts where email='owner@example.org'`;
 await db.end();
 const url = `http://127.0.0.1:3000/api/v1/projects/${project.id}`;
 async function measure(params) {

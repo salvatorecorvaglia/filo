@@ -5,6 +5,9 @@
   "scripts": {
     "build": "tsc && vite build apps/web",
     "start": "node apps/server/main.ts",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include='apps/*.ts' --test tests/contracts.test.mjs",
+    "test:regression": "node --test tests/regression.mjs",
+    "test:baseline": "sh tests/baseline.sh",
     "test:browser": "node tests/browser.mjs",
     "format": "biome format --write .",
     "lint": "biome lint .",
