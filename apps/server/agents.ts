@@ -3,10 +3,10 @@ import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import { z } from "zod";
 import { profile, result, suggestion } from "../agents.ts";
-import { allowed } from "../config.ts";
 import { configOf, validateValues } from "./customize.ts";
 import { plan, recordBurn } from "./planning.ts";
 import { chat, encrypt, fail, provider } from "./provider.ts";
+import { checkTransition } from "./workflow.ts";
 
 type Tx = postgres.TransactionSql;
 type Row = postgres.Row;
@@ -59,14 +59,9 @@ async function transition(
   claim = false,
 ) {
   const config = configOf(p);
-  const column = config.columns.find((c) => c.id === status);
-  if (!column || !allowed(config, t.status, status))
-    fail("Workflow blocks this move.");
-  await validateValues(tx, p.id, config, {}, t.extras);
+  const { column } = await checkTransition(tx, p.id, config, t, status, false);
   const [lane] =
-    await tx`select count(*)::int total,coalesce(max(position),0)+1 pos from tasks where project=${p.id} and status=${status} and not archived`;
-  if (t.status !== status && column.limit && lane.total >= column.limit)
-    fail("WIP limit reached.");
+    await tx`select coalesce(max(position),0)+1 pos from tasks where project=${p.id} and status=${status} and not archived`;
   const [next] =
     await tx`update tasks set status=${status},assignee=${claim ? actor : t.assignee},position=${t.status === status ? t.position : lane.pos},version=version+1 where project=${p.id} and num=${t.num} returning *`;
   await activity(
@@ -132,8 +127,6 @@ export async function assigned(
   previous?: string,
   comment?: string,
 ) {
-  if (!comment)
-    await tx`update runs set state='failed',error='Task changed',updated=now(),lease=null where project=${p.id} and num=${num} and state in ('queued','working')`;
   const [t] =
     await tx`select * from tasks where project=${p.id} and num=${num}`;
   if (t.archived || t.complete) return;
@@ -183,6 +176,8 @@ async function submit(
     if (r.mode === "BDD" && !output.scenarios.length)
       fail("Missing BDD scenarios.");
     if (task.assignee === r.agent) {
+      // Resolve this run before its own transition invalidates the old task version.
+      await tx`update runs set state='review' where id=${r.id}`;
       version = (await transition(tx, p, task, "Review", r.agent)).version;
     }
     await activity(tx, p.id, r.num, r.agent, output.summary);
@@ -220,7 +215,7 @@ async function decide(
       if (selection && selection.length !== items.length)
         fail("Only proposed tasks can be approved.");
       await tx`update runs set output=${JSON.stringify({ ...r.output, accepted: items.map((t: Row) => t.num) })} where id=${r.id}`;
-      await plan(tx, p.id, actor, {
+      await plan(tx, p, actor, {
         type: "assign",
         to: r.sprint,
         items,
@@ -326,15 +321,25 @@ export async function agentCommand(
     if (!lead && ["save", "token", "plan"].includes(a.action))
       fail("Project lead required.", 403);
     if (a.action === "configure") {
-      const { key, ...values } = a.settings;
+      const { key, removeKey, ...values } = a.settings;
       if (
         (
           await tx`select 1 from runs where project=${id} and state in ('working','queued')`
         ).length
       )
         fail("Finish or cancel active runs first.");
+      if (removeKey && key) fail("Choose either replacement or removal.", 400);
+      const [old] =
+        await tx`select endpoint,secret from providers where project=${id}`;
+      if (old?.secret && old.endpoint !== values.endpoint && !key && !removeKey)
+        fail("Replace or remove the saved key when changing the endpoint.");
+      const secret = removeKey
+        ? null
+        : key
+          ? encrypt(key)
+          : (old?.secret ?? null);
       await tx`delete from providers where project=${id}`;
-      await tx`insert into providers ${tx({ ...values, project: id, secret: encrypt(key) })}`;
+      await tx`insert into providers ${tx({ ...values, project: id, secret })}`;
     } else if (a.action === "pause") {
       await tx`update organization set paused=${a.paused}`;
       if (a.paused) {
@@ -487,8 +492,13 @@ export function externalAPI(app: FastifyInstance, db: postgres.Sql) {
         }
         const a = external.parse(req.body);
         const [prior] =
-          await tx`select response from agent_requests where agent=${agent.id} and request=${a.request}`;
-        if (prior) return prior.response;
+          await tx`select response,payload_hash from agent_requests where agent=${agent.id} and request=${a.request}`;
+        const fingerprint = hash(JSON.stringify(a));
+        if (prior) {
+          if (prior.payload_hash !== fingerprint)
+            fail("Request ID already used. Refresh before retrying.");
+          return prior.response;
+        }
         let response: Row = { ok: true };
         if (a.action === "claim") {
           const task = await taskAt(tx, p, a.num, a.version);
@@ -505,12 +515,13 @@ export function externalAPI(app: FastifyInstance, db: postgres.Sql) {
             await notify(tx, p.id);
           } else await submit(tx, p, r, a.output);
         }
-        await tx`insert into agent_requests values(${agent.id},${a.request},${JSON.stringify(response)})`;
+        await tx`insert into agent_requests(agent,request,response,payload_hash) values(${agent.id},${a.request},${JSON.stringify(response)},${fingerprint})`;
         return response;
       });
     },
   });
 }
+const shutdown = Symbol("worker shutdown");
 async function execute(db: postgres.Sql, r: Row) {
   const ctrl = new AbortController();
   controllers.set(r.id, ctrl);
@@ -588,25 +599,28 @@ async function execute(db: postgres.Sql, r: Row) {
             : "Model unavailable, timed out or credentials invalid";
     await db.begin(async (tx) => {
       await lock(tx, r.project);
-      await tx`update runs set state=case when attempts<=${r.retries} and ${!failure.statusCode} then 'queued' else 'failed' end,error=${error},updated=now(),lease=null where id=${r.id} and lease=${r.lease}`;
+      if (ctrl.signal.reason === shutdown) {
+        await tx`update runs set state='queued',lease=null,updated=now(),attempts=greatest(0,attempts-1) where id=${r.id} and lease=${r.lease} and state='working'`;
+      } else
+        await tx`update runs set state=case when attempts<=${r.retries} and ${!failure.statusCode} then 'queued' else 'failed' end,error=${error},updated=now(),lease=null where id=${r.id} and lease=${r.lease}`;
       await notify(tx, r.project);
     });
   } finally {
     controllers.delete(r.id);
   }
 }
-export function startWorker(db: postgres.Sql) {
-  let polling = false;
+export async function startWorker(db: postgres.Sql) {
+  const { unlisten } = await db.listen("filo_abort", (id) =>
+    controllers.get(id)?.abort(),
+  );
+  let polling: Promise<void> | undefined;
+  const running = new Set<Promise<void>>();
+  let cursor: { position: number; num: number; project: string } | undefined;
   async function poll() {
-    if (polling) return;
-    polling = true;
     try {
       const run = await db.begin(async (tx) => {
         if (!(await tx`select pg_try_advisory_xact_lock(4313) ok`)[0].ok)
           return;
-        const stale =
-          await tx`update runs r set state='failed',error='Task changed',updated=now(),lease=null from tasks t where r.project=t.project and r.num=t.num and r.state in ('queued','working') and r.version<>t.version returning r.project`;
-        for (const row of stale) await notify(tx, row.project);
         const expired =
           await tx`update runs set state='failed',error='Run expired',lease=null,updated=now() where state='working' and updated<now()-case when lease is null then interval '1 hour' else interval '5 minutes' end returning project`;
         for (const r of expired) await notify(tx, r.project);
@@ -621,8 +635,15 @@ export function startWorker(db: postgres.Sql) {
           return { ...r, retries: next.retries };
         }
         const [candidate] =
-          await tx`select a.*,t.num,t.version from agents a join providers p on p.project=a.project join tasks t on t.project=a.project where a.enabled and a.mode in ('BDD','Refinement') and trigger_mode='Ready queue' and not t.archived and t.status='Ready' and (select doing=0 or doing>(select count(*) from tasks w where w.project=t.project and w.status='In progress' and not archived) from projects where id=t.project) and t.assignee is null and lower(t.labels)~'(^|,)[[:space:]]*agent-ready[[:space:]]*(,|$)' and not exists(select 1 from runs r where r.project=a.project and ((r.num=t.num and r.state='review' and r.version=t.version) or ((r.num=t.num or r.agent=a.id) and r.state in ('queued','working')))) order by t.position,t.num limit 1`;
+          await tx`select a.*,t.num,t.version,t.position from agents a join providers p on p.project=a.project join tasks t on t.project=a.project where a.enabled and a.mode in ('BDD','Refinement') and trigger_mode='Ready queue' and not t.archived and t.status='Ready' and (select doing=0 or doing>(select count(*) from tasks w where w.project=t.project and w.status='In progress' and not archived) from projects where id=t.project) and t.assignee is null and lower(t.labels)~'(^|,)[[:space:]]*agent-ready[[:space:]]*(,|$)' and not exists(select 1 from runs r where r.project=a.project and ((r.num=t.num and r.state='review' and r.version=t.version) or ((r.num=t.num or r.agent=a.id) and r.state in ('queued','working')))) ${cursor ? tx`and (t.position,t.num,t.project) > (${cursor.position},${cursor.num},${cursor.project}::uuid)` : tx``} order by t.position,t.num,t.project,a.id limit 1`;
+        // Resume after an invalid card on the next poll. Wrap at the end.
+        cursor = undefined;
         if (candidate) {
+          cursor = {
+            position: candidate.position,
+            num: candidate.num,
+            project: candidate.project,
+          };
           const p = await lock(tx, candidate.project);
           const [current] =
             await tx`select * from agents where id=${candidate.id} and enabled and trigger_mode='Ready queue'`;
@@ -636,19 +657,33 @@ export function startWorker(db: postgres.Sql) {
             undefined,
             true,
           );
+          cursor = undefined;
         }
       });
-      if (run)
-        void execute(db, run).catch(() =>
+      if (run) {
+        const execution = execute(db, run).catch(() =>
           console.error("Agent execution failed"),
         );
+        running.add(execution);
+        void execution.finally(() => running.delete(execution));
+      }
     } catch (e) {
       const failure = e as { statusCode?: number; code?: string };
       if (!failure.statusCode)
         console.error("Agent worker error", failure.code);
-    } finally {
-      polling = false;
     }
   }
-  setInterval(poll, 1000).unref();
+  const timer = setInterval(() => {
+    if (!polling)
+      polling = poll().finally(() => {
+        polling = undefined;
+      });
+  }, 1000).unref();
+  return async () => {
+    clearInterval(timer);
+    await polling;
+    for (const ctrl of controllers.values()) ctrl.abort(shutdown);
+    await Promise.all(running);
+    await unlisten();
+  };
 }

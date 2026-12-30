@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type postgres from "postgres";
-export const version = 7;
+export const version = 8;
 export async function migrate(db: postgres.Sql, rolePassword?: string) {
   await db.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4312)`;

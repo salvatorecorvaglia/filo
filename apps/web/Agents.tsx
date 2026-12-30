@@ -406,6 +406,7 @@ export function Team(props: Props) {
                   action: "configure",
                   settings: {
                     ...v,
+                    removeKey: !!v.removeKey,
                     workers: Number(v.workers),
                     timeout: Number(v.timeout),
                     retries: Number(v.retries),
@@ -438,10 +439,16 @@ export function Team(props: Props) {
             <label>
               API key{" "}
               {provider?.has_key
-                ? "· Re-enter to keep it. Blank removes it."
+                ? "· Leave blank to keep the saved key."
                 : "· Optional"}
               <input name="key" type="password" autoComplete="new-password" />
             </label>
+            {provider?.has_key && (
+              <label>
+                <input type="checkbox" name="removeKey" />
+                Remove saved key
+              </label>
+            )}
             <div className="line">
               {(["workers", "timeout", "retries"] as const).map((k, i) => (
                 <label key={k}>

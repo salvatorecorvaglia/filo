@@ -16,6 +16,10 @@ export const server = http
       return;
     }
     const input = JSON.parse(messages[1].content);
+    if (input.task?.title === "Shutdown probe") {
+      server.emit("probe");
+      return;
+    }
     if (input.task?.title === "Slow")
       await new Promise((r) => setTimeout(r, 1600));
     const result = input.candidates

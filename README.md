@@ -38,6 +38,12 @@ To serve Filo over HTTPS, adapt the [Caddyfile](deploy/Caddyfile) on the host. S
 
 For model-backed agents, configure a model name, a base URL reachable from the app container, and an API key if required. Filo appends `/chat/completions` to the base URL. For example, enter `https://provider.example/v1` for an OpenAI-compatible endpoint at `https://provider.example/v1/chat/completions`.
 
+When editing a provider, leave the key blank to retain the saved credential. To clear it, select **Remove saved key**. Changing the endpoint requires replacing or explicitly removing any existing key.
+
+### External agent retries
+
+Use a fresh request UUID for each operation. Retry with the same UUID and payload to receive the original response. Reusing an ID with different content returns HTTP 409. Migration 008 cannot reconstruct payloads for older requests, so those IDs also return 409. Refresh the work list and verify the prior operation before issuing another request.
+
 ## Backups and recovery
 
 With the stack running, create a database dump before upgrading. The script prints the file path and defaults to the `backups/` directory.

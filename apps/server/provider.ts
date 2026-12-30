@@ -10,6 +10,7 @@ export const provider = z.strictObject({
     return !u.username && !u.password && !u.search && !u.hash;
   }, "Use a base URL without credentials or query parameters"),
   model: z.string().trim().min(1).max(160),
+  removeKey: z.boolean().default(false),
   key: z.string().max(4096).default(""),
   timeout: z.int().min(3).max(180),
   workers: z.int().min(1).max(8),
@@ -71,7 +72,10 @@ export async function chat(
       }),
     },
   );
-  if (!response.ok) throw Error(`Provider HTTP ${response.status}`);
+  if (!response.ok) {
+    await response.body?.cancel();
+    throw Error(`Provider HTTP ${response.status}`);
+  }
   const reader = response.body?.getReader();
   if (!reader) throw Error("Missing response body");
   let size = 0;

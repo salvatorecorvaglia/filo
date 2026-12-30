@@ -1,5 +1,7 @@
 import assert from "node:assert/strict";
+import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
+import postgres from "postgres";
 import { personas } from "../apps/agents.ts";
 import { server } from "./mock.mjs";
 
@@ -64,6 +66,17 @@ const settings = {
   workers: 2,
 };
 await agent({ action: "configure", settings });
+await agent({
+  action: "configure",
+  settings: { ...settings, key: "", timeout: 6 },
+});
+await agent(
+  {
+    action: "configure",
+    settings: { ...settings, endpoint: "http://localhost:5555/v1", key: "" },
+  },
+  409,
+);
 await agent({ action: "test" });
 for (const p of [
   ...personas,
@@ -122,6 +135,7 @@ const claim = {
 // Retrying a claim while the first request is in flight must create one run.
 const [r, retry] = await Promise.all([work(token, claim), work(token, claim)]);
 assert.deepEqual(retry, r);
+await work(token, { ...claim, version: 2 }, 409);
 assert.equal(
   (await call(path)).runs.filter((run) => run.num === ext).length,
   1,
@@ -193,6 +207,27 @@ await work(token, {
   output: { summary: "Ready for review" },
 });
 assert.equal((await getTask(ext)).status, "Review");
+for (const kind of ["move", "assign"]) {
+  const num = await card({ title: kind, labels: "agent-ready" });
+  const run = await work(token, {
+    ...claim,
+    num,
+    request: crypto.randomUUID(),
+  });
+  const item = { num, version: run.version };
+  if (kind === "move")
+    await call(path, { type: "move", ...item, status: "Ready", before: null });
+  else
+    await call(`${path}/planning`, {
+      type: "assign",
+      to: sprint,
+      items: [item],
+    });
+  assert.equal(
+    (await call(path)).runs.find((v) => v.id === run.id).state,
+    "failed",
+  );
+}
 await agent({ action: "token", agent: bot.id, revoke: true });
 await work(token, undefined, 401);
 await agent({ action: "pause", paused: true });
@@ -212,15 +247,40 @@ await call(path, {
 });
 await waitFor((r) => r.num === outdated, "failed");
 assert.equal((await getTask(outdated)).title, "Changed by human");
+const blocked = await card({ title: "Missing field", labels: "agent-ready" });
+const beforeQueue = await call(path);
+const requiredId = crypto.randomUUID();
+const field = {
+  id: requiredId,
+  name: "Required",
+  kind: "Text",
+  required: true,
+  archived: false,
+  options: "",
+};
+await call(`${path}/settings`, {
+  revision: beforeQueue.revision,
+  settings: { ...beforeQueue.settings, fields: [field] },
+});
 await agent({
   action: "save",
   profile: { ...ada, trigger_mode: "Ready queue" },
 });
-const auto = await card({ title: "Eligible", labels: "UX, agent-ready" });
+const auto = await card({
+  title: "Eligible",
+  extras: { [requiredId]: "present" },
+  labels: "UX, agent-ready",
+});
 const picked = await waitFor((r) => r.num === auto);
 assert.equal((await getTask(auto)).assignee, ada.id);
 await agent({ action: "reject", run: picked.id });
+assert.equal((await getTask(blocked)).assignee, null);
 await agent({ action: "save", profile: ada });
+const afterQueue = await call(path);
+await call(`${path}/settings`, {
+  revision: afterQueue.revision,
+  settings: { ...afterQueue.settings, fields: [{ ...field, required: false }] },
+});
 await agent({
   action: "configure",
   settings: { ...settings, model: "offline" },
@@ -229,6 +289,37 @@ const failed = await card({ title: "Retry", assignee: ada.id });
 const failure = await waitFor((r) => r.num === failed, "failed");
 assert.match(failure.error, /503/);
 assert.equal((await getTask(failed)).title, "Retry");
+await agent({
+  action: "configure",
+  settings: { ...settings, key: "", removeKey: true },
+});
+assert.equal((await call(path)).provider.has_key, false);
+if (!process.env.FILO_TEST_ENDPOINT && process.argv[2]) {
+  assert.match(process.env.PGDATABASE, /^test_\d+$/);
+  await agent({ action: "configure", settings });
+  const started = once(server, "probe", { signal: AbortSignal.timeout(10000) });
+  const num = await card({ title: "Shutdown probe", assignee: ada.id });
+  await started;
+  assert.match(process.argv[2], /^[1-9]\d*$/);
+  process.kill(Number(process.argv[2]), "SIGTERM");
+  const db = postgres();
+  try {
+    for (let i = 0; i < 60; i++) {
+      const [run] =
+        await db`select state,lease,attempts from runs where project=${id} and num=${num}`;
+      if (run.state === "queued" || i === 59) {
+        assert.equal(run.state, "queued");
+        assert.equal(run.lease, null);
+        assert.equal(run.attempts, 0);
+        console.log("Shutdown requeue passed");
+        break;
+      }
+      await sleep(100);
+    }
+  } finally {
+    await db.end();
+  }
+}
 if (process.env.FILO_TEST_ENDPOINT !== settings.endpoint) server.close();
 console.log("Agent tests passed");
 

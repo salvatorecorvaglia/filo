@@ -163,8 +163,24 @@ assert.deepEqual(
   [5, 0],
 );
 assert.ok(active.flow.hours >= 0);
+const archived = await call(path, {
+  type: "create",
+  fields: { title: "Historical" },
+});
+await call(planning, {
+  type: "assign",
+  to: first.id,
+  items: [{ num: archived.num, version: 1 }],
+});
+await call(path, {
+  type: "edit",
+  num: archived.num,
+  version: 2,
+  fields: { archived: true },
+});
 await call(planning, { type: "close", sprint: first.id, to: next.id });
 const report = await call(path);
+assert.equal(report.tasks.find((t) => t.num === archived.num).sprint, first.id);
 assert.equal(report.sprints[0].delivered, 5);
 assert.equal(report.tasks.find((t) => t.num === 1).sprint, next.id);
 await call(planning, { type: "start", sprint: next.id });
@@ -194,7 +210,7 @@ config.columns.push({
   blocked: [],
   limit: 0,
 });
-config.columns.find((c) => c.id === "Ready").blocked = ["Done"];
+config.columns.find((c) => c.id === "Ready").blocked = ["Done", "Backlog"];
 config.columns.find((c) => c.id === "In progress").name = "Building";
 config.templates.push({
   id: crypto.randomUUID(),
@@ -242,6 +258,11 @@ const change = {
   before: null,
 };
 await call(path, change, 409);
+await call(
+  planning,
+  { type: "assign", to: null, items: [{ num: card.num, version: 1 }] },
+  409,
+);
 await call(planning, { ...sprint, name: "Release" });
 const release = (await call(path)).sprints.find((s) => s.name === "Release");
 await call(planning, {

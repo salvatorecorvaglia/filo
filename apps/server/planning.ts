@@ -1,5 +1,7 @@
 import type postgres from "postgres";
 import { z } from "zod";
+import { configOf } from "./customize.ts";
+import { checkTransition } from "./workflow.ts";
 
 const sprint = z.int().positive();
 const limit = z.int().min(0).max(999);
@@ -35,7 +37,13 @@ export async function recordBurn(tx: Tx, id: string) {
  where project=${id} and state='active' and balance.remaining is distinct from
  (select remaining from burn where sprint=s.id order by id desc limit 1)`;
 }
-export async function plan(tx: Tx, id: string, actor: string, input: unknown) {
+export async function plan(
+  tx: Tx,
+  project: postgres.Row,
+  actor: string,
+  input: unknown,
+) {
+  const id = project.id;
   const a = commands.parse(input);
   const sprints =
     await tx`select * from sprints where project=${id} and state!='closed'`;
@@ -57,35 +65,48 @@ export async function plan(tx: Tx, id: string, actor: string, input: unknown) {
       (!destination || (a.type === "close" && destination.state !== "planned"))
     )
       conflict("Invalid sprint destination.");
-    let nums: number[];
+    let moving: postgres.Row[];
     if (a.type === "close") {
       if (active?.id !== a.sprint)
         conflict("Only the active sprint can be completed.");
       await tx`update sprints set state='closed',finished=now(),delivered=(select coalesce(sum(points),0) from tasks where sprint=${a.sprint} and complete and not archived) where id=${a.sprint}`;
-      nums = (
-        await tx`select num from tasks where sprint=${a.sprint} and not complete order by position,num`
-      ).map((r) => r.num);
+      moving =
+        await tx`select num,status,extras from tasks where sprint=${a.sprint} and not complete and not archived order by position,num`;
     } else {
-      const rows =
-        await tx`select num,version,status,archived,complete from tasks where project=${id} and num in ${tx(a.items.map((i) => i.num))}`;
+      const requested = a.items.map((i) => i.num);
+      moving =
+        await tx`select num,version,status,extras,archived,complete from unnest(${requested}::int[]) with ordinality as x(n,ord) join tasks on num=x.n and project=${id} order by x.ord`;
       if (
-        rows.length !== a.items.length ||
-        rows.some(
-          (r) =>
-            r.archived ||
-            r.complete ||
-            !a.items.some((i) => i.num === r.num && i.version === r.version),
+        new Set(requested).size !== requested.length ||
+        moving.length !== requested.length ||
+        moving.some(
+          (task, i) =>
+            task.archived ||
+            task.complete ||
+            task.version !== a.items[i].version,
         )
       )
         conflict("Selection changed. Reselect unfinished tasks.");
-      nums = a.items.map((i) => i.num);
     }
-    if (nums.length) {
-      await tx`with items as (select n,ord from unnest(${nums}::int[]) with ordinality as x(n,ord)),
+    if (moving.length) {
+      const nums = moving.map((task) => task.num);
+      const config = configOf(project);
+      const statuses: string[] = [];
+      for (const task of moving) {
+        const status = !destination
+          ? "Backlog"
+          : task.status === "Backlog" || a.type === "close"
+            ? "Ready"
+            : task.status;
+        if (status !== task.status)
+          await checkTransition(tx, id, config, task, status, false);
+        statuses.push(status);
+      }
+      await tx`with items as (select n,stage,ord from unnest(${nums}::int[],${statuses}::text[]) with ordinality as x(n,stage,ord)),
  offsets as (select coalesce(max(position),0) base from tasks where project=${id})
  update tasks set sprint=${a.to},version=version+1,
  position=case when ${!destination || a.type === "close"} or status='Backlog' then offsets.base+items.ord else position end,
- status=case when ${!destination} then 'Backlog' when status='Backlog' or ${a.type === "close"} then 'Ready' else status end
+ status=items.stage
  from items,offsets where project=${id} and num=items.n`;
       const body = destination
         ? `assigned to ${destination.name}`

@@ -16,5 +16,7 @@ node tests/ready.mjs
 node tests/smoke.mjs'
 docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" -e PGDATABASE="$database" -e FILO_TEST_ENDPOINT -e FILO_TEST_MODEL -e FILO_TEST_KEY -e FILO_MASTER_KEY="$(openssl rand -hex 32)" -e PUBLIC_URL=http://localhost:3000 app sh -ec '
 node apps/server/main.ts &
+server_pid=$!
 node tests/ready.mjs
-node tests/agents.mjs'
+node tests/agents.mjs "$server_pid"
+if [ -z "$FILO_TEST_ENDPOINT" ]; then wait "$server_pid"; fi'

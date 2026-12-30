@@ -2,13 +2,13 @@ import websocket from "@fastify/websocket";
 import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import { z } from "zod";
-import { allowed } from "../config.ts";
 import { manifest } from "../extensions.ts";
 import { fields, updates } from "../tasks.ts";
 import { agentCommand, assigned, externalAPI, startWorker } from "./agents.ts";
-import { configOf, customize, validateValues } from "./customize.ts";
+import { configOf, customize } from "./customize.ts";
 import { extensions } from "./extensions.ts";
 import { plan, recordBurn } from "./planning.ts";
+import { checkTransition } from "./workflow.ts";
 
 const target = z.object({
   num: z.int().positive(),
@@ -39,7 +39,8 @@ export async function registerBoard(
 ) {
   await app.register(websocket, { options: { maxPayload: 4096 } });
   externalAPI(app, db);
-  startWorker(db);
+  const stopWorker = await startWorker(db);
+  app.addHook("preClose", stopWorker);
   app.get("/api/v1/extensions/schema", async () => z.toJSONSchema(manifest));
   const route = "/api/v1/projects/:id";
   async function access(params: unknown, token?: string, write = false) {
@@ -249,7 +250,7 @@ export async function registerBoard(
           return extensions(tx, id, user.id, project, req.body);
         if (endpoint === "settings")
           await customize(tx, id, user.id, project, req.body);
-        else await plan(tx, id, user.id, req.body);
+        else await plan(tx, project, user.id, req.body);
         await recordBurn(tx, id);
         await tx`select pg_notify('filo_board',${id})`;
         return { ok: true };
@@ -291,30 +292,22 @@ export async function registerBoard(
         const status =
           a.type === "move" ? a.status : (a.fields.status ?? old.status);
         const config = configOf(project);
-        const column = config.columns.find((c) => c.id === status);
-        if (!column) fail(400, "Unknown workflow status.");
-        if (old && !allowed(config, old.status, status))
-          fail(409, "This transition is disabled.");
-        const extras = await validateValues(
-          tx,
-          id,
-          config,
-          a.type === "move" ? {} : (a.fields.extras ?? {}),
-          old?.extras,
-        );
-        const limit = column.limit;
         const archived =
           a.type === "move"
             ? old.archived
             : (a.fields.archived ?? old.archived);
-        if (limit && !archived && (old?.status !== status || old.archived)) {
-          const [row] =
-            await tx`select count(*)::int total from tasks where project=${id} and status=${status} and not archived`;
-          if (row.total >= limit)
-            fail(409, `${column.name} is at its WIP limit (${limit}).`);
-        }
+        const { column, extras } = await checkTransition(
+          tx,
+          id,
+          config,
+          old,
+          status,
+          archived,
+          a.type === "move" ? {} : a.fields.extras,
+        );
         if (
           old?.sprint &&
+          !archived &&
           !column.complete &&
           (
             await tx`select 1 from sprints where id=${old.sprint} and state='closed'`
