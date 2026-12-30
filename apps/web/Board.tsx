@@ -166,13 +166,21 @@ export function Board({
   const dialog = useRef<HTMLDialogElement>(null);
   const selected = useRef<number>(0);
   selected.current = draft?.num ?? 0;
-  const sequence = useRef(0);
+  const request = useRef<AbortController | null>(null);
+  const mounted = useRef(true);
+  const [syncError, setSyncError] = useState("");
+  const [loadedTask, setLoadedTask] = useState(0);
+  const saved = useRef(false);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
   const viewer = project.role === "Viewer";
   async function refresh() {
-    const i = ++sequence.current;
+    if (!mounted.current) return false;
+    request.current?.abort();
+    const controller = new AbortController();
+    request.current = controller;
+    const task = selected.current;
     try {
       const snapshot = await api(
         path +
@@ -181,16 +189,31 @@ export function Board({
             : "?view=" +
               (page === "Planning" ? "planning" : "board") +
               (selected.current ? `&task=${selected.current}` : "")),
+        undefined,
+        AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       );
-      if (i === sequence.current) set(snapshot);
+      if (controller.signal.aborted) return false;
+      set(snapshot);
+      setLoadedTask(task);
+      setSyncError("");
+      saved.current = false;
+      return true;
     } catch (e) {
-      warn(errorMessage(e));
+      if (!controller.signal.aborted) setSyncError(errorMessage(e));
+      return false;
+    } finally {
+      if (request.current === controller) request.current = null;
     }
   }
   useEffect(() => {
     if (draft?.num) void refresh();
+    else {
+      setLoadedTask(0);
+      if (request.current && !selected.current) void refresh();
+    }
   }, [draft?.num]);
   useEffect(() => {
+    mounted.current = true;
     let pending = 0;
     let stopped = false,
       timer: number,
@@ -224,6 +247,8 @@ export function Board({
     window.addEventListener("focus", refresh);
     return () => {
       stopped = true;
+      mounted.current = false;
+      request.current?.abort();
       clearTimeout(timer);
       clearTimeout(pending);
       socket.close();
@@ -244,12 +269,16 @@ export function Board({
       });
     };
   }, [!!draft]);
+  async function afterSave() {
+    saved.current = true;
+    await refresh();
+  }
   async function send(payload: object, planning = false) {
     wait(true);
     warn("");
     try {
       await api(path + (planning ? "/planning" : ""), payload);
-      await refresh();
+      await afterSave();
       return true;
     } catch (e) {
       warn(errorMessage(e));
@@ -258,7 +287,17 @@ export function Board({
       wait(false);
     }
   }
-  if (!data) return <div className="content">{error || "Loading board…"}</div>;
+  const syncAlert = syncError && (
+    <div role="alert">
+      {saved.current ? "Saved. Displayed data may be outdated. " : ""}
+      <span>{syncError}</span>{" "}
+      <button type="button" onClick={() => void refresh()}>
+        Retry refresh
+      </button>
+    </div>
+  );
+  if (!data)
+    return <div className="content">{syncAlert || "Loading board…"}</div>;
   const planning = page === "Planning",
     backlog = page === "Backlog",
     list = page === "List";
@@ -268,20 +307,41 @@ export function Board({
     lead: project.role === "Lead",
     send: (a: object) => send(a, true),
   };
-  const agentProps = { data, viewer, lead: props.lead, path, refresh };
-  if (page === "Agents") return <Team {...agentProps} />;
+  const agentProps = {
+    data,
+    viewer,
+    lead: props.lead,
+    path,
+    refresh: afterSave,
+    reviewReady: !syncError,
+  };
+  if (page === "Agents")
+    return (
+      <>
+        {syncAlert}
+        <Team {...agentProps} />
+      </>
+    );
   if (page === "Extensions")
     return (
-      <Extensions
-        data={data}
-        project={project.name}
-        lead={props.lead}
-        path={path}
-        refresh={refresh}
-      />
+      <>
+        {syncAlert}
+        <Extensions
+          data={data}
+          project={project.name}
+          lead={props.lead}
+          path={path}
+          refresh={afterSave}
+        />
+      </>
     );
   if (page === "Customize" && props.lead)
-    return <Customize data={data} path={path} refresh={refresh} />;
+    return (
+      <>
+        {syncAlert}
+        <Customize data={data} path={path} refresh={afterSave} />
+      </>
+    );
   const config = data.settings;
   const layout =
     page === "Board" && !archive
@@ -468,6 +528,7 @@ export function Board({
           )}
         </div>
       )}
+      {!draft && syncAlert}
       {!draft && alert}
       {planning && (
         <>
@@ -886,6 +947,7 @@ export function Board({
               )}
             </fieldset>
           </form>
+          {syncAlert}
           {alert}
           {latest && latest.version !== draft.version && (
             <button
@@ -900,7 +962,16 @@ export function Board({
           )}
           {!!draft.num && (
             <>
-              {latest && <AgentWork {...agentProps} task={latest} />}
+              {!syncError && loadedTask !== draft.num && (
+                <div role="status">Loading task details…</div>
+              )}
+              {latest && (
+                <AgentWork
+                  {...agentProps}
+                  reviewReady={!syncError && loadedTask === draft.num}
+                  task={latest}
+                />
+              )}
               {data.tasks
                 .filter((t) => t.parent === draft.num)
                 .map((t) => (

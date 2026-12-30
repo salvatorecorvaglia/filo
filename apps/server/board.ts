@@ -4,7 +4,7 @@ import type postgres from "postgres";
 import { z } from "zod";
 import { allowed } from "../config.ts";
 import { manifest } from "../extensions.ts";
-import { fields } from "../tasks.ts";
+import { fields, updates } from "../tasks.ts";
 import { agentCommand, assigned, externalAPI, startWorker } from "./agents.ts";
 import { configOf, customize, validateValues } from "./customize.ts";
 import { extensions } from "./extensions.ts";
@@ -16,7 +16,7 @@ const target = z.object({
 });
 const action = z.discriminatedUnion("type", [
   z.object({ type: z.literal("create"), fields }),
-  target.extend({ type: z.literal("edit"), fields }),
+  target.extend({ type: z.literal("edit"), fields: updates }),
   target.extend({
     type: z.literal("move"),
     status: z.string(),
@@ -288,7 +288,8 @@ export async function registerBoard(
       let body: string;
       if (a.type === "comment") body = a.text;
       else {
-        const status = a.type === "move" ? a.status : a.fields.status;
+        const status =
+          a.type === "move" ? a.status : (a.fields.status ?? old.status);
         const config = configOf(project);
         const column = config.columns.find((c) => c.id === status);
         if (!column) fail(400, "Unknown workflow status.");
@@ -298,11 +299,14 @@ export async function registerBoard(
           tx,
           id,
           config,
-          a.type === "move" ? {} : a.fields.extras,
+          a.type === "move" ? {} : (a.fields.extras ?? {}),
           old?.extras,
         );
         const limit = column.limit;
-        const archived = a.type === "move" ? old.archived : a.fields.archived;
+        const archived =
+          a.type === "move"
+            ? old.archived
+            : (a.fields.archived ?? old.archived);
         if (limit && !archived && (old?.status !== status || old.archived)) {
           const [row] =
             await tx`select count(*)::int total from tasks where project=${id} and status=${status} and not archived`;
@@ -336,7 +340,7 @@ export async function registerBoard(
                 column.name
               : a.type === "move"
                 ? "reordered this task"
-                : old.archived !== a.fields.archived
+                : old.archived !== archived
                   ? a.fields.archived
                     ? "archived this task"
                     : "restored this task"

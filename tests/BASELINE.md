@@ -12,9 +12,9 @@ pnpm test:baseline
 
 The Chromium regression suite uses the built web assets, intercepted HTTP and WebSocket requests and synthetic projects A and B. The Docker suite generates an independent Compose project, image tag and credentials. It runs API, mock agent, recovery, payload and concurrent edit tests and removes its stack on exit. It does not start a host-facing application or contact a model provider.
 
-## Expected failures
+## Phase 1 regression gates
 
-The three Phase 1 assertions run as Node TODO tests. Their failures do not change the process exit code. Remove each TODO when fixing the corresponding defect.
+These three tests reproduced failures in Phase 0. They now fail the run on regression. The browser suite also verifies recovery from failed detail requests and failed refreshes after saving.
 
 - BUG-01. The first tab must POST its task edit to project A after another tab selects B and the first tab changes theme.
 - BUG-02. A review summary with null output and a failed detail request must not enable approval.

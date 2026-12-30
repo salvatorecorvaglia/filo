@@ -290,6 +290,7 @@ const commands = z.discriminatedUnion("action", [
   }),
   z.strictObject({
     action: z.enum(["approve", "complete", "reject", "cancel"]),
+    version: z.int().positive().optional(),
     createChildren: z.boolean().optional(),
     selection: z.array(z.int().positive()).min(1).max(50).optional(),
     run: z.uuid(),
@@ -388,6 +389,8 @@ export async function agentCommand(
       const [r] =
         await tx`select * from runs where id=${a.run} and project=${id} for update`;
       if (!r || (r.sprint && !lead)) fail("Cannot review this proposal.", 403);
+      if (a.version !== undefined && a.version !== r.version)
+        fail("Proposal changed. Refresh before reviewing.");
       await decide(tx, p, r, user.id, a.action, a.selection, a.createChildren);
     }
     await notify(tx, id);

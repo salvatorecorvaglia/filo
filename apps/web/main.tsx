@@ -93,10 +93,15 @@ function App() {
   const mode = session?.setup ? "setup" : invite ? "join" : "login";
   const user = session?.user;
   const [page, navigate] = useState("Board");
+  const [preferredProject] = useState(
+    () => sessionStorage.project ?? localStorage.project,
+  );
   const project =
-    session?.projects?.find(
-      (p: { id: string }) => p.id === localStorage.project,
-    ) ?? session?.projects?.[0];
+    session?.projects?.find((p: { id: string }) => p.id === preferredProject) ??
+    session?.projects?.[0];
+  useEffect(() => {
+    if (project) sessionStorage.project = project.id;
+  }, [project]);
   async function submit(action: string, data = {}) {
     wait(true);
     warn("");
@@ -225,7 +230,8 @@ function App() {
                 aria-label="Current project"
                 value={project.id}
                 onChange={(e) => {
-                  localStorage.project = e.target.value;
+                  sessionStorage.project = localStorage.project =
+                    e.target.value;
                   location.reload();
                 }}
               >
@@ -291,7 +297,7 @@ function App() {
             </header>
             {page !== "Overview" ? (
               <Board
-                key={page}
+                key={`${project.id}:${page}`}
                 page={page}
                 project={project}
                 user={user.id}
@@ -402,7 +408,7 @@ function App() {
                     onSubmit={async (e) => {
                       e.preventDefault();
                       try {
-                        localStorage.project = (
+                        sessionStorage.project = localStorage.project = (
                           await api(
                             "projects",
                             Object.fromEntries(new FormData(e.currentTarget)),

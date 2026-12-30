@@ -3,7 +3,7 @@ import test from "node:test";
 import { catalog } from "../apps/catalog.ts";
 import { allowed, defaults } from "../apps/config.ts";
 import { checkPack, manifest } from "../apps/extensions.ts";
-import { fields } from "../apps/tasks.ts";
+import { fields, updates } from "../apps/tasks.ts";
 
 test("catalog manifests survive JSON serialization", () => {
   for (const pack of catalog)
@@ -23,4 +23,18 @@ test("creation defaults", () => {
   assert.equal(task.title, "Example");
   assert.equal(task.status, "Ready");
   assert.equal(task.archived, false);
+});
+
+test("edits preserve omission and explicit clearing", () => {
+  assert.deepEqual(updates.parse({ title: " Renamed " }), { title: "Renamed" });
+  const cleared = {
+    description: "",
+    points: null,
+    assignee: null,
+    due: null,
+    labels: "",
+    archived: false,
+  };
+  assert.deepEqual(updates.parse(cleared), cleared);
+  assert.equal(updates.safeParse({}).success, false);
 });

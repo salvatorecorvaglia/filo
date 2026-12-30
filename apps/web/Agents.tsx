@@ -9,6 +9,7 @@ type Props = {
   data: Snapshot;
   lead: boolean;
   viewer: boolean;
+  reviewReady: boolean;
   path: string;
   refresh: () => Promise<void>;
 };
@@ -73,6 +74,10 @@ function RunCard({ r, ...props }: Props & { r: Run }) {
     (f) => !f.archived && f.required,
   );
   const [createChildren, chooseChildren] = useState(!needsValues);
+  const incomplete =
+    !props.reviewReady ||
+    !output?.summary ||
+    (!!sprint && !output.items?.length);
   const can = !viewer && (!sprint || lead);
   const [excluded, exclude] = useState<number[]>([]);
   const selected = output?.items?.filter((i) => !excluded.includes(i.num));
@@ -86,6 +91,10 @@ function RunCard({ r, ...props }: Props & { r: Run }) {
     act({
       action,
       run: r.id,
+      version:
+        t && (action === "approve" || action === "complete")
+          ? r.version
+          : undefined,
       createChildren: createChildren && !needsValues,
       selection: action === "approve" ? selected?.map((i) => i.num) : undefined,
     });
@@ -207,7 +216,7 @@ function RunCard({ r, ...props }: Props & { r: Run }) {
             <button
               type="button"
               className="primary"
-              disabled={busy || stale || selected?.length === 0}
+              disabled={busy || incomplete || stale || selected?.length === 0}
               onClick={() => action("approve")}
             >
               {sprint ? "Approve sprint changes" : "Accept work"}
@@ -215,7 +224,7 @@ function RunCard({ r, ...props }: Props & { r: Run }) {
             {t && t.status === "Review" && t.assignee === r.agent && (
               <button
                 type="button"
-                disabled={busy || stale}
+                disabled={busy || incomplete || stale}
                 onClick={() => action("complete")}
               >
                 Accept and complete

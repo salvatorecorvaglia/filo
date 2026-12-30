@@ -1,7 +1,7 @@
 export const errorMessage = (e: unknown) =>
   e instanceof Error ? e.message : String(e);
 
-export async function api(path: string, data?: object) {
+export async function api(path: string, data?: object, signal?: AbortSignal) {
   const response = await fetch(
     `/api/v1/${path}`,
     data
@@ -10,7 +10,7 @@ export async function api(path: string, data?: object) {
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
         }
-      : {},
+      : { signal },
   );
   if (
     response.status === 401 &&

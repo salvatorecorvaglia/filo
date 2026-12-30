@@ -3,22 +3,37 @@ import type { Agent, Provider, Run } from "./agents.ts";
 import type { Config } from "./config.ts";
 import type { Pack } from "./extensions.ts";
 export const priorities = ["Low", "Medium", "High", "Urgent"] as const;
-export const fields = z.object({
+const taskInput = z.object({
   points: z.int().min(0).max(999).nullable().optional(),
   title: z.string().trim().min(1).max(180),
-  description: z.string().max(4000).default(""),
-  priority: z.enum(priorities).default("Medium"),
-  extras: z
-    .record(
-      z.uuid(),
-      z.union([z.string().max(2000), z.array(z.string().max(800)).max(100)]),
-    )
-    .default({}),
-  status: z.string().default("Ready"),
-  assignee: z.uuid().nullable().default(null),
-  due: z.iso.date().nullable().default(null),
-  labels: z.string().max(120).default(""),
-  archived: z.boolean().default(false),
+  description: z.string().max(4000),
+  priority: z.enum(priorities),
+  extras: z.record(
+    z.uuid(),
+    z.union([z.string().max(2000), z.array(z.string().max(800)).max(100)]),
+  ),
+  status: z.string(),
+  assignee: z.uuid().nullable(),
+  due: z.iso.date().nullable(),
+  labels: z.string().max(120),
+  archived: z.boolean(),
+});
+export const updates = taskInput
+  .partial()
+  .refine(
+    (value) => Object.keys(value).length > 0,
+    "Provide at least one task field.",
+  );
+const input = taskInput.shape;
+export const fields = taskInput.extend({
+  description: input.description.default(""),
+  priority: input.priority.default("Medium"),
+  extras: input.extras.default({}),
+  status: input.status.default("Ready"),
+  assignee: input.assignee.default(null),
+  due: input.due.default(null),
+  labels: input.labels.default(""),
+  archived: input.archived.default(false),
 });
 export type Task = z.infer<typeof fields> & {
   comments?: number;
