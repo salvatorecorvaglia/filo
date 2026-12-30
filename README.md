@@ -22,15 +22,15 @@ Create a project and add tasks with priorities, labels, due dates, and estimates
 
 The initialization script creates `.env` and generates missing secrets. Keep this file private and preserve it across upgrades. See [.env.example](.env.example) for the available settings.
 
-| Variable | Purpose |
-| --- | --- |
-| `PORT` | Host port on the loopback interface. Defaults to `3080`. |
-| `PUBLIC_URL` | Browser-facing origin, including scheme and any nonstandard port. Defaults to `http://localhost:3080`. |
-| `PGDATABASE` | Database to use. Defaults to `postgres`. |
-| `DB_PASSWORD` | PostgreSQL administrator password used during initialization and migrations. |
-| `APP_DB_PASSWORD` | Password for the application's `filo_runtime` database role. |
-| `FILO_MASTER_KEY` | 32 bytes encoded as 64 hex characters. Required to decrypt stored provider keys. |
-| `SETUP_KEY` | Optional fixed key for initial workspace creation. |
+| Variable          | Purpose                                                                                                |
+| ----------------- | ------------------------------------------------------------------------------------------------------ |
+| `PORT`            | Host port on the loopback interface. Defaults to `3080`.                                               |
+| `PUBLIC_URL`      | Browser-facing origin, including scheme and any nonstandard port. Defaults to `http://localhost:3080`. |
+| `PGDATABASE`      | Database to use. Defaults to `postgres`.                                                               |
+| `DB_PASSWORD`     | PostgreSQL administrator password used during initialization and migrations.                           |
+| `APP_DB_PASSWORD` | Password for the application's `filo_runtime` database role.                                           |
+| `FILO_MASTER_KEY` | 32 bytes encoded as 64 hex characters. Required to decrypt stored provider keys.                       |
+| `SETUP_KEY`       | Optional fixed key for initial workspace creation.                                                     |
 
 To serve Filo over HTTPS, adapt the [Caddyfile](deploy/Caddyfile) on the host. Set `PUBLIC_URL` to the external HTTPS origin and match the proxy's upstream port to `PORT`. Run `docker compose up -d` after changing settings. Check [readiness](http://localhost:3080/ready) or run `docker compose ps` to verify startup.
 
@@ -76,10 +76,10 @@ sh tests/smoke.sh
 
 The default smoke tests require no external model provider. To include a live provider, export `FILO_TEST_ENDPOINT`, `FILO_TEST_MODEL`, and optionally `FILO_TEST_KEY`, then run `sh tests/smoke.sh --provider`.
 
-| Path | Contents |
-| --- | --- |
-| [apps/web](apps/web) | React interface and API client |
-| [apps/server](apps/server) | Fastify routes, agent execution, and migration runner |
-| [apps](apps) | Shared TypeScript types and validation schemas |
-| [packages/database](packages/database) | Numbered SQL migrations |
-| [tests](tests) | Smoke, browser, concurrency, performance, and recovery tests |
+| Path                                   | Contents                                                     |
+| -------------------------------------- | ------------------------------------------------------------ |
+| [apps/web](apps/web)                   | React interface and API client                               |
+| [apps/server](apps/server)             | Fastify routes, agent execution, and migration runner        |
+| [apps](apps)                           | Shared TypeScript types and validation schemas               |
+| [packages/database](packages/database) | Numbered SQL migrations                                      |
+| [tests](tests)                         | Smoke, browser, concurrency, performance, and recovery tests |

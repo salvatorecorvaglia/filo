@@ -1,0 +1,33 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm install --global pnpm@12.31.0
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+      - name: Build Filo and start PostgreSQL
+        run: |
+          sh scripts/init.sh
+          docker compose build app
+          docker compose up --wait --wait-timeout 120 db
+      - name: Test API and agents
+        run: sh tests/smoke.sh
+      - if: always()
+        run: docker compose down --volumes
