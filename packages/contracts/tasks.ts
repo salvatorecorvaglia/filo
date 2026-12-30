@@ -2,7 +2,6 @@ import { z } from "zod";
 import { profile, providerInfo, run } from "./agents.ts";
 import { positiveId } from "./api.ts";
 import { schema } from "./config.ts";
-import { manifest } from "./extensions.ts";
 export const priorities = ["Low", "Medium", "High", "Urgent"] as const;
 const taskInput = z.object({
   points: z.int().min(0).max(999).nullable().optional(),
@@ -68,7 +67,6 @@ export const projectSnapshot = z.object({
   provider: providerInfo.optional(),
   paused: z.boolean(),
   admin: z.boolean(),
-  installed: z.array(manifest),
   settings: schema,
   revision: z.int(),
   code: z.string(),
@@ -123,4 +121,3 @@ export const taskCommand = z.discriminatedUnion("type", [
     text: z.string().trim().min(1).max(2000),
   }),
 ]);
-export type TaskCommand = z.input<typeof taskCommand>;

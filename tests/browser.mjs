@@ -104,18 +104,11 @@ try {
   await p.getByLabel("Toggle theme").click();
   await p.setViewportSize({ width: 390, height: 844 });
   await scan("Mobile board");
-  for (const tab of [
-    "Planning",
-    "List",
-    "Agents",
-    "Extensions",
-    "Customize",
-    "Overview",
-  ]) {
+  for (const tab of ["Planning", "List", "Agents", "Customize", "Overview"]) {
     await nav(tab);
     await p
       .locator("article")
-      .locator(".planner,.tasklist,.team,.library,.custom,.content")
+      .locator(".planner,.tasklist,.team,.custom,.content")
       .first()
       .waitFor();
     await scan(tab);

@@ -3,8 +3,8 @@ import { initReactI18next } from "react-i18next";
 import en from "./locales/en.ts";
 import it from "./locales/it.ts";
 
-export type Language = "it" | "en";
-export const defaultLanguage: Language = "it";
+type Language = "it" | "en";
+const defaultLanguage: Language = "it";
 export const supportedLanguages: Language[] = ["it", "en"];
 
 function storedLanguage(): Language {
@@ -36,10 +36,6 @@ if (!i18n.isInitialized) {
 
 export function setLanguage(language: Language) {
   return i18n.changeLanguage(language);
-}
-
-export function currentLanguage(): Language {
-  return i18n.resolvedLanguage === "en" ? "en" : "it";
 }
 
 export default i18n;

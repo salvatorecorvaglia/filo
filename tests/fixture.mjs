@@ -54,7 +54,6 @@ export function fixture() {
     ],
     agents: [],
     sprints: [],
-    installed: [],
     code: "FIL",
     burn: [],
     flow: { throughput: 0, hours: null },

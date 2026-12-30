@@ -184,7 +184,7 @@ const { token } = await agent({
   revoke: false,
 });
 assert.equal((await work(token)).tasks.length, 0);
-const usage = (await call(`${path}?library=1`)).tokenUsage.find(
+const usage = (await call(`${path}?view=agents`)).tokenUsage.find(
   (a) => a.id === bot.id,
 );
 assert.ok(Date.parse(usage.token_expires) > Date.now());

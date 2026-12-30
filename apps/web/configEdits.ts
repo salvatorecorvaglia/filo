@@ -1,5 +1,6 @@
 import type { Config } from "../../packages/contracts/config.ts";
-export type NewItemLabels = {
+
+type NewItemLabels = {
   columns?: string;
   fields?: string;
   layouts?: string;

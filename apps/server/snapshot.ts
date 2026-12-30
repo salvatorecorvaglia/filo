@@ -8,9 +8,7 @@ export function snapshot(
   { id, admin, lead }: ProjectAccess,
   query: unknown,
 ) {
-  const { view, task, library, beforeRun, runAgent } =
-    snapshotQuery.parse(query);
-  const extensions = view === "extensions";
+  const { view, task, beforeRun, runAgent } = snapshotQuery.parse(query);
   const agents = view === "agents";
   const interactive = view === "board" || view === "planning";
   const metrics = !view || view === "planning";
@@ -18,25 +16,6 @@ export function snapshot(
     const [project] =
       await tx`select settings,revision,doing,review,coalesce(code,'FIL') code from projects where id=${id}`;
     if (!project) fail(404, "Project not found");
-    if (extensions) {
-      const installed =
-        await tx`select manifest from extensions where project=${id} order by installed_at desc`;
-      return {
-        ...project,
-        settings: configOf(project),
-        admin,
-        paused: (await tx`select paused from organization`)[0].paused,
-        installed: installed.map((r) => r.manifest),
-        people: [],
-        tasks: [],
-        runs: [],
-        agents: [],
-        activity: [],
-        sprints: [],
-        burn: [],
-        flow: { throughput: 0, hours: null },
-      };
-    }
     const people = agents
       ? []
       : await tx`select id,name from accounts where role in ('Owner','Admin') or id in(select account from memberships where project=${id} and role!='Viewer') order by name`;
@@ -74,7 +53,7 @@ export function snapshot(
       agents:
         await tx`select id,name,specialty,mode,enabled,trigger_mode ${lead ? tx`,instructions` : tx``} from agents where project=${id} order by name`,
       tokenUsage:
-        lead && (agents || library === "1")
+        lead && agents
           ? await tx`select id,token_last_used::text,token_expires::text from agents where project=${id} and token_hash is not null`
           : undefined,
       runs: agents ? runs.slice(0, runPageSize) : runs,
@@ -87,12 +66,6 @@ export function snapshot(
             await tx`select distinct agent from runs where project=${id} and state in ('queued','working')`
           ).map((r) => r.agent)
         : undefined,
-      installed:
-        agents || library === "1"
-          ? (
-              await tx`select manifest from extensions where project=${id} order by installed_at desc`
-            ).map((r) => r.manifest)
-          : [],
       settings: configOf(project),
       sprints:
         await tx`select id,name,goal,starts::text,ends::text,capacity,state,committed,delivered from sprints where project=${id} order by starts,id`,

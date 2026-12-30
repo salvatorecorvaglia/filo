@@ -1,17 +1,8 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { catalog } from "../packages/contracts/catalog.ts";
 import { allowed, defaults } from "../packages/contracts/config.ts";
-import { checkPack, manifest } from "../packages/contracts/extensions.ts";
 import { fields, updates } from "../packages/contracts/tasks.ts";
 
-test("catalog manifests survive JSON serialization", () => {
-  for (const pack of catalog)
-    assert.deepEqual(
-      checkPack(manifest.parse(JSON.parse(JSON.stringify(pack)))),
-      [],
-    );
-});
 test("workflow restrictions are directional", () => {
   const config = defaults();
   config.columns[0].blocked = ["Ready"];

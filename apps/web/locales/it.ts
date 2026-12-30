@@ -9,9 +9,6 @@ const it = {
       "Il server ha restituito dati incompleti o imprevisti. Aggiorna la pagina.",
     unexpectedResponse: "Risposta imprevista dal server.",
     requestFailed: "Richiesta non riuscita",
-    fileTooLarge: "Scegli un file JSON inferiore a 400 KB.",
-    invalidExtension: "Estensione non valida · {{path}} {{message}}",
-    invalidJson: "Il file non è un JSON valido.",
     server: {
       alreadyRegistered: "Già registrato o configurato.",
       serverError: "Errore del server",
@@ -71,9 +68,6 @@ const it = {
       onlyActiveSprintComplete: "Puoi completare solo lo sprint attivo.",
       selectionChanged:
         "La selezione è cambiata. Riseleziona le attività non completate.",
-      projectChangedPreview: "Il progetto è cambiato. Aggiorna l'anteprima.",
-      packageNoLongerInstalled: "Il pacchetto non è più installato.",
-      usageChangedPreview: "L'utilizzo è cambiato. Aggiorna l'anteprima.",
       useHttps: "Usa HTTPS o configura HTTP_PROVIDER_ORIGINS.",
       administratorRequiredPeriod: "Accesso amministratore richiesto.",
       saveProviderFirst: "Salva prima un fornitore.",
@@ -212,12 +206,6 @@ const it = {
       Priority: "Priorità",
       Assignee: "Assegnatario",
     },
-    category: {
-      Workflow: "Flusso di lavoro",
-      Team: "Team",
-      Quality: "Qualità",
-      Agents: "Agenti",
-    },
     unassigned: "Non assegnato",
     unassignedPlural: "Non assegnati",
   },
@@ -234,7 +222,6 @@ const it = {
       list: "Elenco",
       customize: "Personalizza",
       agents: "Agenti",
-      extensions: "Estensioni",
     },
   },
   auth: {
@@ -500,43 +487,6 @@ const it = {
     runAgent: "Esegui agente",
     suggestScope: "Suggerisci ambito",
   },
-  extensions: {
-    title: "Estensioni",
-    subtitle: "Preset riutilizzabili per {{project}}",
-    exportProject: "Esporta preset progetto",
-    importJson: "Importa JSON",
-    browse: "Sfoglia",
-    installed: "Installate",
-    searchAria: "Cerca estensioni",
-    searchPlaceholder: "Cerca estensioni",
-    leadOnly:
-      "I responsabili del progetto possono installare e rimuovere estensioni.",
-    installedBadge: "Installata",
-    details: "Dettagli",
-    preview: "Anteprima",
-    noMatching: "Nessuna estensione corrispondente.",
-    noInstalled: "Nessuna estensione installata in questo progetto.",
-    footer:
-      "Tutti i preset sono JSON locali. Crea colleghi dai preset installati in Agenti.",
-    schema: "Schema JSON",
-    detailsLabel: "Dettagli estensione",
-    exportJson: "Esporta JSON",
-    copyNameAria: "Nome copia",
-    copyDefault: "{{name}} copia",
-    duplicate: "Duplica",
-    preset: "{{name}} · Preset",
-    packageContents: "Contenuti del pacchetto · {{count}} preset",
-    removalPreview: "Anteprima rimozione",
-    installationPreview: "Anteprima installazione",
-    requiredOnTask:
-      "Obbligatorio in creazione, modifica e spostamento attività · {{name}}",
-    projectChanged: "Il progetto è cambiato. Aggiorna l'anteprima.",
-    refreshPreview: "Aggiorna anteprima",
-    removeExtension: "Rimuovi estensione",
-    installExtension: "Installa estensione",
-    installedMessage: "{{name}} installata.",
-    removedMessage: "{{name}} rimossa.",
-  },
   customize: {
     title: "Personalizza progetto",
     resetDraft: "Reimposta bozza",
@@ -605,78 +555,6 @@ const it = {
     qualityAnalyst: "Analista qualità",
     productAnalyst: "Analista di prodotto",
     scrumAssistant: "Assistente Scrum",
-  },
-  catalog: {
-    scrum: {
-      name: "Elementi essenziali Scrum",
-      description:
-        "Raffina le storie prima di uno sprint e rivedi il lavoro per assegnatario.",
-    },
-    scrumban: {
-      name: "Flusso Scrumban",
-      description:
-        "Gestisci l'ingresso e limita la verifica a tre attività contemporanee.",
-    },
-    engineering: {
-      name: "Consegna software",
-      description: "Segui le pull request tra revisione e rilascio.",
-    },
-    triage: {
-      name: "Triage dei bug",
-      description:
-        "Registra gravità, passaggi di riproduzione e impatto in una vista per priorità.",
-    },
-    discovery: {
-      name: "Scoperta di prodotto",
-      description:
-        "Trasforma le interviste con i clienti in ipotesi di prodotto verificabili.",
-    },
-    marketing: {
-      name: "Studio campagne",
-      description: "Coordina contenuti, canali e approvazione editoriale.",
-    },
-    bdd: {
-      name: "BDD e qualità",
-      description: "Scrivi scenari Gherkin e registra gli esiti dei test.",
-    },
-    agents: {
-      name: "Colleghi agente",
-      description:
-        "Crea colleghi per qualità e pianificazione da questi preset in Agenti.",
-    },
-  },
-  server: {
-    changes: {
-      reuse: "Riutilizza esistente · {{name}}",
-      restoreField: "Ripristina campo · {{name}}",
-      add: "Aggiungi a {{section}} · {{name}}",
-      already: "Già presente in {{section}} · {{name}}",
-      keep: "Mantieni modificato o in uso · {{name}}",
-      archiveField: "Archivia campo · {{name}}",
-      remove: "Rimuovi da {{section}} · {{name}}",
-      saveAgent: "Salva preset agente · {{name}}",
-      removeAgent: "Rimuovi preset agente · {{name}}",
-    },
-    sections: {
-      columns: "fasi",
-      fields: "campi",
-      layouts: "layout",
-      templates: "modelli",
-    },
-    conflicts: {
-      reserved:
-        "Identificativo di catalogo riservato. Duplica prima questo pacchetto.",
-      alreadyInstalled: "Già installata. Rimuovila prima o duplicala.",
-      limits: "Superati i limiti di configurazione del progetto.",
-      projectChanged: "Il progetto è cambiato. Aggiorna l'anteprima.",
-      noPresets: "Il pacchetto non contiene preset.",
-      identifiers: "Gli identificativi dei preset devono essere univoci.",
-      duplicate: "Nomi duplicati in {{section}}.",
-      unknownTransition: "Transizione sconosciuta in {{name}}",
-      missingOptions: "Opzioni mancanti per {{name}}",
-      unknownStage: "Fase sconosciuta in {{name}}",
-      unknownField: "Campo o fase sconosciuti in {{name}}",
-    },
   },
 };
 

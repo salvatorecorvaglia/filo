@@ -17,7 +17,6 @@ const pageKeys: Record<string, string> = {
   List: "list",
   Customize: "customize",
   Agents: "agents",
-  Extensions: "extensions",
 };
 
 export const pageLabel = (page: string, t: TFunction) =>
@@ -34,9 +33,6 @@ export const stageLabel = (
 export const priorityLabel = (priority: string, t: TFunction) =>
   t(`enums.priority.${priority.toLowerCase()}`, { defaultValue: priority });
 
-export const statusFilterLabel = (value: string, t: TFunction) =>
-  value === "All" ? t("enums.priority.all") : priorityLabel(value, t);
-
 export const roleLabel = (role: string, t: TFunction) =>
   t(`enums.role.${role.toLowerCase()}`, { defaultValue: role });
 
@@ -51,15 +47,6 @@ export const modeLabel = (mode: string, t: TFunction) =>
 
 export const triggerLabel = (trigger: string, t: TFunction) =>
   t(`enums.trigger.${trigger}`, { defaultValue: trigger });
-
-export const kindLabel = (kind: string, t: TFunction) =>
-  t(`enums.kind.${kind}`, { defaultValue: kind });
-
-export const categoryLabel = (category: string, t: TFunction) =>
-  t(`enums.category.${category}`, { defaultValue: category });
-
-export const groupLabel = (group: string, t: TFunction) =>
-  t(`enums.group.${group}`, { defaultValue: group });
 
 const specialtyKeys: Record<string, string> = {
   "Quality analyst": "qualityAnalyst",

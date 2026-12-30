@@ -54,9 +54,6 @@ const serverErrors: Record<string, string> = {
   "Invalid sprint destination.": "invalidSprintDestination",
   "Only the active sprint can be completed.": "onlyActiveSprintComplete",
   "Selection changed. Reselect unfinished tasks.": "selectionChanged",
-  "Project changed. Preview again.": "projectChangedPreview",
-  "Package no longer installed.": "packageNoLongerInstalled",
-  "Usage changed. Preview again.": "usageChangedPreview",
   "Use HTTPS or configure HTTP_PROVIDER_ORIGINS.": "useHttps",
   "Administrator required.": "administratorRequiredPeriod",
   "Save a provider first.": "saveProviderFirst",
@@ -128,7 +125,7 @@ export const errorMessage = (e: unknown) =>
       ? translateServerError(e.message)
       : String(e);
 
-export class ApiError extends Error {
+class ApiError extends Error {
   readonly code: string;
   readonly status: number;
   constructor(status: number, message: string, code: string) {

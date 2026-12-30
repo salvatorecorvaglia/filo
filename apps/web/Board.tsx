@@ -6,7 +6,6 @@ import type { Task } from "../../packages/contracts/tasks.ts";
 import { Team } from "./Agents.tsx";
 import { AgentWork } from "./AgentWork.tsx";
 import { Customize } from "./Customize.tsx";
-import { Extensions } from "./Extensions.tsx";
 import { pageLabel, sprintStateLabel } from "./labels.ts";
 import { Planning, TaskList } from "./Planning.tsx";
 import "./board.css";
@@ -118,19 +117,6 @@ export function Board({
           history={history}
           pending={historyPending}
           change={changeHistory}
-        />
-      </>
-    );
-  if (page === "Extensions")
-    return (
-      <>
-        {syncAlert}
-        <Extensions
-          data={data}
-          project={project.name}
-          lead={props.lead}
-          path={path}
-          refresh={afterSave}
         />
       </>
     );

@@ -1,13 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
-import { z } from "zod";
 import { membership, newProject } from "../../packages/contracts/api.ts";
-import { manifest } from "../../packages/contracts/extensions.ts";
 import { type Authorization, admin } from "./access.ts";
 import { agentCommand } from "./agents.ts";
 import { customize } from "./customize.ts";
 import { fail } from "./errors.ts";
-import { extensions } from "./extensions.ts";
 import { plan, recordBurn } from "./planning.ts";
 import { registerRealtime } from "./realtime.ts";
 import { audit } from "./security.ts";
@@ -20,7 +17,6 @@ export async function registerBoard(
   auth: Authorization,
   origin: string,
 ) {
-  app.get("/api/v1/extensions/schema", async () => z.toJSONSchema(manifest));
   const route = "/api/v1/projects/:id";
   const { access, current } = auth;
   await registerRealtime(app, db, auth, origin, route);
@@ -59,7 +55,7 @@ export async function registerBoard(
     });
     return { ok: true };
   });
-  for (const endpoint of ["planning", "settings", "extensions"])
+  for (const endpoint of ["planning", "settings"])
     app.post(`${route}/${endpoint}`, async (req) => {
       const { id, user, lead } = await access(
         req.params,
@@ -71,8 +67,6 @@ export async function registerBoard(
         const [project] =
           await tx`select * from projects where id=${id} for update`;
         if (!project) fail(404, "Project not found");
-        if (endpoint === "extensions")
-          return extensions(tx, id, user.id, project, req.body);
         if (endpoint === "settings")
           await customize(tx, id, user.id, project, req.body);
         else await plan(tx, project, user.id, req.body);

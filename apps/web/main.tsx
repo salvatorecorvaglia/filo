@@ -1,6 +1,5 @@
 import {
   ArrowRight,
-  Blocks,
   Bot,
   Cable,
   CalendarDays,
@@ -64,7 +63,6 @@ const pageGroups = [
     pages: [
       { title: "Customize", key: "customize", icon: Settings2 },
       { title: "Agents", key: "agents", icon: Bot },
-      { title: "Extensions", key: "extensions", icon: Blocks },
     ],
   },
 ] as const;

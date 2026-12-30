@@ -11,9 +11,7 @@ export function useProjectSnapshot(
   taskNum?: number,
 ) {
   const view =
-    page === "Agents" || page === "Extensions" || page === "Planning"
-      ? page.toLowerCase()
-      : "board";
+    page === "Agents" || page === "Planning" ? page.toLowerCase() : "board";
   const history = useRef<HistoryPage>({ agent: "", cursors: [] });
   const [displayed, setDisplayed] = useState(history.current);
   const [historyPending, setPending] = useState(false);

@@ -37,12 +37,12 @@ export async function migrate(
       }
       await tx`grant usage on schema public to filo_runtime`;
       await tx`grant select on migrations to filo_runtime`;
-      await tx`revoke update,delete on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn,extensions,agents,providers,runs,agent_requests from filo_runtime`;
-      await tx`grant select,insert on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn,extensions,agents,providers,runs,agent_requests to filo_runtime`;
+      await tx`revoke update,delete on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn,agents,providers,runs,agent_requests from filo_runtime`;
+      await tx`grant select,insert on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn,agents,providers,runs,agent_requests to filo_runtime`;
       await tx`grant insert on security_events to filo_runtime`;
       await tx`grant update on organization,projects,tasks,sprints,agents,runs to filo_runtime`;
       await tx`grant update(name,password) on accounts to filo_runtime`;
-      await tx`grant delete on sessions,invites,providers,extensions to filo_runtime`;
+      await tx`grant delete on sessions,invites,providers to filo_runtime`;
       await tx`grant usage on all sequences in schema public to filo_runtime`;
     }
   });

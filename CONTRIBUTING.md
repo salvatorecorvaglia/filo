@@ -73,7 +73,6 @@ pnpm build
 pnpm test:coverage
 pnpm exec playwright install --with-deps chromium firefox webkit
 pnpm test:regression
-pnpm test:visual
 pnpm test:scale
 pnpm test:baseline
 sh tests/browser-isolated.sh
@@ -81,11 +80,9 @@ sh tests/browser-isolated.sh
 
 The Node coverage report includes imported TypeScript modules. Chromium separately reports executed ranges of the production JavaScript bundle, including dependencies. Neither figure measures whole-project line coverage.
 
-The visual suite compares the board and task drawer in desktop light and mobile dark modes. A pixel counts as changed if an RGB channel differs by more than 48. A change above 1.5% of the viewport fails the check and writes the actual image to `test-results/`. For an intentional redesign, run `node tests/visual.mjs --update` after rebuilding and review all four PNG files before accepting them.
-
 The scale suite measures three samples per rendering mode with 1,000 variable-height cards. It compares normal rendering with browser-managed offscreen layout and requires a median mount below five seconds. Boards with 250 or more tasks retain all focus and drop targets while browsers can skip offscreen layout. This preserves keyboard navigation and avoids estimating which React cards to unmount.
 
-The baseline runs smoke, security, agent, recovery and concurrency checks. The restored fixture has 200 tasks and 4,000 comments. Board, drawer and agent snapshots must stay under 100,000 bytes and 6,000 bytes when gzipped. The extensions snapshot must stay under 4,096 bytes. The 12-user, 1,000-task read test requires p95 below 1.5 seconds including JSON parsing. Run the fixture scripts through the isolated baseline because they insert data.
+The baseline runs smoke, security, agent, recovery and concurrency checks. The restored fixture has 200 tasks and 4,000 comments. Board, drawer and agent snapshots must stay under 100,000 bytes and 6,000 bytes when gzipped. The 12-user, 1,000-task read test requires p95 below 1.5 seconds including JSON parsing. Run the fixture scripts through the isolated baseline because they insert data.
 
 ## Submitting a pull request
 

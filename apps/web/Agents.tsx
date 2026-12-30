@@ -2,7 +2,6 @@ import { Bot, Plus, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Agent, personas } from "../../packages/contracts/agents.ts";
-import { catalog } from "../../packages/contracts/catalog.ts";
 import {
   localeFor,
   modeLabel,
@@ -37,26 +36,6 @@ export function Team(
   const [dirty, markDirty] = useState(false);
   useEffect(() => markDirty(false), [draft]);
   const provider = data.provider;
-  const presets = [
-    ...personas,
-    ...data.installed.flatMap((pack) =>
-      pack.agents.map((a) => ({
-        name: a.name,
-        specialty: a.role,
-        mode:
-          a.trigger === "Sprint planning"
-            ? "Planning"
-            : a.instructions.includes("Given")
-              ? "BDD"
-              : "Refinement",
-        trigger_mode: a.trigger === "Assignment" ? "Assignment" : "Manual",
-        instructions: a.instructions,
-        source: catalog.some((c) => c.slug === pack.slug)
-          ? t(`catalog.${pack.slug}.name`, { defaultValue: pack.name })
-          : pack.name,
-      })),
-    ),
-  ];
   return (
     <div className="team">
       <div className="toolbar">
@@ -198,16 +177,11 @@ export function Team(
         <>
           <h3>{t("agents.presetTitle")}</h3>
           <div className="roster">
-            {presets.map((a, i) => (
-              <button
-                type="button"
-                key={i}
-                onClick={() => set(a as Partial<Agent>)}
-              >
+            {personas.map((a) => (
+              <button type="button" key={a.name} onClick={() => set(a)}>
                 <Bot />
                 <b>{a.name}</b>
                 {specialtyLabel(a.specialty, t)}
-                <small>{"source" in a ? String(a.source) : "Filo"}</small>
               </button>
             ))}
           </div>

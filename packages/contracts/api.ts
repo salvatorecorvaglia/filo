@@ -1,7 +1,6 @@
 import { z } from "zod";
 import { profile, result } from "./agents.ts";
 import { schema } from "./config.ts";
-import { command } from "./extensions.ts";
 export const positiveId = z.int().positive().max(2147483647);
 export const provider = z.strictObject({
   endpoint: z.url({ protocol: /^https?$/ }).refine((value) => {
@@ -105,13 +104,6 @@ export const settingsCommand = z.object({
   settings: schema,
   migrate: z.record(z.uuid(), z.string()).default({}),
 });
-export const extensionCommand = z.strictObject({
-  command,
-  revision: z.int(),
-  preview: z.boolean(),
-  changes: z.array(z.string()).optional(),
-});
-
 export const name = z.string().trim().min(1).max(80);
 export const credentials = z.object({
   email: z.email().toLowerCase(),
@@ -174,11 +166,6 @@ export const session = z.union([
     org: z.undefined().optional(),
   }),
 ]);
-export const preview = z.object({
-  revision: z.int(),
-  changes: z.array(z.string()),
-  conflicts: z.array(z.string()),
-});
 export const authResponse = z.object({ link: z.string().optional() });
 export const projectCreated = z.object({ id: z.uuid() });
 export const sessionChanged = z.object({ logout: z.boolean() });
@@ -220,7 +207,6 @@ export const runPageSize = 25;
 export const snapshotQuery = z.object({
   beforeRun: z.uuid().optional(),
   runAgent: z.uuid().optional(),
-  library: z.string().optional(),
-  view: z.enum(["board", "planning", "agents", "extensions"]).optional(),
+  view: z.enum(["board", "planning", "agents"]).optional(),
   task: z.coerce.number().int().positive().max(2147483647).optional(),
 });

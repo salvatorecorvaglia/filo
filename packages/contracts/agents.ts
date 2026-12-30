@@ -26,7 +26,7 @@ export const personas = [
     instructions:
       "Suggest unassigned sprint scope within remaining capacity. Identify dependencies, blockers and missing estimates.",
   },
-];
+] as const;
 export const profile = z.strictObject({
   id: z.uuid().optional(),
   name: text.max(48).regex(/^[\p{L}\p{N} _-]+$/u),
