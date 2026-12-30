@@ -83,3 +83,25 @@ The default smoke tests require no external model provider. To include a live pr
 | [apps](apps)                           | Shared TypeScript types and validation schemas               |
 | [packages/database](packages/database) | Numbered SQL migrations                                      |
 | [tests](tests)                         | Smoke, browser, concurrency, performance, and recovery tests |
+
+---
+
+## Contributing 🤝
+
+Contributions are welcome! Please see [CONTRIBUTING.md](CONTRIBUTING.md) for guidelines.
+
+## Changelog 📜
+
+Detailed release history and version changes can be found in [CHANGELOG.md](CHANGELOG.md).
+
+## Security 🔐
+
+If you discover a security vulnerability, please see our [Security Policy](SECURITY.md).
+
+## License 📝
+
+Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
+
+## Author ✍️
+
+[Salvatore Corvaglia](https://github.com/salvatorecorvaglia)
