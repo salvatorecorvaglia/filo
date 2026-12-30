@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { useState } from "react";
-import { allowed } from "../config.ts";
-import type { Snapshot, Task } from "../tasks.ts";
+import { allowed } from "../../packages/contracts/config.ts";
+import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
 import "./planning.css";
 
 type Sprint = Snapshot["sprints"][number];
@@ -149,7 +149,7 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
 export function Planning(props: Props) {
   const { data, lead, busy, send } = props;
   const closed = data.sprints.filter((s) => s.state === "closed");
-  const velocity = closed.reduce((v, s) => v + s.delivered, 0);
+  const velocity = closed.reduce((v, s) => v + (s.delivered ?? 0), 0);
   return (
     <div className="planner">
       <div className="metrics">

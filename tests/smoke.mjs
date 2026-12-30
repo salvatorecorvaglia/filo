@@ -1,4 +1,11 @@
 import assert from "node:assert/strict";
+import {
+  apiError,
+  session,
+  workList,
+  workResponse,
+} from "../packages/contracts/api.ts";
+import { projectSnapshot } from "../packages/contracts/tasks.ts";
 
 const origin = "http://localhost:3000";
 let cookie = "";
@@ -11,6 +18,11 @@ async function call(path, body, status = 200) {
   const data = await r.json();
   assert.equal(r.status, status, path + JSON.stringify(data));
   cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+  if (!r.ok) apiError.parse(data);
+  else if (!body && path === "session") session.parse(data);
+  else if (!body && /^projects\/[^/?]+(?:\?.*)?$/.test(path))
+    projectSnapshot.parse(data);
+  else if (path === "agent/work") (body ? workResponse : workList).parse(data);
   return data;
 }
 const owner = {
@@ -345,8 +357,12 @@ assert.equal(
   1,
 );
 
-import { catalog } from "../apps/catalog.ts";
-import { checkPack, duplicate, projectPack } from "../apps/extensions.ts";
+import { catalog } from "../packages/contracts/catalog.ts";
+import {
+  checkPack,
+  duplicate,
+  projectPack,
+} from "../packages/contracts/extensions.ts";
 
 const extensions = `${path}/extensions`;
 const library = () => call(`${path}?library=1`);

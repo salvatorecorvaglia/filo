@@ -1,10 +1,7 @@
 import type postgres from "postgres";
-import { allowed, type Config } from "../config.ts";
+import { allowed, type Config } from "../../packages/contracts/config.ts";
 import { validateValues } from "./customize.ts";
-
-function reject(message: string, statusCode = 409): never {
-  throw Object.assign(Error(message), { statusCode });
-}
+import { conflict as reject } from "./errors.ts";
 
 // Call under the project row lock so capacity checks and writes are atomic.
 export async function checkTransition(

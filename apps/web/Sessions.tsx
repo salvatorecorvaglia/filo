@@ -1,21 +1,27 @@
 import { useState } from "react";
+import {
+  type SessionInfo,
+  sessionChanged,
+  sessions as sessionList,
+} from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
 
-type Session = { id: string; current: boolean; expires: string };
-
 export function Sessions() {
-  const [sessions, setSessions] = useState<Session[]>([]);
+  const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   async function load(command?: object) {
     setBusy(true);
     setError("");
     try {
-      if (command && (await api("sessions", command)).logout) {
+      if (
+        command &&
+        sessionChanged.parse(await api("sessions", command)).logout
+      ) {
         location.reload();
         return;
       }
-      setSessions(await api("sessions"));
+      setSessions(sessionList.parse(await api("sessions")));
     } catch (e) {
       setError(errorMessage(e));
     } finally {

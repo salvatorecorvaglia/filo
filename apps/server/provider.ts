@@ -2,28 +2,8 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { z } from "zod";
 import { config, providerAllowed } from "./config.ts";
-export function fail(message: string, statusCode = 409): never {
-  throw Object.assign(Error(message), { statusCode });
-}
-export const provider = z.strictObject({
-  endpoint: z
-    .url({ protocol: /^https?$/ })
-    .refine((value) => {
-      if (!URL.canParse(value)) return false;
-      const u = new URL(value);
-      return !u.username && !u.password && !u.search && !u.hash;
-    }, "Use a base URL without credentials or query parameters")
-    .refine(
-      (v) => providerAllowed(v),
-      "Use HTTPS or configure HTTP_PROVIDER_ORIGINS.",
-    ),
-  model: z.string().trim().min(1).max(160),
-  removeKey: z.boolean().default(false),
-  key: z.string().max(4096).default(""),
-  timeout: z.int().min(3).max(180),
-  workers: z.int().min(1).max(8),
-  retries: z.int().min(0).max(3),
-});
+import { conflict as fail } from "./errors.ts";
+
 function key() {
   const secret = config.masterKey ?? "";
   if (!/^[a-f0-9]{64}$/i.test(secret))

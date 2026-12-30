@@ -21,19 +21,23 @@ docker compose up -d --build
 
 ## Project layout
 
-| Path                                   | Contents                                                     |
-| -------------------------------------- | ------------------------------------------------------------ |
-| [apps/web](apps/web)                   | React interface and API client                               |
-| [apps/server](apps/server)             | Fastify routes, agent execution, and migration runner        |
-| [apps](apps)                           | Shared TypeScript types and validation schemas               |
-| [packages/database](packages/database) | Numbered SQL migrations                                      |
-| [scripts](scripts)                     | Initialization, backup, and restore scripts                  |
-| [tests](tests)                         | Smoke, browser, concurrency, performance, and recovery tests |
+| Path                                     | Contents                                                     |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| [apps/web](apps/web)                     | React interface and API client                               |
+| [apps/server](apps/server)               | Fastify routes, agent execution, and migration runner        |
+| [packages/contracts](packages/contracts) | Shared TypeScript types and validation schemas               |
+| [packages/database](packages/database)   | Numbered SQL migrations                                      |
+| [scripts](scripts)                       | Initialization, backup, and restore scripts                  |
+| [tests](tests)                           | Smoke, browser, concurrency, performance, and recovery tests |
+
+The Fastify factory in `apps/server/app.ts` registers routes without binding a port or starting the worker. The process entry point owns migrations, background tasks and shutdown. Use `app.inject` for route tests and close the app after each fixture.
+
+Define request and response schemas in `packages/contracts` and derive TypeScript types from them. Keep deployment policy and database access on the server. Preserve v1 response fields, including nullable values and role-specific omissions. API errors expose a stable `code` and a human-readable `message`. Run `pnpm test:coverage` for contracts and the app factory, then `pnpm test:baseline` for the isolated PostgreSQL suite.
 
 ## Making changes
 
 - Keep changes focused on the issue or feature being addressed.
-- Follow the existing code style. Shared TypeScript types live in `apps/`, server code in `apps/server/`, and UI code in `apps/web/`.
+- Follow the existing code style. Shared TypeScript types live in `packages/contracts/`, server code in `apps/server/`, and UI code in `apps/web/`.
 - Use strict TypeScript; avoid `any` and keep validation in Zod schemas alongside the shared types.
 - Add or update tests for behavior changes.
 - Add a database migration as a new numbered file in `packages/database/` (for example, `008.sql`). Never edit a migration that has already been released.

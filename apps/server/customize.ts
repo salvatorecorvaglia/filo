@@ -1,10 +1,14 @@
 import type postgres from "postgres";
 import { z } from "zod";
-import { type Config, core, defaults, options, schema } from "../config.ts";
+import { settingsCommand } from "../../packages/contracts/api.ts";
+import {
+  type Config,
+  core,
+  defaults,
+  options,
+} from "../../packages/contracts/config.ts";
+import { reject } from "./errors.ts";
 
-function reject(message: string, statusCode = 400): never {
-  throw Object.assign(Error(message), { statusCode });
-}
 export function configOf(project: postgres.Row): Config {
   const config: Config = project.settings ?? defaults();
   for (const c of config.columns) {
@@ -13,11 +17,6 @@ export function configOf(project: postgres.Row): Config {
   }
   return config;
 }
-const payload = z.object({
-  revision: z.int(),
-  settings: schema,
-  migrate: z.record(z.uuid(), z.string()).default({}),
-});
 export async function customize(
   tx: postgres.TransactionSql,
   id: string,
@@ -25,7 +24,7 @@ export async function customize(
   project: postgres.Row,
   input: unknown,
 ) {
-  const { revision, settings, migrate } = payload.parse(input);
+  const { revision, settings, migrate } = settingsCommand.parse(input);
   if (revision !== project.revision)
     reject("Settings changed. Reload the latest version.", 409);
   const old = configOf(project);
@@ -75,7 +74,7 @@ export async function customize(
   const doing = find("In progress");
   const review = find("Review");
   if (!doing || !review) reject("Built-in workflow roles must be preserved.");
-  await tx`update projects set settings=${JSON.stringify(settings)},revision=revision+1,doing=${doing.limit},review=${review.limit} where id=${id}`;
+  await tx`update projects set settings=${tx.json(settings)},revision=revision+1,doing=${doing.limit},review=${review.limit} where id=${id}`;
   for (const c of old.columns) {
     if (find(c.id)) continue;
     const target = find(migrate[c.id]);

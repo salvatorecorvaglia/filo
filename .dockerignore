@@ -9,6 +9,8 @@
 !packages/
 packages/**
 !packages/database/
+!packages/contracts/
+!packages/contracts/**
 !packages/database/**
 
 # Keep local files out of the included source trees.

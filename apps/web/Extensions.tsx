@@ -12,7 +12,8 @@ import {
   X,
 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { catalog } from "../catalog.ts";
+import { preview as previewSchema } from "../../packages/contracts/api.ts";
+import { catalog } from "../../packages/contracts/catalog.ts";
 import {
   type Command,
   checkPack,
@@ -22,8 +23,8 @@ import {
   type Pack,
   type Preview,
   projectPack,
-} from "../extensions.ts";
-import type { Snapshot } from "../tasks.ts";
+} from "../../packages/contracts/extensions.ts";
+import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
 import "./extensions.css";
 
@@ -98,7 +99,7 @@ export function Extensions({
         command: command(p, remove),
         revision: data.revision,
       });
-      if (token === sequence.current) show(preview);
+      if (token === sequence.current) show(previewSchema.parse(preview));
     } catch (e) {
       if (token === sequence.current) warn(errorMessage(e));
     }

@@ -20,6 +20,12 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import {
+  authResponse,
+  projectCreated,
+  type Session,
+  session as sessionSchema,
+} from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
 import { Board } from "./Board.tsx";
 import { Sessions } from "./Sessions.tsx";
@@ -59,12 +65,6 @@ const pageGroups = [
     ],
   },
 ] as const;
-type Session = {
-  setup?: boolean;
-  org: string;
-  user?: { id: string; name: string; email: string; role: string };
-  projects: { id: string; name: string; role: string }[];
-};
 function App() {
   const [session, set] = useState<Session>();
   const [error, warn] = useState("");
@@ -74,8 +74,8 @@ function App() {
   const [busy, wait] = useState(false);
   useEffect(() => {
     api("session")
-      .then(set)
-      .catch((e) => warn(e.message));
+      .then((v) => set(sessionSchema.parse(v)))
+      .catch((e) => warn(errorMessage(e)));
   }, []);
   const theme = (
     <button
@@ -108,7 +108,7 @@ function App() {
     warn("");
     share("");
     try {
-      const result = await api(action, data);
+      const result = authResponse.parse(await api(action, data));
       if (result.link) share(result.link);
       else {
         if (action !== "auth/logout") history.replaceState(null, "", "/");
@@ -410,12 +410,13 @@ function App() {
                     onSubmit={async (e) => {
                       e.preventDefault();
                       try {
-                        sessionStorage.project = localStorage.project = (
-                          await api(
-                            "projects",
-                            Object.fromEntries(new FormData(e.currentTarget)),
-                          )
-                        ).id;
+                        sessionStorage.project = localStorage.project =
+                          projectCreated.parse(
+                            await api(
+                              "projects",
+                              Object.fromEntries(new FormData(e.currentTarget)),
+                            ),
+                          ).id;
                         location.reload();
                       } catch (err) {
                         warn(errorMessage(err));

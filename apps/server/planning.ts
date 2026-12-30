@@ -1,34 +1,9 @@
 import type postgres from "postgres";
-import { z } from "zod";
+import { planningCommand } from "../../packages/contracts/api.ts";
 import { configOf } from "./customize.ts";
+import { conflict } from "./errors.ts";
 import { checkTransition } from "./workflow.ts";
 
-const sprint = z.int().positive();
-const limit = z.int().min(0).max(999);
-const commands = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("limits"), doing: limit, review: limit }),
-  z.object({
-    type: z.literal("plan"),
-    name: z.string().trim().min(1).max(80),
-    goal: z.string().trim().min(1).max(400),
-    starts: z.iso.date(),
-    ends: z.iso.date(),
-    capacity: z.int().positive().max(99999),
-  }),
-  z.object({ type: z.literal("start"), sprint }),
-  z.object({ type: z.literal("close"), sprint, to: sprint.nullable() }),
-  z.object({
-    type: z.literal("assign"),
-    to: sprint.nullable(),
-    items: z
-      .array(z.object({ num: z.int().positive(), version: z.int().positive() }))
-      .min(1)
-      .max(500),
-  }),
-]);
-function conflict(message: string): never {
-  throw Object.assign(Error(message), { statusCode: 409 });
-}
 type Tx = postgres.TransactionSql;
 export async function recordBurn(tx: Tx, id: string) {
   await tx`insert into burn(sprint,remaining)
@@ -44,7 +19,7 @@ export async function plan(
   input: unknown,
 ) {
   const id = project.id;
-  const a = commands.parse(input);
+  const a = planningCommand.parse(input);
   const sprints =
     await tx`select * from sprints where project=${id} and state!='closed'`;
   const active = sprints.find((s) => s.state === "active");

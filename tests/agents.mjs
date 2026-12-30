@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { once } from "node:events";
 import { setTimeout as sleep } from "node:timers/promises";
 import postgres from "postgres";
-import { personas } from "../apps/agents.ts";
+import { personas } from "../packages/contracts/agents.ts";
+import {
+  apiError,
+  session,
+  workList,
+  workResponse,
+} from "../packages/contracts/api.ts";
+import { projectSnapshot } from "../packages/contracts/tasks.ts";
 import { server } from "./mock.mjs";
 
 const origin = "http://localhost:3000";
@@ -23,6 +30,11 @@ async function call(path, body, status = 200, token) {
     `${path} ${JSON.stringify(value).slice(0, 200)}`,
   );
   if (!token) cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+  if (!r.ok) apiError.parse(value);
+  else if (!body && path === "session") session.parse(value);
+  else if (!body && /^projects\/[^/?]+(?:\?.*)?$/.test(path))
+    projectSnapshot.parse(value);
+  else if (path === "agent/work") (body ? workResponse : workList).parse(value);
   return value;
 }
 await call("auth/login", {
@@ -102,6 +114,13 @@ const [ada, bot, _leo, mira] = snapshot.agents;
 const num = await card({ title: "Sign in", assignee: ada.id });
 const qa = await waitFor((r) => r.num === num);
 assert.equal(qa.tokens, 42);
+const boardSummary = await call(`${path}?view=board`);
+assert.equal(boardSummary.runs.find((run) => run.id === qa.id).output, null);
+const details = await call(`${path}?view=board&task=${num}`);
+assert.deepEqual(
+  details.runs.find((run) => run.id === qa.id).output,
+  qa.output,
+);
 assert.equal(qa.output.scenarios[0].title, "Valid input");
 assert.equal((await getTask(num)).status, "Review");
 await agent({ action: "complete", run: qa.id, version: qa.version + 1 }, 409);
@@ -126,6 +145,11 @@ await call(`${path}/planning`, {
 const sprint = (await call(path)).sprints[0].id;
 const planning = await agent({ action: "plan", agent: mira.id, sprint });
 const proposal = await waitFor((r) => r.id === planning.id);
+const planView = await call(`${path}?view=planning`);
+assert.deepEqual(
+  planView.runs.find((run) => run.id === proposal.id).output,
+  proposal.output,
+);
 const candidate = proposal.output.items[0].num;
 assert.equal((await getTask(candidate)).sprint, null);
 await agent({ action: "approve", run: planning.id, selection: [999999] }, 409);

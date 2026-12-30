@@ -1,7 +1,17 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
-import { type Config, core, type Field, kinds, options } from "../config.ts";
-import { priorities, type Snapshot, type Task } from "../tasks.ts";
+import {
+  type Config,
+  core,
+  type Field,
+  kinds,
+  options,
+} from "../../packages/contracts/config.ts";
+import {
+  priorities,
+  type Snapshot,
+  type Task,
+} from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
 import "./customize.css";
 

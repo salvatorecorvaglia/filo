@@ -1,7 +1,12 @@
 import { Bot, Download, Plus, Settings2, Sparkles } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Agent, personas, type Run } from "../agents.ts";
-import type { Snapshot, Task } from "../tasks.ts";
+import {
+  type Agent,
+  personas,
+  type Run,
+} from "../../packages/contracts/agents.ts";
+import { agentResponse } from "../../packages/contracts/api.ts";
+import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
 import "./agents.css";
 
@@ -26,7 +31,7 @@ function useActions({ path, refresh }: Props) {
       const response = await api(`${path}/agents`, payload);
       await refresh();
       note(message);
-      return response;
+      return agentResponse.parse(response);
     } catch (e) {
       warn(errorMessage(e));
     } finally {
@@ -49,7 +54,7 @@ function gherkin(r: Run, title: string) {
     title +
     "\n\n" +
     (r.output?.scenarios
-      .map(
+      ?.map(
         (s) =>
           "Scenario: " +
           s.title +
@@ -584,7 +589,7 @@ export function Team(props: Props) {
                           { action: "token", agent: a.id, revoke },
                           revoke ? "Token revoked." : "",
                         );
-                        show(r?.token ?? "");
+                        show(r && "token" in r ? (r.token ?? "") : "");
                       }}
                     >
                       {revoke ? "Revoke token" : "Issue new token"}

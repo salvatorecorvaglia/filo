@@ -22,6 +22,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
+      - run: pnpm test:coverage
       - name: Build Filo and start PostgreSQL
         run: |
           sh scripts/init.sh

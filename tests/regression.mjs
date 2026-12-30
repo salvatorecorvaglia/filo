@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
-import { defaults } from "../apps/config.ts";
+import { defaults } from "../packages/contracts/config.ts";
 
 const b = await chromium.launch();
 try {
@@ -18,12 +18,21 @@ try {
     })),
   };
   const data = {
+    revision: 0,
+    admin: true,
+    paused: false,
+    doing: 0,
+    review: 0,
     settings: defaults(),
     people: [],
     tasks: [
       {
         num: 1,
         version: 1,
+        complete: false,
+        sprint: null,
+        assignee: null,
+        due: null,
         title: "Initial",
         description: "",
         status: "Ready",
@@ -41,6 +50,13 @@ try {
         num: 1,
         version: 1,
         state: "review",
+        sprint: null,
+        created: new Date(0).toISOString(),
+        requested_by: "Maria",
+        reviewed_by: null,
+        attempts: 1,
+        error: null,
+        tokens: null,
         output: null,
       },
     ],

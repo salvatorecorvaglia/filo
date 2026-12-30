@@ -1,27 +1,18 @@
 import { isDeepStrictEqual as same } from "node:util";
 import type postgres from "postgres";
-import { z } from "zod";
-import { catalog } from "../catalog.ts";
-import { type Config, schema } from "../config.ts";
+import { extensionCommand } from "../../packages/contracts/api.ts";
+import { catalog } from "../../packages/contracts/catalog.ts";
+import { type Config, schema } from "../../packages/contracts/config.ts";
 import {
   checkPack,
-  command,
   groups,
   manifest,
   type Pack,
   type Preview,
-} from "../extensions.ts";
+} from "../../packages/contracts/extensions.ts";
 import { configOf, customize } from "./customize.ts";
+import { conflict } from "./errors.ts";
 
-const request = z.strictObject({
-  command,
-  revision: z.int(),
-  preview: z.boolean(),
-  changes: z.array(z.string()).optional(),
-});
-function conflict(message: string): never {
-  throw Object.assign(Error(message), { statusCode: 409 });
-}
 function merge<K extends keyof Config>(
   key: K,
   config: Config,
@@ -111,7 +102,7 @@ export async function extensions(
   project: postgres.Row,
   body: unknown,
 ) {
-  const req = request.parse(body);
+  const req = extensionCommand.parse(body);
   if (req.revision !== project.revision)
     conflict("Project changed. Preview again.");
   const cmd = req.command;
@@ -167,7 +158,7 @@ export async function extensions(
     conflict("Usage changed. Preview again.");
   await customize(tx, id, actor, project, { revision: req.revision, settings });
   if (cmd.action === "install")
-    await tx`insert into extensions(project,slug,manifest,installed_by,borrowed) values(${id},${slug},${JSON.stringify(cmd.pack)},${actor},${JSON.stringify([...borrowed])})`;
+    await tx`insert into extensions(project,slug,manifest,installed_by,borrowed) values(${id},${slug},${tx.json(cmd.pack)},${actor},${tx.json([...borrowed])})`;
   else await tx`delete from extensions where project=${id} and slug=${slug}`;
   await tx`select pg_notify('filo_board',${id})`;
   return { ok: true };

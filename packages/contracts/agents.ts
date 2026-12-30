@@ -54,30 +54,60 @@ export const suggestion = z.strictObject({
   items: z.array(z.int().positive()).min(1).max(50),
 });
 export type Agent = z.infer<typeof profile> & { id: string };
-export type Run = {
-  id: string;
-  agent: string;
-  num: number | null;
-  sprint: number | null;
-  state: string;
-  version: number;
-  created: string;
-  requested_by: string;
-  reviewed_by?: string;
-  attempts: number;
-  error?: string;
-  tokens?: number;
-  output?: z.infer<typeof result> & {
-    skippedChildren?: boolean;
-    accepted?: number[];
-    items?: { num: number; version: number }[];
-  };
-};
-export type Provider = {
-  endpoint: string;
-  model: string;
-  workers: number;
-  timeout: number;
-  retries: number;
-  has_key: boolean;
-};
+
+const taskOutput = result.extend({
+  skippedChildren: z.boolean().optional(),
+  items: z.never().optional(),
+  accepted: z.never().optional(),
+});
+const planningOutput = z.object({
+  summary: z.string(),
+  items: z.array(z.object({ num: z.int(), version: z.int() })),
+  accepted: z.array(z.int()).optional(),
+  scenarios: z.never().optional(),
+  description: z.never().optional(),
+  subtasks: z.never().optional(),
+  skippedChildren: z.never().optional(),
+});
+const summary = z.object({
+  id: z.string(),
+  agent: z.string(),
+  state: z.enum([
+    "queued",
+    "working",
+    "review",
+    "approved",
+    "rejected",
+    "failed",
+    "cancelled",
+  ]),
+  created: z.string(),
+  requested_by: z.string(),
+  reviewed_by: z.string().nullable(),
+  attempts: z.int(),
+  error: z.string().nullable(),
+  tokens: z.int().nullable(),
+});
+export const run = z.union([
+  summary.extend({
+    num: z.int(),
+    version: z.int(),
+    sprint: z.null(),
+    output: taskOutput.nullable(),
+  }),
+  summary.extend({
+    num: z.null(),
+    version: z.null(),
+    sprint: z.int(),
+    output: planningOutput.nullable(),
+  }),
+]);
+export type Run = z.infer<typeof run>;
+export const providerInfo = z.object({
+  model: z.string(),
+  endpoint: z.string().optional(),
+  workers: z.int().optional(),
+  timeout: z.int().optional(),
+  retries: z.int().optional(),
+  has_key: z.boolean().optional(),
+});

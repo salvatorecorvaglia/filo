@@ -27,8 +27,13 @@ import {
   useRef,
   useState,
 } from "react";
-import { allowed, type Config } from "../config.ts";
-import { priorities, type Snapshot, type Task } from "../tasks.ts";
+import { allowed, type Config } from "../../packages/contracts/config.ts";
+import {
+  priorities,
+  projectSnapshot,
+  type Snapshot,
+  type Task,
+} from "../../packages/contracts/tasks.ts";
 import { AgentWork, Team } from "./Agents.tsx";
 import { api, errorMessage } from "./api.ts";
 import { Customize, ExtraFields } from "./Customize.tsx";
@@ -193,7 +198,7 @@ export function Board({
         AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       );
       if (controller.signal.aborted) return false;
-      set(snapshot);
+      set(projectSnapshot.parse(snapshot));
       setLoadedTask(task);
       setSyncError("");
       saved.current = false;

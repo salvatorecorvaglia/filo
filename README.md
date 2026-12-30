@@ -92,13 +92,13 @@ sh tests/smoke.sh
 
 The default smoke tests require no external model provider. To include a live provider, export `FILO_TEST_ENDPOINT`, `FILO_TEST_MODEL`, and optionally `FILO_TEST_KEY`, then run `sh tests/smoke.sh --provider`.
 
-| Path                                   | Contents                                                     |
-| -------------------------------------- | ------------------------------------------------------------ |
-| [apps/web](apps/web)                   | React interface and API client                               |
-| [apps/server](apps/server)             | Fastify routes, agent execution, and migration runner        |
-| [apps](apps)                           | Shared TypeScript types and validation schemas               |
-| [packages/database](packages/database) | Numbered SQL migrations                                      |
-| [tests](tests)                         | Smoke, browser, concurrency, performance, and recovery tests |
+| Path                                     | Contents                                                     |
+| ---------------------------------------- | ------------------------------------------------------------ |
+| [apps/web](apps/web)                     | React interface and API client                               |
+| [apps/server](apps/server)               | Fastify routes, agent execution, and migration runner        |
+| [packages/contracts](packages/contracts) | Shared TypeScript types and validation schemas               |
+| [packages/database](packages/database)   | Numbered SQL migrations                                      |
+| [tests](tests)                           | Smoke, browser, concurrency, performance, and recovery tests |
 
 ---
 
