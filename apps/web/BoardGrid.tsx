@@ -15,9 +15,16 @@ import {
   Plus,
   UserRound,
 } from "lucide-react";
-import { type CSSProperties, Fragment, type ReactNode, useState } from "react";
+import {
+  type CSSProperties,
+  Fragment,
+  type ReactNode,
+  useMemo,
+  useState,
+} from "react";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
+import { activeTotals, indexLanes } from "./boardIndex.ts";
 
 type Status = Task["status"];
 
@@ -127,8 +134,6 @@ export function BoardGrid({
   tasks,
   layout,
   columns,
-  group,
-  rows,
   archive,
   scope,
   busy,
@@ -143,8 +148,6 @@ export function BoardGrid({
   tasks: Task[];
   layout?: Config["layouts"][number];
   columns: Config["columns"];
-  group: (t: Task) => string;
-  rows: string[];
   archive: boolean;
   scope: string;
   busy: boolean;
@@ -164,17 +167,34 @@ export function BoardGrid({
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
   );
-  const statuses = new Map<number, Snapshot["runs"][number]>();
-  const versions = new Map(data.tasks.map((t) => [t.num, t.version]));
-  for (const r of data.runs)
-    if (
-      r.num &&
-      !statuses.has(r.num) &&
-      (r.state === "working" ||
-        r.state === "queued" ||
-        (r.state === "review" && versions.get(r.num) === r.version))
-    )
-      statuses.set(r.num, r);
+  const { lanes, group, rows } = useMemo(
+    () => indexLanes(tasks, columns, layout?.group),
+    [tasks, columns, layout?.group],
+  );
+  const { statuses, totals, people, sprints, agents } = useMemo(() => {
+    const statuses = new Map<number, Snapshot["runs"][number]>();
+    const versions = new Map(data.tasks.map((t) => [t.num, t.version]));
+    for (const r of data.runs)
+      if (
+        r.num &&
+        !statuses.has(r.num) &&
+        (r.state === "working" ||
+          r.state === "queued" ||
+          (r.state === "review" && versions.get(r.num) === r.version))
+      )
+        statuses.set(r.num, r);
+
+    return {
+      statuses,
+      totals: activeTotals(data.tasks),
+      people: new Map(data.people.map((p) => [p.id, p])),
+      sprints: new Map(data.sprints.map((s) => [s.id, s.name])),
+      agents: new Map(data.agents.map((a) => [a.id, a.name])),
+    };
+  }, [data]);
+  const fields = config.fields.filter(
+    (f) => !f.archived && layout?.show.includes(f.id),
+  );
   return (
     <DndContext
       sensors={sensors}
@@ -214,19 +234,13 @@ export function BoardGrid({
         {rows.map((row) => (
           <Fragment key={row}>
             {row && (
-              <div className="groupName">
-                {data.people.find((p) => p.id === row)?.name ?? row}
-              </div>
+              <div className="groupName">{people.get(row)?.name ?? row}</div>
             )}
             {columns.map((stage) => {
               const status = stage.id;
-              const column = tasks.filter(
-                (t) => t.status === status && group(t) === row,
-              );
+              const column = lanes.get(row)?.get(status) ?? [];
               const limit = stage.limit;
-              const total = data.tasks.filter(
-                (t) => !t.archived && t.status === status,
-              ).length;
+              const total = totals.get(status) ?? 0;
               return (
                 <Lane
                   key={status}
@@ -249,7 +263,10 @@ export function BoardGrid({
                   }
                 >
                   {column.map((t, index) => {
-                    const person = data.people.find((p) => p.id === t.assignee);
+                    const person = t.assignee
+                      ? people.get(t.assignee)
+                      : undefined;
+                    const run = statuses.get(t.num);
                     const count = t.comments ?? 0;
                     return (
                       <Card
@@ -310,41 +327,24 @@ export function BoardGrid({
                             ↳ {data.code}-{t.parent}
                           </small>
                         )}
-                        {statuses.has(t.num) && (
+                        {run && (
                           <span className="runState">
-                            ✦{" "}
-                            {
-                              data.agents.find(
-                                (a) => a.id === statuses.get(t.num)?.agent,
-                              )?.name
-                            }{" "}
-                            · {statuses.get(t.num)?.state}
+                            ✦ {agents.get(run.agent)} · {run.state}
                           </span>
                         )}
-                        {config.fields
-                          .filter(
-                            (f) =>
-                              !f.archived &&
-                              layout?.show.includes(f.id) &&
-                              t.extras[f.id],
-                          )
+                        {fields
+                          .filter((f) => t.extras[f.id])
                           .map((f) => (
                             <div key={f.id}>
                               <small>
                                 {f.name} ·{" "}
                                 {f.kind === "Member"
-                                  ? data.people.find(
-                                      (p) => p.id === t.extras[f.id],
-                                    )?.name
+                                  ? people.get(String(t.extras[f.id]))?.name
                                   : [t.extras[f.id]].flat().join(", ")}
                               </small>
                             </div>
                           ))}
-                        {t.sprint && (
-                          <em>
-                            {data.sprints.find((s) => s.id === t.sprint)?.name}
-                          </em>
-                        )}
+                        {t.sprint && <em>{sprints.get(t.sprint)}</em>}
                         {t.labels
                           .split(",")
                           .filter(Boolean)

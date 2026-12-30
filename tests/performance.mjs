@@ -15,19 +15,39 @@ async function measure(params) {
     headers: { cookie: `sid=${sid}`, "accept-encoding": "gzip" },
   });
   assert.equal(response.status, 200);
-  assert.equal(response.headers.get("content-encoding"), "gzip");
   const text = await response.text();
   const ms = performance.now() - start;
+  const bytes = Buffer.byteLength(text);
+  // Match the compression threshold configured in apps/server/app.ts.
+  assert.equal(
+    response.headers.get("content-encoding"),
+    bytes >= 1024 ? "gzip" : null,
+  );
   return {
     data: JSON.parse(text),
-    bytes: Buffer.byteLength(text),
+    bytes,
     gzip: gzipSync(text).length,
     ms,
   };
 }
 const full = await measure(""),
   board = await measure("?view=board"),
+  library = await measure("?library=1"),
+  agents = await measure("?view=agents"),
+  extensions = await measure("?view=extensions"),
   drawer = await measure("?view=board&task=2");
+assert.equal(library.data.activity.length, 4000);
+for (const result of [agents, extensions]) {
+  assert.deepEqual(result.data.activity, []);
+  assert.deepEqual(result.data.installed, library.data.installed);
+  assert.deepEqual(result.data.settings, library.data.settings);
+  assert.ok(result.bytes < library.bytes * 0.25);
+}
+assert.deepEqual(agents.data.runs, library.data.runs);
+assert.deepEqual(agents.data.tokenUsage, library.data.tokenUsage);
+assert.equal(agents.data.tasks.length, 200);
+assert.deepEqual(extensions.data.tasks, []);
+assert.ok(extensions.bytes < board.bytes * 0.25);
 assert.equal(full.data.activity.length, 4000);
 assert.equal(board.data.tasks.length, 200);
 assert.equal(board.data.activity.length, 0);
@@ -37,6 +57,9 @@ assert.ok(drawer.data.activity.every((x) => x.num === 2));
 assert.ok(board.bytes < full.bytes * 0.25);
 for (const [name, { ms, bytes, gzip }] of Object.entries({
   full,
+  library,
+  agents,
+  extensions,
   board,
   drawer,
 }))

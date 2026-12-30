@@ -1,7 +1,7 @@
 import { Archive, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Config } from "../../packages/contracts/config.ts";
-import { priorities, type Task } from "../../packages/contracts/tasks.ts";
+import type { Task } from "../../packages/contracts/tasks.ts";
 import { Team } from "./Agents.tsx";
 import { AgentWork } from "./AgentWork.tsx";
 import { Customize } from "./Customize.tsx";
@@ -139,12 +139,8 @@ export function Board({
   const columns = config.columns.filter(
     (c) => !layout || layout.visible.includes(c.id),
   );
-  const group = (t: Task) =>
-    layout?.group === "Priority"
-      ? t.priority
-      : layout?.group === "Assignee"
-        ? (t.assignee ?? "Unassigned")
-        : "";
+  const needle = query.toLowerCase();
+  const visible = new Set(columns.map((c) => c.id));
   const tasks = data.tasks.filter(
     (t) =>
       (!backlog || t.status === "Backlog") &&
@@ -154,23 +150,12 @@ export function Board({
         layout.priority === "All" ||
         layout.priority === t.priority) &&
       (!(mine || layout?.mine) || t.assignee === user) &&
-      [t.title, t.labels, t.description, `${data.code}-${t.num}`]
-        .join(" ")
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+      (!needle ||
+        [t.title, t.labels, t.description, `${data.code}-${t.num}`]
+          .join(" ")
+          .toLowerCase()
+          .includes(needle)),
   );
-  const rows = Array.from(
-    new Set(
-      tasks.filter((t) => columns.some((c) => c.id === t.status)).map(group),
-    ),
-  );
-  if (!rows.length) rows.push("");
-  if (layout?.group === "Priority")
-    rows.sort(
-      (a, b) =>
-        priorities.indexOf(b as Task["priority"]) -
-        priorities.indexOf(a as Task["priority"]),
-    );
   const add = (
     status: Status,
     template?: Config["templates"][number],
@@ -324,9 +309,7 @@ export function Board({
         </button>
       )}
       {!planning &&
-        !tasks.some(
-          (t) => list || backlog || columns.some((c) => c.id === t.status),
-        ) && (
+        !tasks.some((t) => list || backlog || visible.has(t.status)) && (
           <p role="status">
             {query || scope || layout
               ? "No tasks match these filters."
@@ -366,8 +349,6 @@ export function Board({
             tasks,
             layout,
             columns,
-            group,
-            rows,
             archive,
             scope,
             busy,

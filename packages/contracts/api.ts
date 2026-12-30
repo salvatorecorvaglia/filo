@@ -217,6 +217,6 @@ export const membership = z.object({
 
 export const snapshotQuery = z.object({
   library: z.string().optional(),
-  view: z.enum(["board", "planning"]).optional(),
+  view: z.enum(["board", "planning", "agents", "extensions"]).optional(),
   task: z.coerce.number().int().positive().max(2147483647).optional(),
 });

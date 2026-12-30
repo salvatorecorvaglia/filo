@@ -9,6 +9,10 @@ export function useProjectSnapshot(
   page: string,
   taskNum?: number,
 ) {
+  const view =
+    page === "Agents" || page === "Extensions" || page === "Planning"
+      ? page.toLowerCase()
+      : "board";
   const [data, set] = useState<Snapshot>();
   const [error, warn] = useState("");
   const [live, connect] = useState(false);
@@ -28,12 +32,7 @@ export function useProjectSnapshot(
     const task = selected.current;
     try {
       const snapshot = await api(
-        path +
-          (page === "Extensions" || page === "Agents"
-            ? "?library=1"
-            : "?view=" +
-              (page === "Planning" ? "planning" : "board") +
-              (selected.current ? `&task=${selected.current}` : "")),
+        `${path}?view=${view}${task ? `&task=${task}` : ""}`,
         undefined,
         AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       );
