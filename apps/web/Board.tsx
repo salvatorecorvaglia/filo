@@ -1,11 +1,13 @@
 import { Archive, Plus, Search } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
 import { Team } from "./Agents.tsx";
 import { AgentWork } from "./AgentWork.tsx";
 import { Customize } from "./Customize.tsx";
 import { Extensions } from "./Extensions.tsx";
+import { pageLabel, sprintStateLabel } from "./labels.ts";
 import { Planning, TaskList } from "./Planning.tsx";
 import "./board.css";
 
@@ -27,6 +29,7 @@ export function Board({
   mine: boolean;
   page: string;
 }) {
+  const { t } = useTranslation();
   const path = `projects/${project.id}`;
   const storageKey = `layout:${user}:${project.id}`;
   const [layoutId, choose] = useState(
@@ -58,6 +61,9 @@ export function Board({
     warn,
     live,
     busy,
+    history,
+    historyPending,
+    changeHistory,
     syncError,
     loadedTask,
     saved,
@@ -67,17 +73,21 @@ export function Board({
   } = useProjectSnapshot(path, page, draft?.num);
   const syncAlert = syncError && (
     <div role="alert">
-      {saved ? "Saved. Displayed data may be outdated. " : ""}
+      {saved ? `${t("board.savedOutdated")} ` : ""}
       <span>{syncError}</span>{" "}
       <button type="button" onClick={() => void refresh()}>
-        Retry refresh
+        {t("board.retryRefresh")}
       </button>
     </div>
   );
   if (!data)
     return (
       <div className="content">
-        {syncAlert || <span role="status">Loading {page}…</span>}
+        {syncAlert || (
+          <span role="status">
+            {t("board.loading", { page: pageLabel(page, t) })}
+          </span>
+        )}
       </div>
     );
 
@@ -103,7 +113,12 @@ export function Board({
     return (
       <>
         {syncAlert}
-        <Team {...agentProps} />
+        <Team
+          {...agentProps}
+          history={history}
+          pending={historyPending}
+          change={changeHistory}
+        />
       </>
     );
   if (page === "Extensions")
@@ -191,33 +206,35 @@ export function Board({
   return (
     <div className="board">
       <span className="sr-only" id="move-help">
-        Left and right move between columns. Up and down change order. Enter
-        opens the task.
+        {t("board.moveHelp")}
       </span>
       <span className="sr-only" role="status">
         {announcement}
       </span>
       <div className="toolbar">
-        <h1>{page === "Board" ? project.name : page}</h1>
-        <small>{live ? "● Live" : "Connecting…"}</small>
+        <h1>{page === "Board" ? project.name : pageLabel(page, t)}</h1>
+        <small>{live ? t("board.live") : t("board.connecting")}</small>
         <select
           className="scope"
           value={scope}
           onChange={(e) => filter(e.target.value)}
-          aria-label="Sprint filter"
+          aria-label={t("board.sprintFilter")}
         >
-          <option value="">All sprints</option>
+          <option value="">{t("board.allSprints")}</option>
           {data.sprints.map((s) => (
             <option key={s.id} value={s.id}>
-              {s.name} · {s.state}
+              {t("board.sprintState", {
+                name: s.name,
+                state: sprintStateLabel(s.state, t),
+              })}
             </option>
           ))}
         </select>
         <label>
           <Search />
           <input
-            aria-label="Search tasks"
-            placeholder="Search tasks"
+            aria-label={t("board.searchAria")}
+            placeholder={t("board.searchPlaceholder")}
             value={query}
             onChange={(e) => search(e.target.value)}
           />
@@ -228,7 +245,7 @@ export function Board({
           onClick={() => show(!archive)}
         >
           <Archive />
-          {archive ? "Exit archive" : "Archive"}
+          {archive ? t("board.exitArchive") : t("board.archive")}
         </button>
         {!viewer && !archive && !scope && (
           <button
@@ -245,7 +262,7 @@ export function Board({
             }
           >
             <Plus />
-            New task
+            {t("board.newTask")}
           </button>
         )}
       </div>
@@ -255,14 +272,14 @@ export function Board({
           {page === "Board" && !archive && !!config.layouts.length && (
             <select
               className="scope"
-              aria-label="Board layout"
+              aria-label={t("board.boardLayout")}
               value={layout?.id ?? ""}
               onChange={(e) => {
                 choose(e.target.value);
                 localStorage.setItem(storageKey, e.target.value);
               }}
             >
-              <option value="">All columns</option>
+              <option value="">{t("board.allColumns")}</option>
               {config.layouts.map((l) => (
                 <option key={l.id} value={l.id}>
                   {l.name}
@@ -273,14 +290,14 @@ export function Board({
           {!viewer && !archive && !scope && !!config.templates.length && (
             <select
               className="scope"
-              aria-label="Create from template"
+              aria-label={t("board.createFromTemplate")}
               value=""
               onChange={(e) => {
                 const t = config.templates.find((x) => x.id === e.target.value);
                 if (t) add(t.status, t);
               }}
             >
-              <option value="">From template…</option>
+              <option value="">{t("board.fromTemplate")}</option>
               {config.templates.map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.name}
@@ -305,17 +322,19 @@ export function Board({
             }
           }}
         >
-          Clear filters
+          {t("board.clearFilters")}
         </button>
       )}
       {!planning &&
-        !tasks.some((t) => list || backlog || visible.has(t.status)) && (
+        !list &&
+        !backlog &&
+        !tasks.some((t) => visible.has(t.status)) && (
           <p role="status">
             {query || scope || layout
-              ? "No tasks match these filters."
+              ? t("board.noMatch")
               : archive
-                ? "No archived tasks."
-                : "No tasks here yet."}
+                ? t("board.noArchived")
+                : t("board.noTasks")}
           </p>
         )}
       {!draft && alert}

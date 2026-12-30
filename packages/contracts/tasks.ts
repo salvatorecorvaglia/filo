@@ -63,6 +63,8 @@ export const projectSnapshot = z.object({
     }),
   ),
   runs: z.array(run),
+  nextRun: z.uuid().optional(),
+  activeAgents: z.array(z.uuid()).optional(),
   provider: providerInfo.optional(),
   paused: z.boolean(),
   admin: z.boolean(),

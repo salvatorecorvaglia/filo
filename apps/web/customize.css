@@ -124,7 +124,11 @@
 .custom .line + .line,
 .custom .pair,
 .custom details {
+  padding: 10px 12px;
   margin-top: 12px;
+  background: var(--lane);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
 }
 
 :is(.custom, dialog) input[type="checkbox"] {

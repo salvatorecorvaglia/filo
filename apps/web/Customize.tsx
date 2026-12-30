@@ -1,26 +1,24 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   type Config,
   core,
   type Field,
   kinds,
-  options,
 } from "../../packages/contracts/config.ts";
-import {
-  priorities,
-  type Snapshot,
-  type Task,
-} from "../../packages/contracts/tasks.ts";
+import { priorities, type Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
+import { addItem, removeItem } from "./configEdits.ts";
 import { canDiscard, useUnsavedChanges } from "./Dialog.tsx";
+import { stageLabel } from "./labels.ts";
 import "./customize.css";
 
 const tabs = {
-  columns: "Workflow",
-  fields: "Fields",
-  layouts: "Board layouts",
-  templates: "Templates",
+  columns: "customize.tabs.columns",
+  fields: "customize.tabs.fields",
+  layouts: "customize.tabs.layouts",
+  templates: "customize.tabs.templates",
 };
 function toggle(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
@@ -36,6 +34,7 @@ export function Customize({
   path: string;
   refresh: () => Promise<void>;
 }) {
+  const { t: tr } = useTranslation();
   const [base, reset] = useState(data);
   const [draft, set] = useState(data.settings);
   const [tab, go] = useState<keyof Config>("columns");
@@ -77,73 +76,18 @@ export function Customize({
   const { columns, fields, layouts, templates } = draft;
   const previous = (id: string) =>
     base.settings.fields.some((f) => f.id === id);
-  function add() {
-    const id = crypto.randomUUID();
-    update((next) => {
-      switch (tab) {
-        case "columns":
-          next.columns.push({
-            id,
-            name: "New stage",
-            color: "#7569dc",
-            complete: false,
-            blocked: [],
-            limit: 0,
-          });
-          break;
-        case "fields":
-          next.fields.push({
-            id,
-            name: "New field",
-            kind: "Text",
-            options: "",
-            required: false,
-            archived: false,
-          });
-          break;
-        case "layouts":
-          next.layouts.push({
-            id,
-            name: "New layout",
-            group: "None",
-            visible: columns.map((c) => c.id),
-            priority: "All",
-            show: [],
-            compact: false,
-            mine: false,
-          });
-          break;
-        case "templates":
-          next.templates.push({
-            id,
-            name: "New template",
-            status: "Ready",
-            priority: "Medium",
-            title: "",
-            description: "",
-            labels: "",
-          });
-      }
-    });
-  }
-  function remove(id: string) {
-    update((next) => {
-      next[tab].splice(
-        next[tab].findIndex((x) => x.id === id),
-        1,
-      );
-      if (tab === "columns") {
-        for (const c of next.columns)
-          c.blocked = c.blocked.filter((v) => v !== id);
-        for (const l of next.layouts)
-          l.visible = l.visible.filter((v) => v !== id);
-        for (const t of next.templates) if (t.status === id) t.status = "Ready";
-      }
-      if (tab === "fields")
-        for (const l of next.layouts) l.show = l.show.filter((v) => v !== id);
-    });
-  }
+  const add = () =>
+    update((next) =>
+      addItem(next, tab, {
+        columns: tr("customize.newStage"),
+        fields: tr("customize.newField"),
+        layouts: tr("customize.newLayout"),
+        templates: tr("customize.newTemplate"),
+      }),
+    );
+  const remove = (id: string) => update((next) => removeItem(next, tab, id));
   async function save() {
+    if (busy || saved || stale) return;
     wait(true);
     note("");
     try {
@@ -154,7 +98,7 @@ export function Customize({
       });
       await refresh();
       mark(true);
-      note("Settings saved.");
+      note(tr("customize.saved"));
     } catch (e) {
       note(errorMessage(e));
     } finally {
@@ -164,9 +108,9 @@ export function Customize({
   return (
     <div className="custom">
       <div className="top">
-        <h1>Customize project</h1>
-        <button type="button" onClick={reload}>
-          Reset draft
+        <h1>{tr("customize.title")}</h1>
+        <button type="button" disabled={busy} onClick={reload}>
+          {tr("customize.resetDraft")}
         </button>
         <button
           type="button"
@@ -174,16 +118,12 @@ export function Customize({
           disabled={busy || stale || saved}
           onClick={save}
         >
-          Save changes
+          {tr("customize.saveChanges")}
         </button>
       </div>
-      {stale && (
-        <p role="alert">
-          Settings changed elsewhere. Reset draft to load the latest version.
-        </p>
-      )}
+      {stale && <p role="alert">{tr("customize.stale")}</p>}
       {message && (
-        <p role={message === "Settings saved." ? "status" : "alert"}>
+        <p role={message === tr("customize.saved") ? "status" : "alert"}>
           {message}
         </p>
       )}
@@ -195,36 +135,17 @@ export function Customize({
             key={k}
             onClick={() => go(k)}
           >
-            {tabs[k]}
+            {tr(tabs[k])}
           </button>
         ))}
       </nav>
       <div className="line">
-        <small>
-          {
-            {
-              columns:
-                "Drag rules apply to ordinary task moves. Sprint planning can still return work to Backlog or Ready.",
-              fields:
-                "Archive fields to preserve their values. Field types are fixed after saving.",
-              layouts:
-                "Layouts are shared across this project. Each teammate chooses their own view.",
-              templates:
-                "Start a task from a preset, then edit its details before creating it.",
-            }[tab]
-          }
-        </small>
-        <button type="button" onClick={add}>
+        <small>{tr(`customize.hints.${tab}`)}</small>
+        <button type="button" disabled={busy || saved} onClick={add}>
           <Plus />
-          Add{" "}
-          {
-            {
-              columns: "stage",
-              fields: "field",
-              layouts: "layout",
-              templates: "template",
-            }[tab]
-          }
+          {tr("customize.add", {
+            kind: tr(`customize.addKinds.${tab}`),
+          })}
         </button>
       </div>
       <fieldset disabled={busy || saved}>
@@ -236,17 +157,17 @@ export function Customize({
           )
           .map((c) => (
             <label key={c.id}>
-              Move tasks from {c.name} to
+              {tr("customize.moveTasksFrom", { name: stageLabel(c, tr) })}
               <select
                 value={migrate[c.id] ?? ""}
                 onChange={(e) => map({ ...migrate, [c.id]: e.target.value })}
               >
-                <option value="">Choose replacement</option>
+                <option value="">{tr("customize.chooseReplacement")}</option>
                 {columns
                   .filter((v) => v.complete === c.complete)
                   .map((v) => (
                     <option key={v.id} value={v.id}>
-                      {v.name}
+                      {stageLabel(v, tr)}
                     </option>
                   ))}
               </select>
@@ -262,7 +183,7 @@ export function Customize({
               <div className="line">
                 {tab === "columns" && (
                   <input
-                    aria-label="Color"
+                    aria-label={tr("customize.color")}
                     type="color"
                     value={c.color}
                     onChange={(e) =>
@@ -271,7 +192,7 @@ export function Customize({
                   />
                 )}
                 <input
-                  aria-label="Name"
+                  aria-label={tr("customize.name")}
                   value={item.name}
                   maxLength={64}
                   onChange={(e) =>
@@ -284,7 +205,11 @@ export function Customize({
                       <button
                         type="button"
                         key={d}
-                        aria-label={d < 0 ? "Move up" : "Move down"}
+                        aria-label={
+                          d < 0
+                            ? tr("customize.moveUp")
+                            : tr("customize.moveDown")
+                        }
                         disabled={!columns[i + d]}
                         onClick={() =>
                           update((n) => {
@@ -298,10 +223,10 @@ export function Customize({
                     ))}
                     <small>
                       {core.includes(c.id)
-                        ? c.id
+                        ? stageLabel(c, tr)
                         : c.complete
-                          ? "Complete"
-                          : "Working"}
+                          ? tr("customize.complete")
+                          : tr("customize.working")}
                     </small>
                   </>
                 )}
@@ -312,19 +237,21 @@ export function Customize({
                       update((n) => (n.fields[i].archived = !f.archived))
                     }
                   >
-                    {f.archived ? "Restore" : "Archive"}
+                    {f.archived
+                      ? tr("customize.restore")
+                      : tr("customize.archive")}
                   </button>
                 ) : (
                   !core.includes(item.id) && (
                     <button type="button" onClick={() => remove(item.id)}>
-                      Remove
+                      {tr("customize.remove")}
                     </button>
                   )
                 )}
               </div>
               {tab === "columns" && (
                 <details>
-                  <summary>Transitions and limits</summary>
+                  <summary>{tr("customize.transitions")}</summary>
                   {!core.includes(c.id) && (
                     <label>
                       <input
@@ -337,12 +264,12 @@ export function Customize({
                           update((n) => (n.columns[i].complete = !c.complete))
                         }
                       />
-                      Counts as completed
+                      {tr("customize.countsComplete")}
                     </label>
                   )}
                   {!["Ready", "Backlog", "Done"].includes(c.id) && (
                     <label>
-                      WIP limit · 0 for unlimited
+                      {tr("customize.wipLimit")}
                       <input
                         type="number"
                         min={0}
@@ -357,7 +284,7 @@ export function Customize({
                       />
                     </label>
                   )}
-                  <small>Allow moves to</small>
+                  <small>{tr("customize.allowMoves")}</small>
                   <div className="line">
                     {columns
                       .filter((v) => v !== c)
@@ -376,7 +303,7 @@ export function Customize({
                               )
                             }
                           />
-                          {v.name}
+                          {stageLabel(v, tr)}
                         </label>
                       ))}
                   </div>
@@ -385,7 +312,7 @@ export function Customize({
               {tab === "fields" && (
                 <div className="line">
                   <select
-                    aria-label="Field type"
+                    aria-label={tr("customize.fieldType")}
                     disabled={previous(f.id)}
                     value={f.kind}
                     onChange={(e) =>
@@ -396,7 +323,9 @@ export function Customize({
                     }
                   >
                     {kinds.map((k) => (
-                      <option key={k}>{k}</option>
+                      <option key={k} value={k}>
+                        {tr(`enums.kind.${k}`, { defaultValue: k })}
+                      </option>
                     ))}
                   </select>
                   <label>
@@ -407,12 +336,12 @@ export function Customize({
                         update((n) => (n.fields[i].required = !f.required))
                       }
                     />
-                    Required
+                    {tr("customize.required")}
                   </label>
                   {f.kind.includes("elect") && (
                     <input
-                      aria-label="Options"
-                      placeholder="Comma-separated choices"
+                      aria-label={tr("customize.optionsAria")}
+                      placeholder={tr("customize.optionsPlaceholder")}
                       value={f.options}
                       onChange={(e) =>
                         update((n) => (n.fields[i].options = e.target.value))
@@ -425,7 +354,7 @@ export function Customize({
                 <>
                   <div className="pair">
                     <label>
-                      Group cards by
+                      {tr("customize.groupCards")}
                       <select
                         value={l.group}
                         onChange={(e) =>
@@ -437,12 +366,14 @@ export function Customize({
                         }
                       >
                         {["None", "Priority", "Assignee"].map((v) => (
-                          <option key={v}>{v}</option>
+                          <option key={v} value={v}>
+                            {tr(`enums.group.${v}`, { defaultValue: v })}
+                          </option>
                         ))}
                       </select>
                     </label>
                     <label>
-                      Priority
+                      {tr("customize.priority")}
                       <select
                         value={l.priority}
                         onChange={(e) =>
@@ -454,7 +385,13 @@ export function Customize({
                         }
                       >
                         {["All", ...priorities].map((v) => (
-                          <option key={v}>{v}</option>
+                          <option key={v} value={v}>
+                            {v === "All"
+                              ? tr("enums.priority.all")
+                              : tr(`enums.priority.${v.toLowerCase()}`, {
+                                  defaultValue: v,
+                                })}
+                          </option>
                         ))}
                       </select>
                     </label>
@@ -468,7 +405,7 @@ export function Customize({
                           update((n) => (n.layouts[i].mine = !l.mine))
                         }
                       />
-                      Assigned to me
+                      {tr("customize.assignedToMe")}
                     </label>
                     <label>
                       <input
@@ -478,10 +415,10 @@ export function Customize({
                           update((n) => (n.layouts[i].compact = !l.compact))
                         }
                       />
-                      Compact cards
+                      {tr("customize.compactCards")}
                     </label>
                   </div>
-                  <small>Visible columns</small>
+                  <small>{tr("customize.visibleColumns")}</small>
                   <div className="line">
                     {columns.map((v) => (
                       <label key={v.id}>
@@ -498,13 +435,13 @@ export function Customize({
                             )
                           }
                         />
-                        {v.name}
+                        {stageLabel(v, tr)}
                       </label>
                     ))}
                   </div>
                   {fields.some((v) => !v.archived) && (
                     <>
-                      <small>Show on cards</small>
+                      <small>{tr("customize.showOnCards")}</small>
                       <div className="line">
                         {fields
                           .filter((v) => !v.archived)
@@ -534,7 +471,7 @@ export function Customize({
               {tab === "templates" && (
                 <>
                   <label>
-                    Task title
+                    {tr("customize.taskTitle")}
                     <input
                       value={t.title}
                       onChange={(e) =>
@@ -543,7 +480,7 @@ export function Customize({
                     />
                   </label>
                   <label>
-                    Description
+                    {tr("customize.description")}
                     <textarea
                       value={t.description}
                       onChange={(e) =>
@@ -555,7 +492,7 @@ export function Customize({
                   </label>
                   <div className="pair">
                     <label>
-                      Initial status
+                      {tr("customize.initialStatus")}
                       <select
                         value={t.status}
                         onChange={(e) =>
@@ -566,13 +503,13 @@ export function Customize({
                       >
                         {columns.map((v) => (
                           <option key={v.id} value={v.id}>
-                            {v.name}
+                            {stageLabel(v, tr)}
                           </option>
                         ))}
                       </select>
                     </label>
                     <label>
-                      Priority
+                      {tr("customize.priority")}
                       <select
                         value={t.priority}
                         onChange={(e) =>
@@ -584,13 +521,17 @@ export function Customize({
                         }
                       >
                         {priorities.map((v) => (
-                          <option key={v}>{v}</option>
+                          <option key={v} value={v}>
+                            {tr(`enums.priority.${v.toLowerCase()}`, {
+                              defaultValue: v,
+                            })}
+                          </option>
                         ))}
                       </select>
                     </label>
                   </div>
                   <label>
-                    Labels
+                    {tr("customize.labels")}
                     <input
                       value={t.labels}
                       onChange={(e) =>
@@ -606,48 +547,4 @@ export function Customize({
       </fieldset>
     </div>
   );
-}
-export function ExtraFields({ data, task }: { data: Snapshot; task: Task }) {
-  return data.settings.fields
-    .filter((f) => !f.archived)
-    .map((f) => {
-      const value = task.extras[f.id];
-      const props = { id: f.id, name: f.id, required: f.required };
-      return (
-        <label key={f.id} htmlFor={f.id}>
-          {f.name}
-          {f.required ? " *" : ""}
-          {f.kind === "Checkbox" ? (
-            <input
-              {...props}
-              type="checkbox"
-              value="true"
-              defaultChecked={value === "true"}
-            />
-          ) : f.kind === "Member" || f.kind.includes("elect") ? (
-            <select
-              {...props}
-              multiple={f.kind === "Multi-select"}
-              defaultValue={value ?? (f.kind === "Multi-select" ? [] : "")}
-            >
-              {f.kind !== "Multi-select" && <option value="">Choose…</option>}
-              {f.kind === "Member"
-                ? data.people.map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))
-                : options(f).map((o) => <option key={o}>{o}</option>)}
-            </select>
-          ) : (
-            <input
-              {...props}
-              type={f.kind.toLowerCase()}
-              step="any"
-              defaultValue={value ?? ""}
-            />
-          )}
-        </label>
-      );
-    });
 }

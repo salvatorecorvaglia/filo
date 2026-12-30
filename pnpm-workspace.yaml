@@ -1,3 +1,4 @@
 packages: ["apps/*", "packages/*"]
 minimumReleaseAgeExclude:
   - lucide-react@1.97.0
+  - "@fontsource-variable/inter@6.0.2"

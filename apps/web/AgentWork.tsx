@@ -1,7 +1,10 @@
 import { Download, Sparkles } from "lucide-react";
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import type { Run } from "../../packages/contracts/agents.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
+import { translateServerError } from "./api.ts";
+import { localeFor, modeLabel, runStateLabel } from "./labels.ts";
 import { active, type Props, useAgentActions } from "./useAgentActions.tsx";
 
 function gherkin(r: Run, title: string) {
@@ -25,6 +28,8 @@ function gherkin(r: Run, title: string) {
   );
 }
 export function RunCard({ r, ...props }: Props & { r: Run }) {
+  const { t: tr, i18n } = useTranslation();
+  const locale = localeFor(i18n.resolvedLanguage ?? "it");
   const { data, viewer, lead } = props;
   const { act, busy, feedback } = useAgentActions(props);
   const t = data.tasks.find((v) => v.num === r.num);
@@ -63,20 +68,21 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
     <div className="run">
       <div className="line">
         <b>✦ {agent?.name}</b>
-        <span className="runState">{r.state}</span>
+        <span className="runState">{runStateLabel(r.state, tr)}</span>
         <small>{t ? `${data.code}-${t.num}` : sprint?.name}</small>
       </div>
       <small>
-        {new Date(r.created).toLocaleString()} · {r.attempts} model attempts{" "}
-        {r.tokens != null ? ` · ${r.tokens} tokens` : ""}
+        {new Date(r.created).toLocaleString(locale)} ·{" "}
+        {tr("agentWork.attempts", { count: r.attempts })}
+        {r.tokens != null ? tr("agentWork.tokens", { count: r.tokens }) : ""}
       </small>
       <div>
         <small>
-          Requested by {r.requested_by}
-          {r.reviewed_by && ` · Reviewed by ${r.reviewed_by}`}
+          {tr("agentWork.requestedBy", { name: r.requested_by })}
+          {r.reviewed_by && tr("agentWork.reviewedBy", { name: r.reviewed_by })}
         </small>
       </div>
-      {r.error && <p role="alert">{r.error}</p>}
+      {r.error && <p role="alert">{translateServerError(r.error)}</p>}
       {output && (
         <>
           <div className="copyText">{output.summary}</div>
@@ -90,26 +96,23 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
                   encodeURIComponent(gherkin(r, t.title))
                 }
               >
-                <Download /> Export Gherkin
+                <Download /> {tr("agentWork.exportGherkin")}
               </a>
             </>
           )}
           {output.description && (
             <>
-              <b>Proposed description</b>
+              <b>{tr("agentWork.proposedDescription")}</b>
               <div className="copyText">{output.description}</div>
             </>
           )}
           {!!output.subtasks?.length && (
             <>
-              <b>Proposed subtasks</b>
+              <b>{tr("agentWork.proposedSubtasks")}</b>
               {r.state === "review" &&
                 can &&
                 (needsValues ? (
-                  <div>
-                    Required fields must be filled manually. Accepting keeps
-                    these suggestions without creating tasks.
-                  </div>
+                  <div>{tr("agentWork.requiredManual")}</div>
                 ) : (
                   <label>
                     <input
@@ -117,10 +120,12 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
                       checked={createChildren}
                       onChange={(e) => chooseChildren(e.target.checked)}
                     />
-                    Create backlog subtasks on acceptance
+                    {tr("agentWork.createSubtasks")}
                   </label>
                 ))}
-              {output.skippedChildren && <small> · Suggestions only</small>}
+              {output.skippedChildren && (
+                <small>{tr("agentWork.suggestionsOnly")}</small>
+              )}
               <ul>
                 {output.subtasks.map((v, i) => (
                   <li key={i}>{v}</li>
@@ -136,7 +141,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
                   <li key={i.num}>
                     {can && r.state === "review" && (
                       <input
-                        aria-label={`Approve task ${i.num}`}
+                        aria-label={tr("agentWork.approveTask", { num: i.num })}
                         type="checkbox"
                         checked={!excluded.includes(i.num)}
                         onChange={(e) =>
@@ -150,10 +155,10 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
                     )}
                     {output.accepted &&
                       (output.accepted.includes(i.num)
-                        ? "Approved · "
-                        : "Skipped · ")}
-                    {data.code}-{i.num} · {task?.title} · {task?.points ?? "—"}{" "}
-                    pts
+                        ? tr("agentWork.approved")
+                        : tr("agentWork.skipped"))}
+                    {data.code}-{i.num} · {task?.title} ·{" "}
+                    {tr("common.points", { value: task?.points ?? "—" })}
                   </li>
                 );
               })}
@@ -163,16 +168,12 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
       )}
       {can && active(r) && (
         <button type="button" disabled={busy} onClick={() => action("cancel")}>
-          Cancel run
+          {tr("agentWork.cancelRun")}
         </button>
       )}
       {can && r.state === "review" && (
         <>
-          {stale && (
-            <small>
-              Work changed since this proposal. Reject and run again.
-            </small>
-          )}
+          {stale && <small>{tr("agentWork.stale")}</small>}
           <div className="line">
             <button
               type="button"
@@ -180,7 +181,9 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
               disabled={busy || incomplete || stale || selected?.length === 0}
               onClick={() => action("approve")}
             >
-              {sprint ? "Approve sprint changes" : "Accept work"}
+              {sprint
+                ? tr("agentWork.approveSprint")
+                : tr("agentWork.acceptWork")}
             </button>
             {t && t.status === "Review" && t.assignee === r.agent && (
               <button
@@ -188,7 +191,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
                 disabled={busy || incomplete || stale}
                 onClick={() => action("complete")}
               >
-                Accept and complete
+                {tr("agentWork.acceptComplete")}
               </button>
             )}
             <button
@@ -196,7 +199,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
               disabled={busy}
               onClick={() => action("reject")}
             >
-              Reject
+              {tr("agentWork.reject")}
             </button>
           </div>
         </>
@@ -206,6 +209,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
   );
 }
 export function AgentWork({ task, ...props }: Props & { task?: Task }) {
+  const { t } = useTranslation();
   const { data, viewer, lead } = props;
   const { act, busy, feedback } = useAgentActions(props);
   const agents = data.agents.filter(
@@ -223,7 +227,7 @@ export function AgentWork({ task, ...props }: Props & { task?: Task }) {
     <div className="aiBlock">
       <h3>
         <Sparkles />
-        {task ? "Agent work" : "Sprint suggestions"}
+        {task ? t("agentWork.titleTask") : t("agentWork.titleSprint")}
       </h3>
       {can && !!agents.length && data.provider && (
         <form
@@ -249,15 +253,15 @@ export function AgentWork({ task, ...props }: Props & { task?: Task }) {
             );
           }}
         >
-          <select aria-label="Agent" name="agent">
+          <select aria-label={t("agentWork.agent")} name="agent">
             {agents.map((a) => (
               <option key={a.id} value={a.id}>
-                {a.name} · {a.mode}
+                {a.name} · {modeLabel(a.mode, t)}
               </option>
             ))}
           </select>
           {!task && (
-            <select aria-label="Target sprint" name="sprint">
+            <select aria-label={t("agentWork.targetSprint")} name="sprint">
               {data.sprints
                 .filter((s) => s.state !== "closed")
                 .map((s) => (
@@ -275,14 +279,18 @@ export function AgentWork({ task, ...props }: Props & { task?: Task }) {
               .some((l) => l.trim().toLowerCase() === "agent-ready") && (
               <label>
                 <input type="checkbox" name="claim" />
-                Claim task
+                {t("agentWork.claimTask")}
               </label>
             )}
           <button
             type="submit"
             disabled={busy || data.paused || (!!task && runs.some(active))}
           >
-            {data.paused ? "Paused" : task ? "Run agent" : "Suggest scope"}
+            {data.paused
+              ? t("agentWork.paused")
+              : task
+                ? t("agentWork.runAgent")
+                : t("agentWork.suggestScope")}
           </button>
         </form>
       )}

@@ -1,12 +1,15 @@
 import { useState } from "react";
+import { useTranslation } from "react-i18next";
 import {
   type SessionInfo,
   sessionChanged,
   sessions as sessionList,
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
+import { localeFor } from "./labels.ts";
 
 export function Sessions() {
+  const { t, i18n } = useTranslation();
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -35,19 +38,24 @@ export function Sessions() {
         if (e.currentTarget.open) void load();
       }}
     >
-      <summary>Sessions and password</summary>
+      <summary>{t("sessions.summary")}</summary>
       {sessions.map((s) => (
         <div className="line" key={s.id}>
           <span>
-            {s.current ? "This session" : "Other session"} · expires{" "}
-            {new Date(s.expires).toLocaleString()}
+            {s.current ? t("sessions.thisSession") : t("sessions.otherSession")}{" "}
+            ·{" "}
+            {t("sessions.expires", {
+              date: new Date(s.expires).toLocaleString(
+                localeFor(i18n.resolvedLanguage ?? "it"),
+              ),
+            })}
           </span>
           <button
             type="button"
             disabled={busy}
             onClick={() => void load({ action: "revoke", id: s.id })}
           >
-            Sign out
+            {t("sessions.signOut")}
           </button>
         </div>
       ))}
@@ -56,7 +64,7 @@ export function Sessions() {
         disabled={busy}
         onClick={() => void load({ action: "revokeAll" })}
       >
-        Sign out everywhere
+        {t("sessions.signOutEverywhere")}
       </button>
       <form
         onSubmit={(e) => {
@@ -68,7 +76,7 @@ export function Sessions() {
         }}
       >
         <label>
-          Current password
+          {t("sessions.currentPassword")}
           <input
             type="password"
             autoComplete="current-password"
@@ -79,7 +87,7 @@ export function Sessions() {
           />
         </label>
         <label>
-          New password (12 characters minimum)
+          {t("sessions.newPassword")}
           <input
             type="password"
             autoComplete="new-password"
@@ -90,7 +98,7 @@ export function Sessions() {
           />
         </label>
         <button type="submit" disabled={busy}>
-          Change password and sign out everywhere
+          {t("sessions.changePassword")}
         </button>
       </form>
       {error && <p role="alert">{error}</p>}

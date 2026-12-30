@@ -1,7 +1,10 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { useState } from "react";
+import { memo, useCallback, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
+import { assignmentLimit } from "../../packages/contracts/api.ts";
 import { allowed } from "../../packages/contracts/config.ts";
 import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
+import { localeFor, sprintStateLabel, stageLabel } from "./labels.ts";
 import "./planning.css";
 
 type Sprint = Snapshot["sprints"][number];
@@ -15,6 +18,8 @@ function points(tasks: Task[]) {
   return tasks.reduce((sum, t) => sum + (t.points ?? 0), 0);
 }
 function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
+  const { t, i18n } = useTranslation();
+  const locale = localeFor(i18n.resolvedLanguage ?? "it");
   const scope = data.tasks.filter((t) => !t.archived && t.sprint === s.id);
   const complete = scope.filter((t) => t.complete);
   const estimate = points(scope);
@@ -26,7 +31,7 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
     <div className="summary">
       <div className="line">
         <b>{s.name}</b>
-        <em>{s.state}</em>
+        <em>{sprintStateLabel(s.state, t)}</em>
         <small>
           {s.starts} – {s.ends}
         </small>
@@ -34,24 +39,36 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
       <div>{s.goal}</div>
       {s.state === "closed" ? (
         <div>
-          {s.delivered} points delivered · {s.committed} committed
+          {t("planning.pointsDelivered", {
+            points: s.delivered,
+            committed: s.committed,
+          })}
         </div>
       ) : (
         <>
           <div className="line">
             <span className={estimate > s.capacity ? "excess" : ""}>
-              {estimate} / {s.capacity} pts{" "}
-              {estimate > s.capacity ? " · Over capacity" : ""}
+              {t("planning.capacity", {
+                estimate,
+                capacity: s.capacity,
+              })}
+              {estimate > s.capacity ? t("planning.overCapacity") : ""}
             </span>
             <small>
-              {complete.length} of {scope.length} done · {missing} unestimated
+              {t("planning.done", {
+                complete: complete.length,
+                total: scope.length,
+                missing,
+              })}
             </small>
           </div>
           <progress max={Math.max(s.capacity, estimate)} value={estimate} />
           {s.state === "active" && (
             <div>
-              {points(complete)} points delivered ·{" "}
-              {estimate - points(complete)} remaining
+              {t("planning.activeProgress", {
+                delivered: points(complete),
+                remaining: estimate - points(complete),
+              })}
             </div>
           )}
           {lead && s.state === "planned" && (
@@ -60,14 +77,14 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
               disabled={busy || data.sprints.some((v) => v.state === "active")}
               onClick={() => send({ type: "start", sprint: s.id })}
             >
-              Start sprint
+              {t("planning.startSprint")}
             </button>
           )}
           {lead &&
             s.state === "active" &&
             (!closing ? (
               <button type="button" onClick={() => close(true)}>
-                Complete sprint
+                {t("planning.completeSprint")}
               </button>
             ) : (
               <form
@@ -81,13 +98,15 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
                 }}
               >
                 <label>
-                  Move unfinished work to
+                  {t("planning.moveUnfinished")}
                   <select name="to">
                     <option value="">
-                      {
-                        data.settings.columns.find((c) => c.id === "Backlog")
-                          ?.name
-                      }
+                      {(() => {
+                        const backlog = data.settings.columns.find(
+                          (c) => c.id === "Backlog",
+                        );
+                        return backlog ? stageLabel(backlog, t) : undefined;
+                      })()}
                     </option>
                     {data.sprints
                       .filter((v) => v.state === "planned")
@@ -100,10 +119,10 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
                 </label>
                 <div className="line">
                   <button type="submit" disabled={busy}>
-                    Confirm completion
+                    {t("planning.confirmCompletion")}
                   </button>
                   <button type="button" onClick={() => close(false)}>
-                    Cancel
+                    {t("planning.cancel")}
                   </button>
                 </div>
               </form>
@@ -112,12 +131,12 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
       )}
       {!!burn.length && (
         <details>
-          <summary>Burndown · {burn.length} updates</summary>
+          <summary>{t("planning.burndown", { count: burn.length })}</summary>
           <svg
             className="chart"
             viewBox="0 0 300 65"
             preserveAspectRatio="none"
-            aria-label="Remaining points by change"
+            aria-label={t("planning.remainingChart")}
           >
             <polyline
               fill="none"
@@ -136,8 +155,10 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
           {burn.map((b, i) => (
             <div key={i}>
               <small>
-                {new Date(b.recorded).toLocaleString()} · {b.remaining} pts
-                remaining
+                {t("planning.burnEntry", {
+                  date: new Date(b.recorded).toLocaleString(locale),
+                  remaining: b.remaining,
+                })}
               </small>
             </div>
           ))}
@@ -147,6 +168,7 @@ function Summary({ s, data, lead, busy, send }: Props & { s: Sprint }) {
   );
 }
 export function Planning(props: Props) {
+  const { t } = useTranslation();
   const { data, lead, busy, send } = props;
   const closed = data.sprints.filter((s) => s.state === "closed");
   const velocity = closed.reduce((v, s) => v + (s.delivered ?? 0), 0);
@@ -154,15 +176,22 @@ export function Planning(props: Props) {
     <div className="planner">
       <div className="metrics">
         {[
-          ["Throughput · 30 days", `${data.flow.throughput} tasks`],
           [
-            "Avg. cycle · 30 days",
-            data.flow.hours == null ? "—" : `${data.flow.hours.toFixed(1)} h`,
+            t("planning.throughput"),
+            t("planning.tasks", { count: data.flow.throughput }),
           ],
           [
-            "Avg. velocity",
+            t("planning.avgCycle"),
+            data.flow.hours == null
+              ? "—"
+              : t("planning.hours", { value: data.flow.hours.toFixed(1) }),
+          ],
+          [
+            t("planning.avgVelocity"),
             closed.length
-              ? `${(velocity / closed.length).toFixed(1)} pts`
+              ? t("planning.velocityValue", {
+                  value: (velocity / closed.length).toFixed(1),
+                })
               : "—",
           ],
         ].map(([label, value]) => (
@@ -175,7 +204,7 @@ export function Planning(props: Props) {
       {lead && (
         <div className="settings">
           <details>
-            <summary>+ Plan sprint</summary>
+            <summary>{t("planning.planSprint")}</summary>
             <form
               onSubmit={async (e) => {
                 e.preventDefault();
@@ -196,11 +225,11 @@ export function Planning(props: Props) {
             >
               <div className="pair">
                 <label>
-                  Sprint name
+                  {t("planning.sprintName")}
                   <input name="name" required maxLength={80} />
                 </label>
                 <label>
-                  Capacity in points
+                  {t("planning.capacityPoints")}
                   <input
                     name="capacity"
                     type="number"
@@ -211,26 +240,26 @@ export function Planning(props: Props) {
                 </label>
               </div>
               <label>
-                Goal
+                {t("planning.goal")}
                 <input name="goal" required maxLength={400} />
               </label>
               <div className="pair">
                 <label>
-                  Start date
+                  {t("planning.startDate")}
                   <input type="date" name="starts" required />
                 </label>
                 <label>
-                  End date
+                  {t("planning.endDate")}
                   <input type="date" name="ends" required />
                 </label>
               </div>
               <button type="submit" disabled={busy}>
-                Create sprint
+                {t("planning.createSprint")}
               </button>
             </form>
           </details>
           <details>
-            <summary>WIP limits</summary>
+            <summary>{t("planning.wipLimits")}</summary>
             <form
               key={`${data.doing}-${data.review}`}
               onSubmit={async (e) => {
@@ -243,16 +272,17 @@ export function Planning(props: Props) {
                 });
               }}
             >
-              <small>Across the project. Set zero for unlimited work.</small>
+              <small>{t("planning.wipHint")}</small>
               <div className="pair">
                 {(["doing", "review"] as const).map((k) => (
                   <label key={k}>
-                    {
-                      data.settings.columns.find(
+                    {(() => {
+                      const column = data.settings.columns.find(
                         (c) =>
                           c.id === (k === "doing" ? "In progress" : "Review"),
-                      )?.name
-                    }
+                      );
+                      return column ? stageLabel(column, t) : undefined;
+                    })()}
                     <input
                       type="number"
                       name={k}
@@ -265,17 +295,14 @@ export function Planning(props: Props) {
                 ))}
               </div>
               <button type="submit" disabled={busy}>
-                Save limits
+                {t("planning.saveLimits")}
               </button>
             </form>
           </details>
         </div>
       )}
       {!data.sprints.length && (
-        <div className="summary">
-          No sprints yet. Keep using the continuous board or plan a timeboxed
-          sprint.
-        </div>
+        <div className="summary">{t("planning.noSprints")}</div>
       )}
       <div className="summaries">
         {["active", "planned", "closed"].map((state) =>
@@ -287,6 +314,43 @@ export function Planning(props: Props) {
     </div>
   );
 }
+type ListActions = {
+  open: (task: Task) => void;
+  move: (task: Task, before: number | null, status?: Task["status"]) => void;
+  backlog: boolean;
+  locked: boolean;
+};
+function listIndex(
+  data: Snapshot,
+  backlog: boolean,
+  tr: ReturnType<typeof useTranslation>["t"],
+) {
+  const ordered = backlog
+    ? data.tasks.filter((t) => !t.archived && t.status === "Backlog")
+    : [];
+  const positions = new Map(ordered.map((t, i) => [t.num, i]));
+  const stages = new Map(
+    data.settings.columns.map((c) => [c.id, stageLabel(c, tr)]),
+  );
+  const sprints = new Map(data.sprints.map((s) => [s.id, s.name]));
+  const people = new Map(data.people.map((p) => [p.id, p.name]));
+
+  const options = new Map(
+    data.settings.columns.map((source) => [
+      source.id,
+      data.settings.columns.map((stage) => (
+        <option
+          key={stage.id}
+          value={stage.id}
+          disabled={!allowed(data.settings, source.id, stage.id)}
+        >
+          {stages.get(stage.id)}
+        </option>
+      )),
+    ]),
+  );
+  return { ordered, positions, stages, sprints, people, options };
+}
 export function TaskList({
   data,
   lead,
@@ -297,19 +361,31 @@ export function TaskList({
   move,
   backlog,
   locked,
-}: Props & {
-  tasks: Task[];
-  open: (t: Task) => void;
-  move: (t: Task, before: number | null, status?: Task["status"]) => void;
-  backlog: boolean;
-  locked: boolean;
-}) {
+}: Props & ListActions & { tasks: Task[] }) {
+  const { t: tr } = useTranslation();
   const [selected, select] = useState<Task[]>([]);
-  const items = selected.filter((t) =>
-    tasks.some((v) => v.num === t.num && v.version === t.version),
+  const versions = useMemo(
+    () => new Map(tasks.map((t) => [t.num, t.version])),
+    [tasks],
   );
-  const ordered = data.tasks.filter(
-    (t) => !t.archived && t.status === "Backlog",
+  const items = selected.filter((t) => versions.get(t.num) === t.version);
+  const checked = new Set(items.map((t) => t.num));
+  const index = useMemo(
+    () => listIndex(data, backlog, tr),
+    [data, backlog, tr],
+  );
+  const toggle = useCallback(
+    (task: Task, on: boolean) => {
+      select((previous) => {
+        const current = previous.filter(
+          (t) => versions.get(t.num) === t.version && t.num !== task.num,
+        );
+        return on && current.length < assignmentLimit
+          ? [...current, task]
+          : current;
+      });
+    },
+    [versions],
   );
   return (
     <div className="tasklist">
@@ -328,14 +404,20 @@ export function TaskList({
               select([]);
           }}
         >
-          <b>{items.length} selected</b>
-          <select name="to" aria-label="Destination" required defaultValue="">
+          <b>
+            {tr("list.selected", { count: items.length })}
+            {items.length === assignmentLimit ? tr("list.limitReached") : ""}
+          </b>
+          <select
+            name="to"
+            aria-label={tr("list.destination")}
+            required
+            defaultValue=""
+          >
             <option value="" disabled>
-              Choose destination
+              {tr("list.chooseDestination")}
             </option>
-            <option value="0">
-              {data.settings.columns.find((c) => c.id === "Backlog")?.name}
-            </option>
+            <option value="0">{index.stages.get("Backlog")}</option>
             {data.sprints
               .filter((s) => s.state !== "closed")
               .map((s) => (
@@ -345,92 +427,122 @@ export function TaskList({
               ))}
           </select>
           <button type="submit" disabled={busy || !items.length}>
-            Move selected
+            {tr("list.moveSelected")}
           </button>
         </form>
       )}
-      {!tasks.length && <div className="summary">No matching tasks.</div>}
-      {tasks.map((t) => {
-        const i = ordered.indexOf(t);
-        return (
-          <div key={t.num} className="taskrow">
-            {lead && !locked && (
-              <input
-                type="checkbox"
-                aria-label={`Select ${t.title}`}
-                disabled={t.complete}
-                checked={items.some((x) => x.num === t.num)}
-                onChange={(e) =>
-                  select(
-                    e.target.checked
-                      ? [...items, t]
-                      : items.filter((x) => x.num !== t.num),
-                  )
-                }
-              />
-            )}
-            <button type="button" onClick={() => open(t)}>
-              <small>
-                {data.code}-{t.num}
-              </small>
-              {t.title}
-            </button>
-            <small>
-              {locked || backlog ? (
-                data.settings.columns.find((c) => c.id === t.status)?.name
-              ) : (
-                <select
-                  aria-label={`Status of ${t.title}`}
-                  disabled={busy}
-                  value={t.status}
-                  onChange={(e) =>
-                    move(t, null, e.target.value as Task["status"])
-                  }
-                >
-                  {data.settings.columns.map((stage) => (
-                    <option
-                      key={stage.id}
-                      value={stage.id}
-                      disabled={!allowed(data.settings, t.status, stage.id)}
-                    >
-                      {stage.name}
-                    </option>
-                  ))}
-                </select>
-              )}{" "}
-              · {t.points ?? "—"} pts
-            </small>
-            <span>
-              {data.sprints.find((s) => s.id === t.sprint)?.name ??
-                "Unscheduled"}
-            </span>
-            <small>
-              {data.people.find((p) => p.id === t.assignee)?.name ??
-                "Unassigned"}
-            </small>
-            {backlog && !locked && (
-              <div className="line">
-                <button
-                  type="button"
-                  aria-label="Move up"
-                  disabled={busy || i === 0}
-                  onClick={() => move(t, ordered[i - 1].num)}
-                >
-                  <ArrowUp />
-                </button>
-                <button
-                  type="button"
-                  aria-label="Move down"
-                  disabled={busy || i === ordered.length - 1}
-                  onClick={() => move(t, ordered[i + 2]?.num ?? null)}
-                >
-                  <ArrowDown />
-                </button>
-              </div>
-            )}
-          </div>
-        );
-      })}
+      {!tasks.length && (
+        <div role="status" className="summary">
+          {tr("list.noMatching")}
+        </div>
+      )}
+      {tasks.map((t) => (
+        <TaskRow
+          key={t.num}
+          t={t}
+          code={data.code}
+          index={index}
+          lead={lead}
+          locked={locked}
+          backlog={backlog}
+          busy={busy}
+          open={open}
+          move={move}
+          checked={checked.has(t.num)}
+          atLimit={items.length >= assignmentLimit}
+          toggle={toggle}
+        />
+      ))}
     </div>
   );
 }
+
+const TaskRow = memo(function TaskRow({
+  t,
+  code,
+  index,
+  lead,
+  locked,
+  backlog,
+  busy,
+  open,
+  move,
+  checked,
+  atLimit,
+  toggle,
+}: ListActions & {
+  t: Task;
+  code: string;
+  index: ReturnType<typeof listIndex>;
+  lead: boolean;
+  busy: boolean;
+  checked: boolean;
+  atLimit: boolean;
+  toggle: (task: Task, on: boolean) => void;
+}) {
+  const { t: tr } = useTranslation();
+  const { positions, ordered, people, sprints, stages, options } = index;
+  const i = positions.get(t.num) ?? -1;
+  return (
+    <div className="taskrow">
+      {lead && !locked && (
+        <input
+          type="checkbox"
+          aria-label={tr("list.select", { title: t.title })}
+          disabled={busy || t.complete || (!checked && atLimit)}
+          checked={checked}
+          onChange={(e) => toggle(t, e.target.checked)}
+        />
+      )}
+      <button type="button" onClick={() => open(t)}>
+        <small>
+          {code}-{t.num}
+        </small>
+        {t.title}
+      </button>
+      <small>
+        {locked || backlog ? (
+          stages.get(t.status)
+        ) : (
+          <select
+            aria-label={tr("list.statusOf", { title: t.title })}
+            disabled={busy}
+            value={t.status}
+            onChange={(e) => move(t, null, e.target.value as Task["status"])}
+          >
+            {options.get(t.status)}
+          </select>
+        )}{" "}
+        · {tr("common.points", { value: t.points ?? "—" })}
+      </small>
+      <span>
+        {(t.sprint ? sprints.get(t.sprint) : undefined) ??
+          tr("list.unscheduled")}
+      </span>
+      <small>
+        {(t.assignee ? people.get(t.assignee) : undefined) ??
+          tr("list.unassigned")}
+      </small>
+      {backlog && !locked && (
+        <div className="line">
+          <button
+            type="button"
+            aria-label={tr("list.moveUp")}
+            disabled={busy || i === 0}
+            onClick={() => move(t, ordered[i - 1].num)}
+          >
+            <ArrowUp />
+          </button>
+          <button
+            type="button"
+            aria-label={tr("list.moveDown")}
+            disabled={busy || i === ordered.length - 1}
+            onClick={() => move(t, ordered[i + 2]?.num ?? null)}
+          >
+            <ArrowDown />
+          </button>
+        </div>
+      )}
+    </div>
+  );
+});

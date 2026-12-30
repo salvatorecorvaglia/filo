@@ -65,6 +65,13 @@ dialog form label {
   font-size: 13px;
 }
 
+@supports (appearance: base-select) {
+  .board select.scope,
+  .toolbar select.scope {
+    padding-right: 9px;
+  }
+}
+
 dialog form > textarea + button {
   margin-top: 8px;
 }
@@ -193,6 +200,13 @@ dialog form > .row {
 
 .slot {
   padding-bottom: 8px;
+}
+
+/* Let the browser skip offscreen layout while keeping keyboard and drag targets mounted. */
+.lanes[data-large] .slot {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 110px;
+  overflow-clip-margin: 6px;
 }
 
 .card {

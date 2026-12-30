@@ -55,6 +55,11 @@ assert.equal(board.data.tasks[0].comments, 20);
 assert.equal(drawer.data.activity.length, 20);
 assert.ok(drawer.data.activity.every((x) => x.num === 2));
 assert.ok(board.bytes < full.bytes * 0.25);
+for (const view of [board, drawer, agents]) {
+  assert.ok(view.bytes < 100_000, "200-task snapshot exceeds 100 KB");
+  assert.ok(view.gzip < 6000, "200-task compressed snapshot exceeds 6 KB");
+}
+assert.ok(extensions.bytes < 4096);
 for (const [name, { ms, bytes, gzip }] of Object.entries({
   full,
   library,

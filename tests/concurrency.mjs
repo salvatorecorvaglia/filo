@@ -61,6 +61,10 @@ console.log(
   Math.round(times[Math.ceil(times.length * 0.95) - 1]),
   "ms",
 );
+assert.ok(
+  times[Math.ceil(times.length * 0.95) - 1] < 1500,
+  "Board read p95 exceeds 1.5 seconds",
+);
 const results = await Promise.all(
   users.map(async (sid, i) => {
     const response = await request(sid, {

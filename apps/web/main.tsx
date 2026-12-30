@@ -19,6 +19,7 @@ import {
 } from "lucide-react";
 import { Fragment, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { useTranslation } from "react-i18next";
 import {
   authResponse,
   projectCreated,
@@ -28,6 +29,9 @@ import {
 import { api, errorMessage } from "./api.ts";
 import { Board } from "./Board.tsx";
 import { canDiscard } from "./Dialog.tsx";
+import "./i18n.ts";
+import { LanguageSwitch } from "./LanguageSwitch.tsx";
+import { pageLabel, roleLabel } from "./labels.ts";
 import { Sessions } from "./Sessions.tsx";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -40,47 +44,125 @@ const logo = (
 );
 const pageGroups = [
   {
-    label: "Workspace",
+    label: "nav.workspace",
     pages: [
-      ["Overview", LayoutGrid],
-      ["My work", ListChecks],
+      { title: "Overview", key: "overview", icon: LayoutGrid },
+      { title: "My work", key: "myWork", icon: ListChecks },
     ],
   },
   {
-    label: "Project",
+    label: "nav.project",
     pages: [
-      ["Board", Columns3],
-      ["Planning", CalendarDays],
-      ["Backlog", Layers],
-      ["List", List],
+      { title: "Board", key: "board", icon: Columns3 },
+      { title: "Planning", key: "planning", icon: CalendarDays },
+      { title: "Backlog", key: "backlog", icon: Layers },
+      { title: "List", key: "list", icon: List },
     ],
   },
   {
-    label: "Configure",
+    label: "nav.configure",
     pages: [
-      ["Customize", Settings2],
-      ["Agents", Bot],
-      ["Extensions", Blocks],
+      { title: "Customize", key: "customize", icon: Settings2 },
+      { title: "Agents", key: "agents", icon: Bot },
+      { title: "Extensions", key: "extensions", icon: Blocks },
     ],
   },
 ] as const;
-function App() {
-  const [session, set] = useState<Session>();
+function MemberForm({ project }: { project: { id: string; name: string } }) {
+  const { t } = useTranslation();
+  const [pending, setPending] = useState(false);
   const [error, warn] = useState("");
   const [added, confirmAdded] = useState(false);
+  return (
+    <form
+      className="box"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        if (pending) return;
+        setPending(true);
+        confirmAdded(false);
+        warn("");
+        try {
+          await api(
+            `projects/${project.id}/members`,
+            Object.fromEntries(new FormData(e.currentTarget)),
+          );
+          confirmAdded(true);
+        } catch (err) {
+          warn(errorMessage(err));
+        } finally {
+          setPending(false);
+        }
+      }}
+    >
+      <h3>{t("overview.addTeammateTitle")}</h3>
+      <label>
+        {t("overview.email")}
+        <input
+          disabled={pending}
+          type="email"
+          name="email"
+          required
+          onChange={() => confirmAdded(false)}
+        />
+      </label>
+      <div className="row">
+        <select
+          disabled={pending}
+          onChange={() => confirmAdded(false)}
+          name="role"
+          aria-label={t("overview.projectRole")}
+        >
+          <option value="Member">{roleLabel("Member", t)}</option>
+          <option value="Viewer">{roleLabel("Viewer", t)}</option>
+          <option value="Lead">{roleLabel("Lead", t)}</option>
+        </select>
+        <button disabled={pending} type="submit">
+          {t("overview.addToProject")}
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {added && t("overview.addedTo", { name: project.name })}
+    </form>
+  );
+}
+function storedTheme() {
+  return localStorage.theme === "dark" || localStorage.theme === "light"
+    ? localStorage.theme
+    : undefined;
+}
+function systemDark() {
+  return window.matchMedia("(prefers-color-scheme: dark)").matches;
+}
+function App() {
+  const { t } = useTranslation();
+  const [session, set] = useState<Session>();
+  const [error, warn] = useState("");
+
   const [link, share] = useState("");
-  const [dark, toggle] = useState(localStorage.theme === "dark");
+  const [dark, toggle] = useState(() => {
+    const theme = storedTheme();
+    return theme ? theme === "dark" : systemDark();
+  });
   const [busy, wait] = useState(false);
   useEffect(() => {
     api("session")
       .then((v) => set(sessionSchema.parse(v)))
       .catch((e) => warn(errorMessage(e)));
   }, []);
+  useEffect(() => {
+    const query = window.matchMedia("(prefers-color-scheme: dark)");
+    const sync = () => {
+      if (!storedTheme()) toggle(query.matches);
+    };
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
   const theme = (
     <button
       type="button"
       className="theme"
-      aria-label="Toggle theme"
+      aria-label={t("auth.toggleTheme")}
       onClick={() => {
         localStorage.theme = dark ? "light" : "dark";
         toggle(!dark);
@@ -104,6 +186,7 @@ function App() {
     if (project) sessionStorage.project = project.id;
   }, [project]);
   async function submit(action: string, data = {}) {
+    if (busy) return;
     wait(true);
     warn("");
     share("");
@@ -130,9 +213,14 @@ function App() {
       .toUpperCase() || "U";
   return (
     <main className={dark ? "dark" : ""}>
-      {(!user || !project) && <div className="auth-theme">{theme}</div>}
+      {(!user || !project) && (
+        <div className="auth-theme">
+          <LanguageSwitch />
+          {theme}
+        </div>
+      )}
       {!session ? (
-        <section>{alert || "Opening Filo…"}</section>
+        <section>{alert || t("auth.opening")}</section>
       ) : !user ? (
         <section>
           <form
@@ -148,71 +236,79 @@ function App() {
             {logo}
             <h1>
               {mode === "setup"
-                ? "Create your workspace"
+                ? t("auth.setupTitle")
                 : invite
-                  ? "Join your team"
-                  : "Welcome back"}
+                  ? t("auth.joinTitle")
+                  : t("auth.loginTitle")}
             </h1>
             {mode === "setup" && (
               <>
                 <label>
-                  Setup key
+                  {t("auth.setupKey")}
                   <input
                     name="key"
                     type="password"
-                    placeholder="SETUP_KEY from your .env file"
+                    placeholder={t("auth.setupKeyPlaceholder")}
                     required
                   />
                 </label>
                 <div className="row">
                   <label>
-                    Organization
-                    <input name="org" placeholder="Acme" required />
+                    {t("auth.organization")}
+                    <input
+                      name="org"
+                      placeholder={t("auth.organizationPlaceholder")}
+                      required
+                    />
                   </label>
                   <label>
-                    First project
-                    <input name="project" placeholder="Engineering" required />
+                    {t("auth.firstProject")}
+                    <input
+                      name="project"
+                      placeholder={t("auth.firstProjectPlaceholder")}
+                      required
+                    />
                   </label>
                 </div>
               </>
             )}
             {mode !== "login" && (
               <label>
-                Full name
+                {t("auth.fullName")}
                 <input name="name" required />
               </label>
             )}
             <label>
-              Email
+              {t("auth.email")}
               <input name="email" type="email" required />
             </label>
             <label>
-              Password
+              {t("auth.password")}
               <input
                 name="password"
                 type="password"
                 minLength={12}
-                placeholder="12 characters minimum"
+                placeholder={t("auth.passwordPlaceholder")}
                 required
               />
             </label>
             {alert}
             <button type="submit" disabled={busy}>
               {mode === "setup"
-                ? "Create workspace"
+                ? t("auth.createWorkspace")
                 : invite
-                  ? "Accept invitation"
-                  : "Sign in"}
+                  ? t("auth.acceptInvitation")
+                  : t("auth.signIn")}
               <ArrowRight />
             </button>
           </form>
         </section>
       ) : !project ? (
-        <section>{alert || "No projects yet."}</section>
+        <section>{alert || t("auth.noProjects")}</section>
       ) : (
         <div className="shell">
           <a className="skip" href="#workspace">
-            Skip to workspace
+            {t("auth.skipToWorkspace")}
           </a>
           <aside>
             <div className="brandRow">{logo}</div>
@@ -222,13 +318,13 @@ function App() {
               </span>
               <div>
                 <b>{session.org}</b>
-                <small>Workspace</small>
+                <small>{t("auth.workspace")}</small>
               </div>
             </div>
             <label className="projectPicker">
-              <span>Project</span>
+              <span>{t("auth.project")}</span>
               <select
-                aria-label="Current project"
+                aria-label={t("auth.currentProject")}
                 disabled={busy}
                 value={project.id}
                 onChange={(e) => {
@@ -236,7 +332,7 @@ function App() {
                   markDirty(false);
                   warn("");
                   share("");
-                  confirmAdded(false);
+
                   sessionStorage.project = localStorage.project =
                     e.target.value;
                   selectProject(e.target.value);
@@ -250,11 +346,11 @@ function App() {
                 ))}
               </select>
             </label>
-            <nav aria-label="Workspace navigation">
+            <nav aria-label={t("auth.navigation")}>
               {pageGroups.map((group) => (
                 <Fragment key={group.label}>
-                  <span className="navLabel">{group.label}</span>
-                  {group.pages.map(([title, Icon]) =>
+                  <span className="navLabel">{t(group.label)}</span>
+                  {group.pages.map(({ title, key, icon: Icon }) =>
                     title === "Customize" && project.role !== "Lead" ? null : (
                       <button
                         type="button"
@@ -268,7 +364,7 @@ function App() {
                         }}
                       >
                         <Icon />
-                        {title}
+                        {t(`nav.pages.${key}`)}
                       </button>
                     ),
                   )}
@@ -286,10 +382,12 @@ function App() {
                 </div>
               </div>
               <div className="sidebarActions">
+                <LanguageSwitch />
                 {theme}
                 <button
                   type="button"
                   className="logout"
+                  disabled={busy}
                   onClick={() => {
                     if (canDiscard(dirty)) {
                       void submit("auth/logout");
@@ -297,14 +395,14 @@ function App() {
                   }}
                 >
                   <LogOut />
-                  Sign out
+                  {t("auth.signOut")}
                 </button>
               </div>
             </div>
           </aside>
           <article tabIndex={-1} id="workspace">
             <header>
-              {session.org}　 /　 {page}
+              {session.org}　 /　 {pageLabel(page, t)}
             </header>
             {page !== "Overview" ? (
               <Board
@@ -317,19 +415,23 @@ function App() {
               />
             ) : (
               <div className="content">
-                <p>WORKSPACE</p>
-                <h1>Welcome, {user.name.split(" ")[0]}</h1>
+                <p>{t("overview.eyebrow")}</p>
+                <h1>
+                  {t("overview.welcome", { name: user.name.split(" ")[0] })}
+                </h1>
                 <div className="banner">
                   <Columns3 />
                   <h2>{project.name}</h2>
-                  {project.role} · Project workspace
+                  {t("overview.projectWorkspace", {
+                    role: roleLabel(project.role, t),
+                  })}
                 </div>
                 <div className="box">
                   <h3>
                     <LockKeyhole />
-                    Your access
+                    {t("overview.yourAccess")}
                   </h3>
-                  {user.email} · {user.role}
+                  {user.email} · {roleLabel(user.role, t)}
                 </div>
                 <Sessions />
                 {user.role !== "Member" && (
@@ -345,28 +447,29 @@ function App() {
                   >
                     <h3>
                       <UserPlus />
-                      Invite a teammate
+                      {t("overview.inviteTitle")}
                     </h3>
-                    Create a single-use link for a new account. It expires in 48
-                    hours.
+                    {t("overview.inviteHint")}
                     <div className="row">
                       <select
-                        aria-label="Access role"
+                        aria-label={t("overview.accessRole")}
                         name="role"
                         onChange={() => share("")}
                       >
-                        <option>Member</option>
-                        <option>Viewer</option>
-                        <option>Lead</option>
-                        {user.role === "Owner" && <option>Admin</option>}
+                        <option value="Member">{roleLabel("Member", t)}</option>
+                        <option value="Viewer">{roleLabel("Viewer", t)}</option>
+                        <option value="Lead">{roleLabel("Lead", t)}</option>
+                        {user.role === "Owner" && (
+                          <option value="Admin">{roleLabel("Admin", t)}</option>
+                        )}
                       </select>
                       <button type="submit" disabled={busy}>
-                        Create link
+                        {t("overview.createLink")}
                       </button>
                     </div>
                     {link && (
                       <label>
-                        <Check /> Invitation ready
+                        <Check /> {t("overview.invitationReady")}
                         <input
                           readOnly
                           value={link}
@@ -377,49 +480,15 @@ function App() {
                   </form>
                 )}
                 {user.role !== "Member" && (
-                  <form
-                    className="box"
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      confirmAdded(false);
-                      warn("");
-                      try {
-                        await api(
-                          `projects/${project.id}/members`,
-                          Object.fromEntries(new FormData(e.currentTarget)),
-                        );
-                        confirmAdded(true);
-                      } catch (err) {
-                        warn(errorMessage(err));
-                      }
-                    }}
-                  >
-                    <h3>Add an existing teammate</h3>
-                    <label>
-                      Email
-                      <input
-                        type="email"
-                        name="email"
-                        required
-                        onChange={() => confirmAdded(false)}
-                      />
-                    </label>
-                    <div className="row">
-                      <select name="role" aria-label="Project role">
-                        <option>Member</option>
-                        <option>Viewer</option>
-                        <option>Lead</option>
-                      </select>
-                      <button type="submit">Add to project</button>
-                    </div>
-                    {added && `Added to ${project.name}`}
-                  </form>
+                  <MemberForm key={project.id} project={project} />
                 )}
                 {user.role !== "Member" && (
                   <form
                     className="box"
                     onSubmit={async (e) => {
                       e.preventDefault();
+                      if (busy) return;
+                      wait(true);
                       try {
                         sessionStorage.project = localStorage.project =
                           projectCreated.parse(
@@ -431,16 +500,18 @@ function App() {
                         location.reload();
                       } catch (err) {
                         warn(errorMessage(err));
+                      } finally {
+                        wait(false);
                       }
                     }}
                   >
-                    <h3>New project</h3>
+                    <h3>{t("overview.newProject")}</h3>
                     <label>
-                      Project name
+                      {t("overview.projectName")}
                       <input name="name" required />
                     </label>
                     <label>
-                      Task prefix
+                      {t("overview.taskPrefix")}
                       <input
                         name="code"
                         placeholder="ENG"
@@ -448,7 +519,9 @@ function App() {
                         required
                       />
                     </label>
-                    <button type="submit">Create project</button>
+                    <button disabled={busy} type="submit">
+                      {t("overview.createProject")}
+                    </button>
                   </form>
                 )}
                 {alert}

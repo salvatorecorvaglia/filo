@@ -1,3 +1,4 @@
+import type { TFunction } from "i18next";
 import {
   ArrowRight,
   Blocks,
@@ -11,6 +12,7 @@ import {
   Upload,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { preview as previewSchema } from "../../packages/contracts/api.ts";
 import { catalog } from "../../packages/contracts/catalog.ts";
 import {
@@ -26,6 +28,7 @@ import {
 import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
 import { Dialog } from "./Dialog.tsx";
+import { categoryLabel, specialtyLabel, triggerLabel } from "./labels.ts";
 import "./extensions.css";
 
 const icons = {
@@ -34,6 +37,64 @@ const icons = {
   Quality: ShieldCheck,
   Agents: Blocks,
 };
+function localizeChange(change: string, t: TFunction) {
+  const separator = change.indexOf(" · ");
+  if (separator < 0) return change;
+  const label = change.slice(0, separator);
+  const name = change.slice(separator + 3);
+  const fixed: Record<string, string> = {
+    "Reuse existing": "server.changes.reuse",
+    "Restore field": "server.changes.restoreField",
+    "Keep edited or in use": "server.changes.keep",
+    "Archive field": "server.changes.archiveField",
+    "Save agent preset": "server.changes.saveAgent",
+    "Remove agent preset": "server.changes.removeAgent",
+  };
+  if (fixed[label]) return t(fixed[label], { name });
+  const section = label.match(
+    /^(Add to|Already in|Remove from) (columns|fields|layouts|templates)$/,
+  );
+  if (section) {
+    const key =
+      section[1] === "Add to"
+        ? "add"
+        : section[1] === "Already in"
+          ? "already"
+          : "remove";
+    return t(`server.changes.${key}`, {
+      section: t(`server.sections.${section[2]}`),
+      name,
+    });
+  }
+  return change;
+}
+function localizeConflict(conflict: string, t: TFunction) {
+  const exact: Record<string, string> = {
+    "The package has no presets.": "server.conflicts.noPresets",
+    "Preset identifiers must be unique.": "server.conflicts.identifiers",
+    "Reserved catalog identifier. Duplicate this package first.":
+      "server.conflicts.reserved",
+    "Already installed. Remove it first or duplicate it.":
+      "server.conflicts.alreadyInstalled",
+    "Project configuration limits exceeded.": "server.conflicts.limits",
+    "Project changed. Preview again.": "server.conflicts.projectChanged",
+  };
+  if (exact[conflict]) return t(exact[conflict]);
+  let match = conflict.match(/^Duplicate names in (\w+)\.$/);
+  if (match)
+    return t("server.conflicts.duplicate", {
+      section: t(`server.sections.${match[1]}`, { defaultValue: match[1] }),
+    });
+  match = conflict.match(/^Unknown transition in (.*)$/);
+  if (match) return t("server.conflicts.unknownTransition", { name: match[1] });
+  match = conflict.match(/^Missing options for (.*)$/);
+  if (match) return t("server.conflicts.missingOptions", { name: match[1] });
+  match = conflict.match(/^Unknown stage in (.*)$/);
+  if (match) return t("server.conflicts.unknownStage", { name: match[1] });
+  match = conflict.match(/^Unknown field or stage in (.*)$/);
+  if (match) return t("server.conflicts.unknownField", { name: match[1] });
+  return conflict;
+}
 function download(p: Pack) {
   const url = URL.createObjectURL(
     new Blob([JSON.stringify(p, null, 2)], { type: "application/json" }),
@@ -57,6 +118,7 @@ export function Extensions({
   lead: boolean;
   refresh: () => Promise<void>;
 }) {
+  const { t } = useTranslation();
   const [tab, go] = useState("Browse");
   const [query, search] = useState("");
   const [pack, select] = useState<Pack>();
@@ -68,10 +130,24 @@ export function Extensions({
   const file = useRef<HTMLInputElement>(null);
   const endpoint = `${path}/extensions`;
   const list = tab === "Installed" ? data.installed : catalog;
+  const packName = (p: Pack) =>
+    catalog.some((c) => c.slug === p.slug)
+      ? t(`catalog.${p.slug}.name`, { defaultValue: p.name })
+      : p.name;
+  const packDescription = (p: Pack) =>
+    catalog.some((c) => c.slug === p.slug)
+      ? t(`catalog.${p.slug}.description`, { defaultValue: p.description })
+      : p.description;
+  const tabLabel = (key: string) =>
+    key === "Browse"
+      ? t("extensions.browse")
+      : key === "Installed"
+        ? t("extensions.installed")
+        : categoryLabel(key, t);
   const visible = list.filter(
     (p) =>
       (tab === "Browse" || tab === "Installed" || tab === p.category) &&
-      [p.name, p.description, p.category]
+      [packName(p), packDescription(p), categoryLabel(p.category, t)]
         .join(" ")
         .toLowerCase()
         .includes(query.trim().toLowerCase()),
@@ -117,7 +193,16 @@ export function Extensions({
         changes: report.changes,
       });
       await refresh();
-      note(pack.name + (installed ? " removed." : " installed."));
+      note(
+        t(
+          installed
+            ? "extensions.removedMessage"
+            : "extensions.installedMessage",
+          {
+            name: packName(pack),
+          },
+        ),
+      );
       close();
     } catch (e) {
       warn(errorMessage(e));
@@ -129,28 +214,29 @@ export function Extensions({
     note("");
     warn("");
     try {
-      if (f.size > 400000)
-        throw Error("Choose a JSON file smaller than 400 KB.");
+      if (f.size > 400000) throw Error(t("errors.fileTooLarge"));
       const parsed = manifest.safeParse(JSON.parse(await f.text()));
       if (!parsed.success) {
         const issue = parsed.error.issues[0];
         throw Error(
-          `Invalid extension · ${issue.path.join(".")} ${issue.message}`,
+          t("errors.invalidExtension", {
+            path: issue.path.join("."),
+            message: issue.message,
+          }),
         );
       }
       await open(parsed.data);
     } catch (e) {
       warn(
-        e instanceof SyntaxError
-          ? "The file is not valid JSON."
-          : errorMessage(e),
+        e instanceof SyntaxError ? t("errors.invalidJson") : errorMessage(e),
       );
     }
   }
   function exportProject() {
     const portable = projectPack(data.settings, project);
     const issues = checkPack(portable);
-    if (issues.length) warn(issues.join(" "));
+    if (issues.length)
+      warn(issues.map((issue) => localizeConflict(issue, t)).join(" "));
     else {
       warn("");
       download(portable);
@@ -161,8 +247,8 @@ export function Extensions({
     <div className="library">
       <div className="libhead">
         <div>
-          <h1>Extensions</h1>
-          <span>Reusable presets for {project}</span>
+          <h1>{t("extensions.title")}</h1>
+          <span>{t("extensions.subtitle", { project })}</span>
         </div>
         {lead && (
           <>
@@ -179,7 +265,7 @@ export function Extensions({
             />
             <button type="button" onClick={exportProject}>
               <Download />
-              Export project presets
+              {t("extensions.exportProject")}
             </button>
             <button
               type="button"
@@ -187,7 +273,7 @@ export function Extensions({
               onClick={() => file.current?.click()}
             >
               <Upload />
-              Import JSON
+              {t("extensions.importJson")}
             </button>
           </>
         )}
@@ -195,15 +281,15 @@ export function Extensions({
       <div className="libtools">
         <nav>
           {["Browse", "Workflow", "Team", "Quality", "Agents", "Installed"].map(
-            (t) => (
+            (key) => (
               <button
                 type="button"
-                key={t}
-                aria-pressed={tab === t}
-                onClick={() => go(t)}
+                key={key}
+                aria-pressed={tab === key}
+                onClick={() => go(key)}
               >
-                {t}
-                {t === "Installed" ? ` (${data.installed.length})` : ""}
+                {tabLabel(key)}
+                {key === "Installed" ? ` (${data.installed.length})` : ""}
               </button>
             ),
           )}
@@ -211,8 +297,8 @@ export function Extensions({
         <label>
           <Search />
           <input
-            aria-label="Search extensions"
-            placeholder="Search extensions"
+            aria-label={t("extensions.searchAria")}
+            placeholder={t("extensions.searchPlaceholder")}
             value={query}
             onChange={(e) => search(e.target.value)}
           />
@@ -220,7 +306,7 @@ export function Extensions({
       </div>
       {!pack && alert}
       {message && <div role="status">{message}</div>}
-      {!lead && <div>Project leads can install and remove extensions.</div>}
+      {!lead && <div>{t("extensions.leadOnly")}</div>}
       <div className="packs">
         {visible.map((p) => {
           const current = data.installed.find((x) => x.slug === p.slug);
@@ -236,20 +322,20 @@ export function Extensions({
                 <i className={p.category}>
                   <Icon />
                 </i>
-                {p.category}
+                {categoryLabel(p.category, t)}
                 {current && (
                   <small>
                     <Check />
-                    Installed
+                    {t("extensions.installedBadge")}
                   </small>
                 )}
               </span>
-              <b>{p.name}</b>
-              <span>{p.description}</span>
+              <b>{packName(p)}</b>
+              <span>{packDescription(p)}</span>
               <span className="librow">
                 v{p.version}
                 <small>
-                  {current ? "Details" : "Preview"}
+                  {current ? t("extensions.details") : t("extensions.preview")}
                   <ArrowRight />
                 </small>
               </span>
@@ -259,36 +345,33 @@ export function Extensions({
       </div>
       {!visible.length && (
         <div className="empty">
-          {query
-            ? "No matching extensions."
-            : "No extensions installed in this project."}
+          {query ? t("extensions.noMatching") : t("extensions.noInstalled")}
         </div>
       )}
       <footer>
-        All presets are local JSON. Create teammates from installed presets in
-        Agents.{" "}
+        {t("extensions.footer")}{" "}
         <a href="/api/v1/extensions/schema" target="_blank" rel="noreferrer">
-          JSON Schema
+          {t("extensions.schema")}
         </a>
       </footer>
       {pack && (
         <Dialog
-          label="Extensions details"
+          label={t("extensions.detailsLabel")}
           header="librow"
           title={
             <>
-              {pack.category} · v{pack.version}
+              {categoryLabel(pack.category, t)} · v{pack.version}
             </>
           }
           busy={busy}
           onDismiss={close}
         >
-          <h2>{pack.name}</h2>
-          <span>{pack.description}</span>
+          <h2>{packName(pack)}</h2>
+          <span>{packDescription(pack)}</span>
           <div className="librow">
             <button type="button" onClick={() => download(pack)}>
               <Download />
-              Export JSON
+              {t("extensions.exportJson")}
             </button>
           </div>
           {lead && (
@@ -305,40 +388,48 @@ export function Extensions({
             >
               <input
                 name="name"
-                aria-label="Copy name"
-                defaultValue={`${pack.name} copy`.slice(0, 64)}
+                aria-label={t("extensions.copyNameAria")}
+                defaultValue={t("extensions.copyDefault", {
+                  name: pack.name,
+                }).slice(0, 64)}
                 maxLength={64}
                 required
               />
               <button type="submit" disabled={busy}>
                 <Copy />
-                Duplicate
+                {t("extensions.duplicate")}
               </button>
             </form>
           )}
           {pack.agents.map((a, i) => (
             <div className="agentPreset" key={i}>
-              <b>{a.name} · Preset</b>
+              <b>{t("extensions.preset", { name: a.name })}</b>
               <div>
-                {a.role} · {a.trigger}
+                {specialtyLabel(a.role, t)} · {triggerLabel(a.trigger, t)}
               </div>
               {a.instructions}
             </div>
           ))}
           <details>
             <summary>
-              Package contents ·{" "}
-              {groups.reduce((n, k) => n + pack[k].length, pack.agents.length)}{" "}
-              presets
+              {t("extensions.packageContents", {
+                count:
+                  groups.reduce((n, k) => n + pack[k].length, 0) +
+                  pack.agents.length,
+              })}
             </summary>
             <pre>{JSON.stringify(pack, null, 2)}</pre>
           </details>
           {lead && (
             <>
-              <h3>{installed ? "Removal preview" : "Installation preview"}</h3>
+              <h3>
+                {installed
+                  ? t("extensions.removalPreview")
+                  : t("extensions.installationPreview")}
+              </h3>
               {report?.changes.map((c, i) => (
                 <div className="change" key={i}>
-                  {c}
+                  {localizeChange(c, t)}
                 </div>
               ))}
               {!installed &&
@@ -346,17 +437,17 @@ export function Extensions({
                   .filter((f) => f.required)
                   .map((f) => (
                     <div key={f.id}>
-                      Required on task creation, edit and move · {f.name}
+                      {t("extensions.requiredOnTask", { name: f.name })}
                     </div>
                   ))}
               {report?.conflicts.map((c, i) => (
                 <p role="alert" key={i}>
-                  {c}
+                  {localizeConflict(c, t)}
                 </p>
               ))}
               {alert}
               {report && report.revision !== data.revision && (
-                <p role="alert">Project changed. Refresh the preview.</p>
+                <p role="alert">{t("extensions.projectChanged")}</p>
               )}
               <div className="librow">
                 <button
@@ -364,7 +455,7 @@ export function Extensions({
                   disabled={busy}
                   onClick={() => open(pack, installed)}
                 >
-                  Refresh preview
+                  {t("extensions.refreshPreview")}
                 </button>
                 <button
                   type="button"
@@ -377,7 +468,9 @@ export function Extensions({
                   }
                   onClick={apply}
                 >
-                  {installed ? "Remove extension" : "Install extension"}
+                  {installed
+                    ? t("extensions.removeExtension")
+                    : t("extensions.installExtension")}
                 </button>
               </div>
             </>

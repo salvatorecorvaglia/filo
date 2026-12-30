@@ -1,17 +1,38 @@
 import { Bot, Plus, Settings2 } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { type Agent, personas } from "../../packages/contracts/agents.ts";
+import { catalog } from "../../packages/contracts/catalog.ts";
+import {
+  localeFor,
+  modeLabel,
+  specialtyLabel,
+  triggerLabel,
+} from "./labels.ts";
+import type { HistoryPage } from "./useProjectSnapshot.ts";
 import "./agents.css";
 
 import { RunCard } from "./AgentWork.tsx";
 import { Dialog } from "./Dialog.tsx";
-import { active, type Props, useAgentActions } from "./useAgentActions.tsx";
-export function Team(props: Props) {
+import { type Props, useAgentActions } from "./useAgentActions.tsx";
+export function Team(
+  props: Props & {
+    history: HistoryPage;
+    pending: boolean;
+    change: (page: HistoryPage) => void;
+  },
+) {
+  const { t, i18n } = useTranslation();
+  const locale = localeFor(i18n.resolvedLanguage ?? "it");
   const { data, lead } = props;
   const { act, busy, feedback } = useAgentActions(props);
   const [draft, set] = useState<Partial<Agent>>();
   const [token, show] = useState("");
-  const [history, filter] = useState("");
+  const {
+    history: { agent, cursors },
+    pending,
+    change,
+  } = props;
 
   const [dirty, markDirty] = useState(false);
   useEffect(() => markDirty(false), [draft]);
@@ -30,20 +51,22 @@ export function Team(props: Props) {
               : "Refinement",
         trigger_mode: a.trigger === "Assignment" ? "Assignment" : "Manual",
         instructions: a.instructions,
-        source: pack.name,
+        source: catalog.some((c) => c.slug === pack.slug)
+          ? t(`catalog.${pack.slug}.name`, { defaultValue: pack.name })
+          : pack.name,
       })),
     ),
   ];
   return (
     <div className="team">
       <div className="toolbar">
-        <h1>Agents</h1>
+        <h1>{t("agents.title")}</h1>
         <small>
           {data.paused
-            ? "Paused"
+            ? t("agents.paused")
             : provider
               ? `● ${provider.model}`
-              : "No model connected"}
+              : t("agents.noModel")}
         </small>
         {data.admin && (
           <button
@@ -51,23 +74,21 @@ export function Team(props: Props) {
             disabled={busy}
             onClick={() => act({ action: "pause", paused: !data.paused })}
           >
-            {data.paused
-              ? "Resume all agents"
-              : "Pause all agents and cancel runs"}
+            {data.paused ? t("agents.resumeAll") : t("agents.pauseAll")}
           </button>
         )}
         {lead && (
           <button type="button" className="primary" onClick={() => set({})}>
             <Plus />
-            New agent
+            {t("agents.newAgent")}
           </button>
         )}
       </div>
-      {data.paused && <div>Agent execution is paused across all projects.</div>}
+      {data.paused && <div>{t("agents.pausedNotice")}</div>}
       {data.admin && (
         <details className="box">
           <summary>
-            <Settings2 /> Model provider
+            <Settings2 /> {t("agents.modelProvider")}
           </summary>
           <form
             onSubmit={(e) => {
@@ -85,7 +106,7 @@ export function Team(props: Props) {
                     retries: Number(v.retries),
                   },
                 },
-                "Provider saved.",
+                t("agents.providerSaved"),
               ).then((ok) => {
                 if (ok)
                   (form.elements.namedItem("key") as HTMLInputElement).value =
@@ -95,7 +116,7 @@ export function Team(props: Props) {
           >
             <div className="pair">
               <label>
-                OpenAI-compatible base URL
+                {t("agents.baseUrl")}
                 <input
                   type="url"
                   required
@@ -105,27 +126,31 @@ export function Team(props: Props) {
                 />
               </label>
               <label>
-                Model
+                {t("agents.model")}
                 <input name="model" required defaultValue={provider?.model} />
               </label>
             </div>
             <label>
-              API key{" "}
-              {provider?.has_key
-                ? "· Leave blank to keep the saved key."
-                : "· Optional"}
+              {t("agents.apiKey")}{" "}
+              {provider?.has_key ? t("agents.keepKey") : t("agents.optional")}
               <input name="key" type="password" autoComplete="new-password" />
             </label>
             {provider?.has_key && (
               <label>
                 <input type="checkbox" name="removeKey" />
-                Remove saved key
+                {t("agents.removeKey")}
               </label>
             )}
             <div className="line">
               {(["workers", "timeout", "retries"] as const).map((k, i) => (
                 <label key={k}>
-                  {["Concurrent runs", "Timeout (seconds)", "Retries"][i]}
+                  {
+                    [
+                      t("agents.concurrentRuns"),
+                      t("agents.timeout"),
+                      t("agents.retries"),
+                    ][i]
+                  }
                   <input
                     name={k}
                     type="number"
@@ -137,24 +162,20 @@ export function Team(props: Props) {
                 </label>
               ))}
             </div>
-            <small>
-              Task runs send the card text and four latest comments. Planning
-              sends sprint details and task summaries to this endpoint. Use
-              HTTPS for hosted models.
-            </small>
+            <small>{t("agents.providerHint")}</small>
             <div className="line">
               <button type="submit" disabled={busy}>
-                Save provider
+                {t("agents.saveProvider")}
               </button>
               {provider && (
                 <button
                   type="button"
                   disabled={busy}
                   onClick={() =>
-                    act({ action: "test" }, "Connection successful.")
+                    act({ action: "test" }, t("agents.connectionOk"))
                   }
                 >
-                  Test saved connection
+                  {t("agents.testConnection")}
                 </button>
               )}
             </div>
@@ -165,17 +186,17 @@ export function Team(props: Props) {
       {token && (
         <div className="box">
           <label>
-            Copy this token now. It is shown once.
+            {t("agents.tokenCopy")}
             <input readOnly value={token} onFocus={(e) => e.target.select()} />
           </label>
           <button type="button" onClick={() => show("")}>
-            Dismiss
+            {t("agents.dismiss")}
           </button>
         </div>
       )}
       {lead && (
         <>
-          <h3>Start from a preset</h3>
+          <h3>{t("agents.presetTitle")}</h3>
           <div className="roster">
             {presets.map((a, i) => (
               <button
@@ -185,65 +206,68 @@ export function Team(props: Props) {
               >
                 <Bot />
                 <b>{a.name}</b>
-                {a.specialty}
+                {specialtyLabel(a.specialty, t)}
                 <small>{"source" in a ? String(a.source) : "Filo"}</small>
               </button>
             ))}
           </div>
         </>
       )}
-      <h3>Project teammates</h3>
-      {!data.agents.length && (
-        <div className="box">
-          No agents yet. Choose a preset or create an agent to start.
-        </div>
-      )}
+      <h3>{t("agents.teammates")}</h3>
+      {!data.agents.length && <div className="box">{t("agents.noAgents")}</div>}
       <div className="roster">
         {data.agents.map((a) => (
           <div key={a.id} className="box">
             <h3>
               <Bot /> {a.name}
             </h3>
-            <span>{a.specialty}</span>
+            <span>{specialtyLabel(a.specialty, t)}</span>
             <div>
               <small>
                 {!a.enabled
-                  ? "Disabled"
-                  : data.runs.some((r) => r.agent === a.id && active(r))
-                    ? "Working"
+                  ? t("agents.disabled")
+                  : data.activeAgents?.includes(a.id)
+                    ? t("agents.working")
                     : a.mode === "External"
-                      ? "External"
+                      ? modeLabel(a.mode, t)
                       : a.mode === "Planning"
-                        ? "Planning"
-                        : a.trigger_mode}
+                        ? modeLabel(a.mode, t)
+                        : triggerLabel(a.trigger_mode, t)}
               </small>
             </div>
             {data.tokenUsage
               ?.filter((v) => v.id === a.id)
               .map((v) => (
                 <small key={v.id}>
-                  Last used{" "}
-                  {v.token_last_used
-                    ? new Date(v.token_last_used).toLocaleString()
-                    : "never"}{" "}
+                  {t("agents.lastUsed", {
+                    date: v.token_last_used
+                      ? new Date(v.token_last_used).toLocaleString(locale)
+                      : t("agents.never"),
+                  })}{" "}
                   ·{" "}
                   {v.token_expires
-                    ? `Expires ${new Date(v.token_expires).toLocaleString()}`
-                    : "No expiration"}
+                    ? t("agents.expires", {
+                        date: new Date(v.token_expires).toLocaleString(locale),
+                      })
+                    : t("agents.noExpiration")}
                 </small>
               ))}
             {lead && (
               <div className="line">
                 <button type="button" onClick={() => set(a)}>
-                  Edit
+                  {t("agents.edit")}
                 </button>
                 <button
                   type="button"
                   onClick={() =>
-                    set({ ...a, id: undefined, name: `${a.name} copy` })
+                    set({
+                      ...a,
+                      id: undefined,
+                      name: t("agents.copyName", { name: a.name }),
+                    })
                   }
                 >
-                  Duplicate
+                  {t("agents.duplicate")}
                 </button>
                 {a.mode === "External" &&
                   a.enabled &&
@@ -255,12 +279,14 @@ export function Team(props: Props) {
                       onClick={async () => {
                         const r = await act(
                           { action: "token", agent: a.id, revoke },
-                          revoke ? "Token revoked." : "",
+                          revoke ? t("agents.tokenRevoked") : "",
                         );
                         show(r && "token" in r ? (r.token ?? "") : "");
                       }}
                     >
-                      {revoke ? "Revoke token" : "Issue new token"}
+                      {revoke
+                        ? t("agents.revokeToken")
+                        : t("agents.issueToken")}
                     </button>
                   ))}
               </div>
@@ -269,14 +295,15 @@ export function Team(props: Props) {
         ))}
       </div>
       <div className="toolbar">
-        <h3>Execution history</h3>
+        <h3>{t("agents.history")}</h3>
         <select
           className="scope"
-          value={history}
-          aria-label="Filter runs"
-          onChange={(e) => filter(e.target.value)}
+          value={agent}
+          disabled={pending}
+          aria-label={t("agents.filterRuns")}
+          onChange={(e) => change({ agent: e.target.value, cursors: [] })}
         >
-          <option value="">All agents</option>
+          <option value="">{t("agents.allAgents")}</option>
           {data.agents.map((a) => (
             <option key={a.id} value={a.id}>
               {a.name}
@@ -284,15 +311,47 @@ export function Team(props: Props) {
           ))}
         </select>
       </div>
-      {data.runs
-        .filter((r) => !history || r.agent === history)
-        .map((r) => (
-          <RunCard key={r.id} r={r} {...props} />
-        ))}
+      <div className="line">
+        {!!cursors.length && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => change({ agent, cursors: cursors.slice(0, -1) })}
+          >
+            {t("agents.newerRuns")}
+          </button>
+        )}
+        <span role="status">
+          {pending
+            ? t("agents.loadingRuns")
+            : data.runs.length
+              ? t("agents.page", { page: cursors.length + 1 })
+              : t("agents.noRuns")}
+        </span>
+        {data.nextRun && (
+          <button
+            type="button"
+            disabled={pending}
+            onClick={() => {
+              if (data.nextRun)
+                change({ agent, cursors: [...cursors, data.nextRun] });
+            }}
+          >
+            {t("agents.olderRuns")}
+          </button>
+        )}
+      </div>
+      {data.runs.map((r) => (
+        <RunCard key={r.id} r={r} {...props} />
+      ))}
       {draft && (
         <Dialog
-          label="Agents details"
-          title={<h2>{draft.id ? "Edit agent" : "Create agent"}</h2>}
+          label={t("agents.detailsLabel")}
+          title={
+            <h2>
+              {draft.id ? t("agents.editAgent") : t("agents.createAgent")}
+            </h2>
+          }
           busy={busy}
           dirty={dirty}
           onDismiss={() => set(undefined)}
@@ -313,14 +372,14 @@ export function Team(props: Props) {
                       enabled: !!values.enabled,
                     },
                   },
-                  "Agent saved.",
+                  t("agents.agentSaved"),
                 )
               )
                 set(undefined);
             }}
           >
             <label>
-              Name
+              {t("agents.name")}
               <input
                 name="name"
                 required
@@ -329,23 +388,25 @@ export function Team(props: Props) {
               />
             </label>
             <label>
-              Role
+              {t("agents.role")}
               <input name="specialty" required defaultValue={draft.specialty} />
             </label>
             <label>
-              Capability
+              {t("agents.capability")}
               <select
                 name="mode"
                 defaultValue={draft.mode}
                 disabled={!!draft.id}
               >
                 {["BDD", "Refinement", "Planning", "External"].map((v) => (
-                  <option key={v}>{v}</option>
+                  <option key={v} value={v}>
+                    {modeLabel(v, t)}
+                  </option>
                 ))}
               </select>
             </label>
             <label>
-              Instructions
+              {t("agents.instructions")}
               <textarea
                 name="instructions"
                 required
@@ -354,29 +415,27 @@ export function Team(props: Props) {
               />
             </label>
             <label>
-              Task trigger
+              {t("agents.taskTrigger")}
               <select name="trigger_mode" defaultValue={draft.trigger_mode}>
                 {["Manual", "Assignment", "Ready queue"].map((v) => (
-                  <option key={v}>{v}</option>
+                  <option key={v} value={v}>
+                    {triggerLabel(v, t)}
+                  </option>
                 ))}
               </select>
             </label>
-            <small>
-              Task triggers apply to BDD and refinement. Ready queue claims only
-              unassigned Ready cards labeled agent-ready. Planning and external
-              agents run on request.
-            </small>
+            <small>{t("agents.triggerHint")}</small>
             <label>
               <input
                 name="enabled"
                 type="checkbox"
                 defaultChecked={draft.enabled ?? true}
               />{" "}
-              Enabled
+              {t("agents.enabled")}
             </label>
             {feedback}
             <button type="submit" disabled={busy}>
-              Save agent
+              {t("agents.saveAgent")}
             </button>
           </form>
         </Dialog>

@@ -1,82 +1,22 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
-import { defaults } from "../packages/contracts/config.ts";
+import { fixture, serveAsset } from "./fixture.mjs";
 
 const b = await chromium.launch();
 try {
   const ctx = await b.newContext();
+  await ctx.addInitScript(() => localStorage.setItem("language", "en"));
   ctx.setDefaultTimeout(10000);
   await ctx.routeWebSocket("**/*", (_ws) => {});
-  const session = {
-    org: "Demo",
-    user: { id: "u", role: "Owner", name: "Maria", email: "m@example.org" },
-    projects: ["A", "B"].map((id) => ({
-      id,
-      name: `Project ${id}`,
-      role: "Lead",
-    })),
-  };
-  const data = {
-    revision: 0,
-    admin: true,
-    paused: false,
-    doing: 0,
-    review: 0,
-    settings: defaults(),
-    people: [],
-    tasks: [
-      {
-        num: 1,
-        version: 1,
-        complete: false,
-        sprint: null,
-        assignee: null,
-        due: null,
-        title: "Initial",
-        description: "",
-        status: "Ready",
-        priority: "Low",
-        labels: "",
-        archived: false,
-        extras: {},
-      },
-    ],
-    activity: [],
-    runs: [
-      {
-        id: "r",
-        agent: "a",
-        num: 1,
-        version: 1,
-        state: "review",
-        sprint: null,
-        created: new Date(0).toISOString(),
-        requested_by: "Maria",
-        reviewed_by: null,
-        attempts: 1,
-        error: null,
-        tokens: null,
-        output: null,
-      },
-    ],
-    agents: [],
-    sprints: [],
-    installed: [],
-    code: "FIL",
-    burn: [],
-    flow: { throughput: 0, hours: null },
-  };
+  const { session, data } = fixture();
   let failDetails = true;
   await ctx.route("**/*", (route) => {
     const r = route.request(),
       u = new URL(r.url()),
       p = u.pathname;
     if (u.hostname !== "filo.test") return route.abort();
-    if (p === "/" || p.startsWith("/assets/"))
-      return route.fulfill({
-        path: `apps/web/dist${p === "/" ? "/index.html" : p}`,
-      });
+    if (p === "/" || p.startsWith("/assets/")) return serveAsset(route, p);
     if (r.method() === "POST") {
       return route.fulfill({ json: { ok: true } });
     }
@@ -105,6 +45,7 @@ try {
   });
   const a = await ctx.newPage(),
     q = await ctx.newPage();
+  await a.coverage.startJSCoverage({ resetOnNavigation: false });
   for (const x of [a, q]) {
     await x.goto("http://filo.test");
     await x.locator(".details").waitFor();
@@ -207,6 +148,107 @@ try {
     await a.locator("dialog").waitFor({ state: "detached" });
     await nav("Board").click();
   });
+  await test("BUG-04 settings cannot change during a delayed save", async () => {
+    await nav("Customize").click();
+    const names = a.locator(".custom [aria-label=Name]");
+    await names.first().fill("Updated");
+    const count = await names.count();
+    const pending = Promise.withResolvers();
+    await a.route("**/projects/A/settings", (route) => pending.resolve(route), {
+      times: 1,
+    });
+    await a.getByText("Save changes", { exact: true }).click();
+    const route = await pending.promise;
+    for (const name of ["Add stage", "Reset draft", "Save changes"])
+      assert.ok(
+        await a.getByRole("button", { name, exact: true }).isDisabled(),
+      );
+    data.settings = route.request().postDataJSON().settings;
+    data.revision++;
+    await route.fulfill({ json: { ok: true } });
+    await a.locator(".custom fieldset:enabled").waitFor();
+    assert.equal(await names.count(), count);
+    assert.equal(await names.first().inputValue(), "Updated");
+  });
+  await test("BUG-05 delayed membership feedback stays in its project", async () => {
+    await nav("Overview").click();
+    const form = a
+      .locator("form")
+      .filter({ hasText: "Add an existing teammate" });
+    const pending = Promise.withResolvers();
+    await a.route("**/projects/A/members", (route) => pending.resolve(route), {
+      times: 1,
+    });
+    await form.locator("[name=email]").fill("member@example.org");
+    await form.getByText("Add to project").click();
+    const route = await pending.promise;
+    assert.ok(await form.locator("button").isDisabled());
+    await a.getByLabel("Current project").selectOption("B");
+    await a.getByRole("heading", { name: "Project B" }).waitFor();
+    const done = a.waitForResponse("**/projects/A/members");
+    await route.fulfill({ json: { ok: true } });
+    await done;
+    await nav("Overview").click();
+    await form.waitFor();
+    assert.equal(await form.getByText(/Added to/).count(), 0);
+    await a.getByLabel("Current project").selectOption("A");
+    await a.locator(".details").waitFor();
+  });
+  await test("List caps bulk assignment and displays one empty state", async () => {
+    const original = data.tasks;
+    data.tasks = Array.from({ length: 501 }, (_, i) => ({
+      ...original[0],
+      num: i + 1,
+    }));
+    try {
+      await nav("List").click();
+      const boxes = a.locator(".taskrow input[type=checkbox]");
+      await boxes.last().waitFor();
+      assert.equal(await boxes.count(), 501);
+      await boxes.evaluateAll(async (inputs) => {
+        for (const input of inputs.slice(0, 500)) {
+          input.click();
+          await Promise.resolve();
+        }
+      });
+      await a.getByText("500 selected (limit reached)").waitFor();
+      assert.ok(await boxes.last().isDisabled());
+      await boxes.first().uncheck();
+      assert.ok(await boxes.last().isEnabled());
+      await a.getByLabel("Search tasks").fill("absent");
+      await a.getByText("No matching tasks.").waitFor();
+      assert.equal(
+        await a.getByText("No tasks match these filters.").count(),
+        0,
+      );
+      await a.getByText("Clear filters").click();
+    } finally {
+      data.tasks = original;
+    }
+    await nav("Board").click();
+  });
+  await test("Run history pages forward and back without losing the roster", async () => {
+    const cursor = "b8aa4140-5159-4051-929e-b4cead8ae514";
+    await a.route("**/projects/A?view=agents*", (route) => {
+      const older = new URL(route.request().url()).searchParams.get(
+        "beforeRun",
+      );
+      return route.fulfill({
+        json: {
+          ...data,
+          nextRun: older ? undefined : cursor,
+          runs: older === cursor ? [] : data.runs,
+        },
+      });
+    });
+    await nav("Agents").click();
+    await a.getByText("Older runs").click();
+    await a.getByText("No runs found.").waitFor();
+    await a.getByText("Newer runs").click();
+    await a.getByText("Page 1", { exact: true }).waitFor();
+    assert.equal(await a.locator(".run").count(), 1);
+    await nav("Board").click();
+  });
   for (const role of ["Lead", "Member", "Viewer"]) {
     session.projects[0].role = role;
     await a.reload();
@@ -234,6 +276,36 @@ try {
         await a.locator("dialog").waitFor({ state: "detached" });
       });
     }
+  }
+  // Combine ranges across reloads of the same production bundle.
+  const bundles = new Map();
+  for (const entry of await a.coverage.stopJSCoverage()) {
+    if (!entry.url.startsWith("http://filo.test/assets/")) continue;
+    const source = entry.text ?? entry.source;
+    if (!source) continue;
+    const used = bundles.get(entry.url) ?? new Uint8Array(source.length);
+    const loaded = new Uint8Array(source.length);
+    for (const fn of entry.functions)
+      for (const range of fn.ranges)
+        loaded.fill(
+          range.count > 0 ? 1 : 0,
+          range.startOffset,
+          range.endOffset,
+        );
+    for (let i = 0; i < used.length; i++) used[i] |= loaded[i];
+    bundles.set(entry.url, used);
+  }
+  assert.ok(
+    bundles.size > 0,
+    "Expected JavaScript coverage from the web build",
+  );
+  for (const [url, used] of bundles) {
+    const percent = (100 * used.reduce((sum, n) => sum + n, 0)) / used.length;
+    console.log(
+      "Browser bundle coverage",
+      new URL(url).pathname,
+      `${percent.toFixed(1)}%`,
+    );
   }
 } finally {
   await b.close();

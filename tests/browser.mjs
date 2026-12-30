@@ -25,6 +25,7 @@ async function login() {
   await page.addInitScript({
     path: fileURLToPath(import.meta.resolve("axe-core/axe.min.js")),
   });
+  await page.addInitScript(() => localStorage.setItem("language", "en"));
   const response = await page.goto(url);
   assert.match(
     response.headers()["content-security-policy"],

@@ -1,9 +1,16 @@
 import { type ReactNode, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { allowed } from "../../packages/contracts/config.ts";
 import { priorities, type Task } from "../../packages/contracts/tasks.ts";
 import { AgentWork } from "./AgentWork.tsx";
-import { ExtraFields } from "./Customize.tsx";
 import { canDiscard, Dialog } from "./Dialog.tsx";
+import { ExtraFields } from "./ExtraFields.tsx";
+import {
+  activityLabel,
+  localeFor,
+  priorityLabel,
+  stageLabel,
+} from "./labels.ts";
 import type { Props as AgentProps } from "./useAgentActions.tsx";
 export function TaskDrawer({
   draft,
@@ -28,6 +35,7 @@ export function TaskDrawer({
   syncError: string;
   busy: boolean;
 }) {
+  const { t, i18n } = useTranslation();
   const { data, viewer } = agentProps;
   const config = data.settings;
   const [dirty, markDirty] = useState(false);
@@ -35,8 +43,10 @@ export function TaskDrawer({
   const latest = data.tasks.find((t) => t.num === draft?.num);
   return (
     <Dialog
-      label="Task details"
-      title={<b>{draft.num ? `${data.code}-${draft.num}` : "New task"}</b>}
+      label={t("drawer.label")}
+      title={
+        <b>{draft.num ? `${data.code}-${draft.num}` : t("drawer.newTask")}</b>
+      }
       busy={busy}
       dirty={dirty || !!comment}
       onDismiss={() => edit(undefined)}
@@ -80,7 +90,7 @@ export function TaskDrawer({
       >
         <fieldset disabled={viewer || busy}>
           <label>
-            Title
+            {t("drawer.title")}
             <input
               autoFocus
               required
@@ -92,7 +102,7 @@ export function TaskDrawer({
           <div className="pair">
             {(["status", "priority"] as const).map((field) => (
               <label key={field}>
-                {field === "status" ? "Status" : "Priority"}
+                {field === "status" ? t("drawer.status") : t("drawer.priority")}
                 <select name={field} defaultValue={draft[field]}>
                   {field === "status"
                     ? config.columns.map((c) => (
@@ -103,28 +113,32 @@ export function TaskDrawer({
                             !!draft.num && !allowed(config, draft.status, c.id)
                           }
                         >
-                          {c.name}
+                          {stageLabel(c, t)}
                         </option>
                       ))
-                    : priorities.map((v) => <option key={v}>{v}</option>)}
+                    : priorities.map((v) => (
+                        <option key={v} value={v}>
+                          {priorityLabel(v, t)}
+                        </option>
+                      ))}
                 </select>
               </label>
             ))}
           </div>
           <ExtraFields data={data} task={draft} />
           <label>
-            Story points
+            {t("drawer.storyPoints")}
             <input
               name="points"
               type="number"
               min="0"
               max="999"
-              placeholder="Unestimated"
+              placeholder={t("drawer.unestimated")}
               defaultValue={draft.points ?? ""}
             />
           </label>
           <label>
-            Description
+            {t("drawer.description")}
             <textarea
               name="description"
               rows={4}
@@ -134,9 +148,9 @@ export function TaskDrawer({
           </label>
           <div className="pair">
             <label>
-              Assignee
+              {t("drawer.assignee")}
               <select name="assignee" defaultValue={draft.assignee ?? ""}>
-                <option value="">Unassigned</option>
+                <option value="">{t("drawer.unassigned")}</option>
                 {data.people
                   .filter(
                     (p) =>
@@ -155,15 +169,15 @@ export function TaskDrawer({
               </select>
             </label>
             <label>
-              Due date
+              {t("drawer.dueDate")}
               <input type="date" name="due" defaultValue={draft.due ?? ""} />
             </label>
           </div>
           <label>
-            Labels
+            {t("drawer.labels")}
             <input
               name="labels"
-              placeholder="Design, Research"
+              placeholder={t("drawer.labelsPlaceholder")}
               maxLength={120}
               defaultValue={draft.labels}
             />
@@ -171,7 +185,7 @@ export function TaskDrawer({
           {!viewer && (
             <div className="row">
               <button type="submit">
-                {draft.num ? "Save changes" : "Create task"}
+                {draft.num ? t("drawer.saveChanges") : t("drawer.createTask")}
               </button>
               {!!draft.num && (
                 <button
@@ -190,7 +204,7 @@ export function TaskDrawer({
                       edit(undefined);
                   }}
                 >
-                  {draft.archived ? "Restore" : "Archive"}
+                  {draft.archived ? t("drawer.restore") : t("drawer.archive")}
                 </button>
               )}
             </div>
@@ -209,13 +223,13 @@ export function TaskDrawer({
             warn("");
           }}
         >
-          Changed elsewhere · Load latest and discard edits
+          {t("drawer.changedElsewhere")}
         </button>
       )}
       {!!draft.num && (
         <>
           {!syncError && loadedTask !== draft.num && (
-            <div role="status">Loading task details…</div>
+            <div role="status">{t("drawer.loadingDetails")}</div>
           )}
           {latest && (
             <AgentWork
@@ -231,7 +245,7 @@ export function TaskDrawer({
                 ↳ {data.code}-{t.num} · {t.title}
               </div>
             ))}
-          <h3>Activity</h3>
+          <h3>{t("drawer.activity")}</h3>
           {!viewer && (
             <form
               onSubmit={async (e) => {
@@ -250,14 +264,14 @@ export function TaskDrawer({
                 value={comment}
                 readOnly={busy}
                 onChange={(e) => setComment(e.target.value)}
-                aria-label="Comment"
+                aria-label={t("drawer.commentAria")}
                 name="text"
                 required
                 maxLength={2000}
-                placeholder="Write a comment or start with @Ada …"
+                placeholder={t("drawer.commentPlaceholder")}
               />
               <button type="submit" disabled={busy}>
-                Comment
+                {t("drawer.comment")}
               </button>
             </form>
           )}
@@ -266,8 +280,12 @@ export function TaskDrawer({
             .map((a) => (
               <div key={a.id} className="event">
                 <b>{a.name}</b>{" "}
-                <small>{new Date(a.created).toLocaleString()}</small>
-                <div>{a.body}</div>
+                <small>
+                  {new Date(a.created).toLocaleString(
+                    localeFor(i18n.resolvedLanguage ?? "it"),
+                  )}
+                </small>
+                <div>{activityLabel(a.body, t)}</div>
               </div>
             ))}
         </>

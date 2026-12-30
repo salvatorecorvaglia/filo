@@ -1,5 +1,7 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
+import { useTranslation } from "react-i18next";
+import i18n from "./i18n.ts";
 
 export function useUnsavedChanges(dirty: boolean) {
   useEffect(() => {
@@ -13,7 +15,7 @@ export function useUnsavedChanges(dirty: boolean) {
   }, [dirty]);
 }
 export function canDiscard(dirty: boolean) {
-  return !dirty || window.confirm("Discard unsaved changes?");
+  return !dirty || window.confirm(i18n.t("dialog.discardUnsaved"));
 }
 export function Dialog({
   label,
@@ -32,6 +34,7 @@ export function Dialog({
   children: ReactNode;
   header?: string;
 }) {
+  const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
   useUnsavedChanges(dirty);
   useLayoutEffect(() => {
@@ -63,7 +66,7 @@ export function Dialog({
         {title}
         <button
           type="button"
-          aria-label="Close"
+          aria-label={t("dialog.close")}
           aria-disabled={busy}
           onClick={close}
         >

@@ -238,6 +238,13 @@ summary:hover {
   font-size: 12px;
 }
 
+@supports (appearance: base-select) {
+  .taskrow > small select {
+    display: inline-flex;
+    padding-right: 6px;
+  }
+}
+
 .taskrow input[type="checkbox"] {
   margin: 0 0 0 4px;
 }

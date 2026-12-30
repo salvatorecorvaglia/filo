@@ -22,9 +22,11 @@ import {
   useMemo,
   useState,
 } from "react";
+import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
 import { activeTotals, indexLanes } from "./boardIndex.ts";
+import { priorityLabel, runStateLabel, stageLabel } from "./labels.ts";
 
 type Status = Task["status"];
 
@@ -43,20 +45,22 @@ function Lane({
   count: ReactNode;
   add?: () => void;
 }) {
+  const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({
     id: `${row}:${status}`,
     data: { status, row },
   });
+  const stageName = stageLabel(stage, t);
   return (
     <div ref={setNodeRef} className={`lane ${isOver ? "over" : ""}`}>
       <div className="laneTitle">
         <i style={{ background: stage.color }} />
-        {stage.name}
+        {stageName}
         <small>{count}</small>
         {add && (
           <button
             type="button"
-            aria-label={`Add to ${stage.name}`}
+            aria-label={t("grid.addTo", { stage: stageName })}
             onClick={add}
           >
             <Plus />
@@ -66,7 +70,7 @@ function Lane({
       {children}
       {add && (
         <button type="button" className="quick" onClick={add}>
-          <Plus /> Add task
+          <Plus /> {t("grid.addTask")}
         </button>
       )}
     </div>
@@ -85,6 +89,7 @@ function Card({
   moveKey: (key: string) => void;
   children: ReactNode;
 }) {
+  const { t } = useTranslation();
   const drag = useDraggable({ id: task.num, disabled: locked });
   const drop = useDroppable({ id: task.num, disabled: drag.isDragging });
   return (
@@ -102,8 +107,8 @@ function Card({
             type="button"
             className="grip"
             id={`grip-${task.num}`}
-            aria-label={`Move ${task.title}`}
-            title="Drag or use arrow keys to move"
+            aria-label={t("grid.move", { title: task.title })}
+            title={t("grid.moveHint")}
             aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
             {...drag.attributes}
             {...drag.listeners}
@@ -162,6 +167,7 @@ export function BoardGrid({
   warn: (message: string) => void;
   announce: (message: string) => void;
 }) {
+  const { t: tr } = useTranslation();
   const config = data.settings;
   const [moving, drag] = useState<Task>();
   const sensors = useSensors(
@@ -213,9 +219,7 @@ export function BoardGrid({
         if (
           group(moving) !== (before ? group(before) : over.data.current?.row)
         ) {
-          warn(
-            "Move within the same swimlane or edit the task to change its group.",
-          );
+          warn(tr("grid.sameLane"));
           return;
         }
         void send({
@@ -229,12 +233,19 @@ export function BoardGrid({
     >
       <div
         className={`lanes ${layout?.compact ? "compact" : ""}`}
+        data-large={tasks.length >= 250 || undefined}
         style={{ "--columns": columns.length } as CSSProperties}
       >
         {rows.map((row) => (
           <Fragment key={row}>
             {row && (
-              <div className="groupName">{people.get(row)?.name ?? row}</div>
+              <div className="groupName">
+                {layout?.group === "Priority"
+                  ? priorityLabel(row, tr)
+                  : layout?.group === "Assignee" && row === "Unassigned"
+                    ? tr("enums.unassignedPlural")
+                    : (people.get(row)?.name ?? row)}
+              </div>
             )}
             {columns.map((stage) => {
               const status = stage.id;
@@ -300,13 +311,17 @@ export function BoardGrid({
                             })
                           ) {
                             announce(
-                              t.title +
-                                " moved to " +
-                                destination.name +
-                                (delta
-                                  ? ""
-                                  : " position " +
-                                    (index + (key === "ArrowUp" ? 0 : 2))),
+                              delta
+                                ? tr("grid.movedTo", {
+                                    title: t.title,
+                                    stage: stageLabel(destination, tr),
+                                  })
+                                : tr("grid.movedPosition", {
+                                    title: t.title,
+                                    stage: stageLabel(destination, tr),
+                                    position:
+                                      index + (key === "ArrowUp" ? 0 : 2),
+                                  }),
                             );
                           }
                           requestAnimationFrame(() =>
@@ -319,7 +334,8 @@ export function BoardGrid({
                       >
                         <small>
                           {data.code}-{t.num}
-                          {t.points != null && ` · ${t.points} pts`}
+                          {t.points != null &&
+                            ` · ${tr("common.points", { value: t.points })}`}
                         </small>
                         <b>{t.title}</b>
                         {t.parent && (
@@ -329,7 +345,8 @@ export function BoardGrid({
                         )}
                         {run && (
                           <span className="runState">
-                            ✦ {agents.get(run.agent)} · {run.state}
+                            ✦ {agents.get(run.agent)} ·{" "}
+                            {runStateLabel(run.state, tr)}
                           </span>
                         )}
                         {fields
@@ -352,13 +369,15 @@ export function BoardGrid({
                             <em key={i}>{tag.trim()}</em>
                           ))}
                         <span className="meta">
-                          <span className={t.priority}>{t.priority}</span>
+                          <span className={t.priority}>
+                            {priorityLabel(t.priority, tr)}
+                          </span>
                           {t.due && (
                             <>
                               <CalendarDays />
                               <time dateTime={t.due} title={t.due}>
                                 <span className="sr-only">
-                                  Due {t.due.slice(0, 5)}
+                                  {tr("grid.due", { date: t.due.slice(0, 5) })}
                                 </span>
                                 {t.due.slice(5)}
                               </time>
@@ -372,7 +391,7 @@ export function BoardGrid({
                           )}
                           <span
                             className="avatar"
-                            title={person?.name || "Unassigned"}
+                            title={person?.name || tr("enums.unassigned")}
                           >
                             {person ? (
                               person.name

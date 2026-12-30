@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { snapshotQuery } from "../../packages/contracts/api.ts";
+import { runPageSize, snapshotQuery } from "../../packages/contracts/api.ts";
 import type { ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
@@ -8,7 +8,8 @@ export function snapshot(
   { id, admin, lead }: ProjectAccess,
   query: unknown,
 ) {
-  const { view, task, library } = snapshotQuery.parse(query);
+  const { view, task, library, beforeRun, runAgent } =
+    snapshotQuery.parse(query);
   const extensions = view === "extensions";
   const agents = view === "agents";
   const interactive = view === "board" || view === "planning";
@@ -55,6 +56,14 @@ export function snapshot(
     const output = interactive
       ? tx`case when r.num=${task ?? null} or r.sprint is not null then r.output end as output`
       : tx`r.output`;
+    const filter = agents && runAgent ? tx`and r.agent=${runAgent}` : tx``;
+    const cursor =
+      agents && beforeRun
+        ? tx`and (r.created,r.id)<(select created,id from runs where project=${id} and id=${beforeRun})`
+        : tx``;
+    const limit = agents ? tx`limit ${runPageSize + 1}` : tx``;
+    const runs =
+      await tx`select r.id,agent,sprint,num,state,version,${output},error,attempts,tokens,r.created::text,request.name as requested_by,decision.name as reviewed_by from runs r join accounts request on request.id=r.requester left join accounts decision on decision.id=r.reviewer where project=${id} ${history} ${filter} ${cursor} order by r.created desc,r.id desc ${limit}`;
     return {
       ...project,
       admin,
@@ -68,7 +77,16 @@ export function snapshot(
         lead && (agents || library === "1")
           ? await tx`select id,token_last_used::text,token_expires::text from agents where project=${id} and token_hash is not null`
           : undefined,
-      runs: await tx`select r.id,agent,sprint,num,state,version,${output},error,attempts,tokens,r.created::text,request.name as requested_by,decision.name as reviewed_by from runs r join accounts request on request.id=r.requester left join accounts decision on decision.id=r.reviewer where project=${id} ${history} order by r.created desc`,
+      runs: agents ? runs.slice(0, runPageSize) : runs,
+      nextRun:
+        agents && runs.length > runPageSize
+          ? runs[runPageSize - 1].id
+          : undefined,
+      activeAgents: agents
+        ? (
+            await tx`select distinct agent from runs where project=${id} and state in ('queued','working')`
+          ).map((r) => r.agent)
+        : undefined,
       installed:
         agents || library === "1"
           ? (

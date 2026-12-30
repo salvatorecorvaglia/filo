@@ -4,6 +4,7 @@ import {
   type Snapshot,
 } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
+export type HistoryPage = { agent: string; cursors: string[] };
 export function useProjectSnapshot(
   path: string,
   page: string,
@@ -13,6 +14,10 @@ export function useProjectSnapshot(
     page === "Agents" || page === "Extensions" || page === "Planning"
       ? page.toLowerCase()
       : "board";
+  const history = useRef<HistoryPage>({ agent: "", cursors: [] });
+  const [displayed, setDisplayed] = useState(history.current);
+  const [historyPending, setPending] = useState(false);
+  const lastPage = useRef(history.current);
   const [data, set] = useState<Snapshot>();
   const [error, warn] = useState("");
   const [live, connect] = useState(false);
@@ -30,20 +35,33 @@ export function useProjectSnapshot(
     const controller = new AbortController();
     request.current = controller;
     const task = selected.current;
+    const pageRequest = history.current;
+    const params = new URLSearchParams({ view });
+    if (task) params.set("task", String(task));
+    if (pageRequest.agent) params.set("runAgent", pageRequest.agent);
+    const cursor = pageRequest.cursors.at(-1);
+    if (cursor) params.set("beforeRun", cursor);
     try {
       const snapshot = await api(
-        `${path}?view=${view}${task ? `&task=${task}` : ""}`,
+        `${path}?${params}`,
         undefined,
         AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       );
       if (controller.signal.aborted) return false;
       set(projectSnapshot.parse(snapshot));
+      lastPage.current = pageRequest;
+      setDisplayed(pageRequest);
+      setPending(false);
       setLoadedTask(task);
       setSyncError("");
       saved.current = false;
       return true;
     } catch (e) {
-      if (!controller.signal.aborted) setSyncError(errorMessage(e));
+      if (!controller.signal.aborted) {
+        setSyncError(errorMessage(e));
+        history.current = lastPage.current;
+        setPending(false);
+      }
       return false;
     } finally {
       if (request.current === controller) request.current = null;
@@ -119,6 +137,14 @@ export function useProjectSnapshot(
   }
 
   return {
+    history: displayed,
+    historyPending,
+    changeHistory: (next: HistoryPage) => {
+      history.current = next;
+      setPending(true);
+      warn("");
+      void refresh();
+    },
     data,
     error,
     warn,

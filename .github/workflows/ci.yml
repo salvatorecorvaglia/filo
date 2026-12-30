@@ -23,12 +23,18 @@ jobs:
       - run: pnpm check
       - run: pnpm build
       - run: pnpm test:coverage
-      - name: Build Filo and start PostgreSQL
-        run: |
-          sh scripts/init.sh
-          docker compose build app
-          docker compose up --wait --wait-timeout 120 db
-      - name: Test API and agents
-        run: sh tests/smoke.sh
-      - if: always() && hashFiles('.env') != ''
-        run: docker compose down --volumes
+      - run: pnpm exec playwright install --with-deps chromium firefox webkit
+      - run: pnpm test:regression
+      - run: pnpm test:visual
+      - run: pnpm test:scale
+      - name: API, agents, security, recovery, concurrency and payload budgets
+        run: pnpm test:baseline
+      - name: Browser and accessibility checks
+        run: sh tests/browser-isolated.sh
+      - name: Save unexpected screenshots
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: visual-failures
+          path: test-results/*.png
+          if-no-files-found: ignore

@@ -127,6 +127,28 @@ await agent({ action: "complete", run: qa.id, version: qa.version + 1 }, 409);
 await agent({ action: "complete", run: qa.id, version: qa.version });
 assert.equal((await getTask(num)).status, "Done");
 await agent({ action: "complete", run: qa.id }, 409);
+// A single INSERT deliberately gives the history rows identical timestamps.
+const historyDb = postgres();
+try {
+  await historyDb`insert into runs(project,agent,num,version,state,requester)
+ select project,${bot.id},num,version,'cancelled',requester from runs cross join generate_series(1,27) where id=${qa.id}`;
+  const paged = `${path}?view=agents&runAgent=${bot.id}`;
+  const first = await call(paged);
+  assert.equal(first.runs.length, 25);
+  assert.equal(first.nextRun, first.runs.at(-1).id);
+  await historyDb`insert into runs(project,agent,num,version,state,requester)
+ select project,${bot.id},num,version,'cancelled',requester from runs where id=${qa.id}`;
+  const second = await call(`${paged}&beforeRun=${first.nextRun}`);
+  assert.equal(second.runs.length, 2);
+  assert.equal(second.nextRun, undefined);
+  const results = [...first.runs, ...second.runs];
+  assert.equal(new Set(results.map((r) => r.id)).size, 27);
+  assert.ok(results.every((r) => r.agent === bot.id));
+  assert.ok((await call(path)).runs.length >= 29);
+  await call(`${paged}&beforeRun=invalid`, undefined, 400);
+} finally {
+  await historyDb.end();
+}
 const story = await card({ title: "Refine this" });
 await call(path, { type: "comment", num: story, text: "@Leo add criteria" });
 const draft = await waitFor((r) => r.num === story);

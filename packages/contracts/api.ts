@@ -68,6 +68,7 @@ export const externalCommand = z.discriminatedUnion("action", [
 ]);
 
 const limit = z.int().min(0).max(999);
+export const assignmentLimit = 500;
 export const planningCommand = z.discriminatedUnion("type", [
   z.object({ type: z.literal("limits"), doing: limit, review: limit }),
   z.object({
@@ -95,7 +96,7 @@ export const planningCommand = z.discriminatedUnion("type", [
         }),
       )
       .min(1)
-      .max(500),
+      .max(assignmentLimit),
   }),
 ]);
 
@@ -215,7 +216,10 @@ export const membership = z.object({
   role: z.enum(["Lead", "Member", "Viewer"]),
 });
 
+export const runPageSize = 25;
 export const snapshotQuery = z.object({
+  beforeRun: z.uuid().optional(),
+  runAgent: z.uuid().optional(),
   library: z.string().optional(),
   view: z.enum(["board", "planning", "agents", "extensions"]).optional(),
   task: z.coerce.number().int().positive().max(2147483647).optional(),
