@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-const origin = "http://localhost:3080";
+const origin = "http://localhost:3000";
 let cookie = "";
 async function call(path, body, status = 200) {
   const r = await fetch(`${origin}/api/v1/${path}`, {
@@ -49,7 +49,7 @@ await call(path, create, 403);
 const viewerCookie = cookie;
 await call("auth/login", owner);
 const second = await call("projects", { name: "Second", code: "SEC" });
-const socket = new WebSocket(`ws://localhost:3080/api/v1/${path}/live`, {
+const socket = new WebSocket(`ws://localhost:3000/api/v1/${path}/live`, {
   origin,
   headers: { cookie: viewerCookie },
 });

@@ -3,7 +3,7 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { personas } from "../apps/agents.ts";
 import { server } from "./mock.mjs";
 
-const origin = "http://localhost:3080";
+const origin = "http://localhost:3000";
 let cookie = "";
 async function call(path, body, status = 200, token) {
   const r = await fetch(`${origin}/api/v1/${path}`, {

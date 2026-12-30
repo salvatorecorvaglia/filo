@@ -2,141 +2,262 @@
 .tasklist {
   margin-bottom: 24px;
 }
+
 .metrics,
 .settings,
 .summaries {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
-  gap: 14px;
-  margin-bottom: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 12px;
   align-items: start;
+  margin-bottom: 16px;
 }
+
 .metrics > div,
 .summary,
 .settings details {
-  border-radius: 14px;
   padding: 18px;
-  border: 1px solid var(--line);
   overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
-.metrics > div {
-  background: var(--bg);
+
+.metrics small {
+  display: block;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  color: var(--hint);
 }
+
 .metrics b {
   display: block;
-  font-size: 23px;
-  margin-top: 8px;
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 700;
   letter-spacing: -0.03em;
 }
-.line,
-.taskrow {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  flex-wrap: wrap;
-}
+
 .line small {
   margin-left: auto;
+  font-size: 12px;
+  color: var(--hint);
 }
+
 .summary {
   display: grid;
   gap: 10px;
+  font-size: 13px;
 }
+
+.summary > div {
+  color: var(--ink-soft);
+}
+
 .summary em {
-  font-size: 12px;
+  padding: 3px 9px;
+  font-size: 11px;
   font-style: normal;
-  background: var(--soft);
-  color: var(--accent);
-  padding: 3px 8px;
-  border-radius: 20px;
-}
-summary {
-  cursor: pointer;
   font-weight: 600;
-  color: var(--accent);
+  color: var(--ink-soft);
+  background: var(--panel-3);
+  border-radius: 999px;
 }
+
+summary {
+  font-weight: 600;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+summary:hover {
+  color: var(--accent-ink);
+}
+
 .planner button,
-.board .scope,
 .tasklist select {
-  border: 1px solid var(--line);
   width: auto;
-  margin: 0;
   max-width: 210px;
+  margin: 0;
 }
+
+.planner .settings details {
+  padding: 14px 16px;
+}
+
+.planner .settings details[open] {
+  padding-bottom: 18px;
+}
+
+.planner .settings summary {
+  font-size: 13px;
+}
+
+.planner .settings form {
+  margin-top: 12px;
+}
+
+.planner form button {
+  margin-top: 12px;
+}
+
+.planner progress {
+  width: 100%;
+  height: 8px;
+  overflow: hidden;
+  background: var(--panel-3);
+  border: 0;
+  border-radius: 999px;
+  accent-color: var(--accent);
+}
+
+.planner progress::-webkit-progress-bar {
+  background: var(--panel-3);
+  border-radius: 999px;
+}
+
+.planner progress::-webkit-progress-value {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.planner progress::-moz-progress-bar {
+  background: var(--accent);
+  border-radius: 999px;
+}
+
+.chart {
+  width: 100%;
+  height: 90px;
+  padding: 8px;
+  margin-top: 10px;
+  color: var(--accent);
+  background: var(--lane);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+
+.planner details > div {
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.tasklist {
+  padding: 4px 14px 8px;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.tasklist > .summary {
+  border: 0;
+  box-shadow: none;
+}
+
+.tasklist form {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding: 12px 0;
+  margin: 0;
+  background: var(--panel);
+}
+
+.tasklist form b {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.tasklist form button {
+  height: 34px;
+  padding: 0 12px;
+}
+
+.taskrow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  padding: 10px 2px;
+  font-size: 13px;
+  border-top: 1px solid var(--line-soft);
+}
+
 .taskrow > button {
   flex: 1;
-  justify-content: start;
-  text-align: left;
-  overflow-wrap: anywhere;
+  justify-content: flex-start;
   min-width: 170px;
+  padding: 6px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
 }
+
+.taskrow > button:hover:enabled {
+  background: var(--panel-2);
+}
+
+.taskrow > button small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--hint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
 .taskrow > span,
 .taskrow > small {
   width: 125px;
   overflow-wrap: anywhere;
+  font-size: 12px;
+  color: var(--hint);
 }
-.planner form button {
-  margin-top: 12px;
-}
-.planner progress {
-  width: 100%;
-  accent-color: var(--accent);
-  height: 9px;
-}
-.chart {
-  width: 100%;
-  height: 90px;
-  background: var(--bg);
-  color: var(--accent);
-  margin-top: 12px;
-}
-.excess {
-  color: #d76326;
-  font-weight: bold;
-}
-.tasklist form {
-  padding: 10px 0;
-  position: sticky;
-  top: 0;
-  background: var(--panel);
-}
-.taskrow {
-  border-top: 1px solid var(--line);
-  padding: 10px 0;
-  font-size: 13px;
-}
-.taskrow input {
+
+.taskrow > small select {
+  display: inline-block;
   width: auto;
-  margin: 0;
-  accent-color: var(--accent);
+  max-width: 120px;
+  height: 30px;
+  padding: 4px 26px 4px 8px;
+  margin: 0 4px 0 0;
+  font-size: 12px;
 }
-.taskrow > button small {
-  white-space: nowrap;
+
+.taskrow input[type="checkbox"] {
+  margin: 0 0 0 4px;
 }
+
 .taskrow .line {
   gap: 0;
+  margin: 0;
 }
+
 .taskrow .line button {
-  padding: 6px;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  background: transparent;
+  border: 0;
 }
-@media (max-width: 680px) {
-  .shell aside {
-    padding-top: 52px;
-  }
-  .shell aside strong {
-    position: absolute;
-    top: 14px;
-  }
+
+.taskrow .line button:hover:enabled {
+  background: var(--panel-3);
+}
+
+@media (max-width: 760px) {
   .taskrow > span,
   .taskrow > small {
     width: auto;
   }
+
   .taskrow > button {
     flex-basis: 80%;
   }
-}
-.taskrow small select {
-  padding: 5px;
-  width: 100%;
-  margin-bottom: 3px;
 }

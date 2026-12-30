@@ -23,7 +23,7 @@ try {
 } finally {
   await db.end();
 }
-const origin = "http://localhost:3080";
+const origin = "http://localhost:3000";
 const url = `${origin}/api/v1/projects/${project.id}?view=board`;
 function request(sid, body) {
   return fetch(url, {

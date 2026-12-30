@@ -1,117 +1,201 @@
 .custom {
-  max-width: 920px;
-  margin: auto;
-  padding: 16px 28px;
+  max-width: 960px;
+  padding: 28px 32px 64px;
+  margin: 0 auto;
 }
+
 .custom small {
-  color: var(--hint);
   line-height: 1.6;
+  color: var(--hint);
 }
+
 .custom .top,
 .custom nav {
   display: flex;
-  align-items: center;
-  gap: 8px;
   flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
 }
+
+.custom .top {
+  margin-bottom: 4px;
+}
+
 .custom h1,
 .custom .line > small {
   margin-right: auto;
 }
-.custom nav {
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 12px;
-  margin-bottom: 16px;
-}
-.custom button {
+
+.custom h1 {
   margin: 0;
+}
+
+.custom nav {
+  gap: 2px;
+  padding-bottom: 0;
+  margin: 16px 0;
+  overflow-x: auto;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.custom button {
   width: auto;
-  border: 1px solid var(--line);
   padding: 8px 12px;
-}
-.custom .primary {
-  background: #584ed1;
-  color: white;
-}
-.custom button[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--soft);
-}
-.custom .entry {
+  margin: 0;
   border: 1px solid var(--line);
-  border-radius: 14px;
+}
+
+.custom .top button {
+  height: 36px;
+}
+
+.custom .primary {
+  color: var(--primary-ink);
+  background: var(--primary);
+  border-color: transparent;
+}
+
+.custom .primary:hover:enabled {
+  background: var(--primary-hover);
+}
+
+.custom nav button {
+  padding: 9px 12px;
+  margin: 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hint);
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+}
+
+.custom nav button:hover:enabled {
+  color: var(--ink);
+  background: transparent;
+}
+
+.custom nav button[aria-pressed="true"] {
+  font-weight: 600;
+  color: var(--ink);
+  background: transparent;
+  border-bottom-color: var(--ink);
+}
+
+.custom > .line {
+  margin-bottom: 12px;
+}
+
+.custom > .line button {
+  height: 34px;
+  padding: 0 12px;
+}
+
+.custom .entry {
   padding: 16px;
   margin: 12px 0;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
+
+.custom .entry > .line {
+  margin-top: 0;
+}
+
 .custom .line > input,
 .custom .line > select {
   flex: 1;
   min-width: 120px;
+  height: 36px;
   margin: 0;
 }
+
 .custom .line > input[type="color"] {
-  height: 38px;
   flex: 0 0 42px;
   min-width: 0;
-  padding: 4px;
+  height: 38px;
+  padding: 3px;
 }
+
 .custom .line + .line,
 .custom .pair,
 .custom details {
   margin-top: 12px;
 }
+
 :is(.custom, dialog) input[type="checkbox"] {
-  width: auto;
-  margin: 0 8px;
+  width: 16px;
+  margin: 0 6px 0 0;
   accent-color: var(--accent);
 }
+
 .custom fieldset {
+  padding: 0;
+  margin: 0;
   border: none;
   min-width: 0;
-  padding: 0;
 }
+
 .custom .line label {
-  margin: 8px 0;
+  display: inline-flex;
+  align-items: center;
+  margin: 6px 0;
 }
+
+.custom details summary {
+  font-size: 13px;
+}
+
+.custom details > *:not(summary) {
+  margin-top: 10px;
+}
+
 .board .lanes {
-  grid-template-columns: repeat(var(--columns), minmax(230px, 1fr));
+  grid-template-columns: repeat(var(--columns), minmax(200px, 1fr));
 }
+
 .board .compact .details {
-  padding: 9px 12px;
+  padding: 8px 10px;
 }
+
 .board .compact .details .meta,
 .board .compact .details em {
   display: none;
 }
-.groupName {
-  padding: 8px;
-  color: var(--hint);
-  font-size: 12px;
-  font-weight: 600;
-}
-@media (max-width: 680px) {
-  .board .lanes {
-    grid-template-columns: repeat(var(--columns), 80vw);
-  }
-  .custom {
-    padding: 12px;
-  }
-}
+
 .board .groupName {
   grid-column: 1 / -1;
-  font-size: 14px;
   align-self: end;
-  color: var(--ink);
   padding: 10px 0 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink);
 }
+
 .board .lanes:has(.groupName) {
   min-height: 0;
 }
+
 .board .laneTitle {
   height: auto;
-  min-height: 42px;
+  min-height: 38px;
   overflow-wrap: anywhere;
 }
+
 .custom .line > small {
   margin-left: 0;
+}
+
+@media (max-width: 760px) {
+  .board .lanes {
+    grid-template-columns: repeat(var(--columns), 82vw);
+  }
+
+  .custom {
+    padding: 18px 14px 48px;
+  }
 }

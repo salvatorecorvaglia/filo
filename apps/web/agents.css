@@ -1,111 +1,246 @@
 .team {
-  max-width: 1080px;
-  margin: auto;
-  padding: 0 24px 48px;
+  max-width: 1120px;
+  padding: 0 32px 56px;
+  margin: 0 auto;
 }
-.team .box,
-.team button,
-.aiBlock button {
-  border: 1px solid var(--line);
+
+.team .toolbar {
+  padding: 24px 0 14px;
+}
+
+.team .toolbar small {
+  color: var(--hint);
+}
+
+.team .box {
+  padding: 18px;
+  margin: 12px 0;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
   border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
+
+.team h3 {
+  margin: 22px 0 10px;
+  font-size: 15px;
+}
+
+.team > .box h3,
+.team .box h3 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+
 .team button,
 .aiBlock button {
   width: auto;
   margin: 0;
   font-size: 13px;
 }
+
+.team .toolbar button,
+.aiBlock button {
+  height: 36px;
+  padding: 0 12px;
+}
+
 .team .primary,
 .aiBlock .primary {
-  background: #584ed1;
-  color: white;
+  color: var(--primary-ink);
+  background: var(--primary);
+  border-color: transparent;
 }
+
+.team .primary:hover:enabled,
+.aiBlock .primary:hover:enabled {
+  background: var(--primary-hover);
+}
+
 .team .line,
 .aiBlock .line {
+  gap: 8px;
   margin: 10px 0;
 }
-.team details summary {
+
+.team details.box summary {
   display: flex;
-  align-items: center;
   gap: 8px;
+  align-items: center;
+  font-size: 13px;
 }
-.roster {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
-  gap: 12px;
-  margin: 12px 0 24px;
+
+.team details.box[open] summary {
+  margin-bottom: 12px;
 }
-.roster > button {
-  padding: 18px;
-  align-items: start;
-  flex-direction: column;
-  background: var(--bg);
-  overflow-wrap: anywhere;
+
+.team select,
+.team input,
+.aiBlock select {
+  height: 36px;
 }
-.roster > button:hover {
-  border-color: var(--accent);
-}
-.roster b {
-  font-size: 17px;
-}
-.roster .box {
-  margin: 0;
-  overflow-wrap: anywhere;
-}
-.team svg,
-.aiBlock svg,
-.run a {
-  color: var(--accent);
-}
-.team .primary svg {
-  color: white;
-}
-.team small,
-.run small {
-  color: var(--hint);
-  line-height: 1.6;
-}
-.aiBlock {
-  margin: 16px 0;
-}
-.aiBlock select,
-.team .scope {
+
+.team .toolbar select,
+.aiBlock select {
   width: auto;
   max-width: 100%;
   margin: 0;
 }
-.run {
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  padding: 14px 18px;
-  margin: 12px 0;
-  overflow-wrap: anywhere;
+
+.roster {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
+  gap: 12px;
+  margin: 12px 0 24px;
 }
-.run .copyText,
-.run pre {
-  white-space: pre-wrap;
-  margin: 10px 0;
-}
-.run pre {
-  padding: 12px;
-  border-radius: 8px;
-  background: var(--bg);
-}
-.run a {
-  display: flex;
-  align-items: center;
+
+.roster > button {
+  flex-direction: column;
   gap: 6px;
-  margin-bottom: 12px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
 }
-.runState {
-  padding: 3px 8px;
-  background: var(--soft);
-  border-radius: 8px;
-  font-size: 12px;
+
+.roster > button:hover:enabled {
+  background: var(--card-hover);
+  border-color: var(--line);
+}
+
+.roster > button svg {
   color: var(--accent);
 }
+
+.roster b {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.roster .box {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.roster .box > span {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 12.5px;
+  color: var(--ink-soft);
+}
+
+.team small,
+.run small {
+  line-height: 1.6;
+  color: var(--hint);
+}
+
+.aiBlock {
+  margin: 16px 0;
+}
+
+.aiBlock h3 {
+  margin: 0 0 10px;
+}
+
+.aiBlock h3 svg {
+  color: var(--accent);
+}
+
+.runState {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--ink-soft);
+  background: var(--panel-3);
+  border: 1px solid var(--line-soft);
+  border-radius: 999px;
+}
+
+.run {
+  padding: 16px 18px;
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.run .line {
+  margin: 0 0 6px;
+}
+
+.run .line b {
+  font-size: 13.5px;
+  font-weight: 600;
+}
+
+.run > small {
+  display: block;
+  font-size: 12px;
+}
+
+.run .copyText,
+.run pre {
+  margin: 10px 0;
+  white-space: pre-wrap;
+}
+
+.run .copyText {
+  font-size: 13px;
+  color: var(--ink-soft);
+}
+
+.run pre {
+  padding: 12px;
+  overflow: auto;
+  font-size: 12px;
+  background: var(--lane);
+  border: 1px solid var(--line-soft);
+  border-radius: 8px;
+}
+
+.run a {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  margin-bottom: 12px;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--accent-ink);
+}
+
+.run ul {
+  padding-left: 18px;
+  margin: 8px 0;
+  font-size: 13px;
+}
+
+.run li {
+  margin: 4px 0;
+}
+
 .run input[type="checkbox"] {
-  width: auto;
-  margin-right: 8px;
-  accent-color: var(--accent);
+  margin-right: 6px;
+}
+
+.team details.box small {
+  display: block;
+  margin: 8px 0;
+  font-size: 12px;
+}
+
+@media (max-width: 760px) {
+  .team {
+    padding: 0 14px 44px;
+  }
 }

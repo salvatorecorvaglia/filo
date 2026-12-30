@@ -1,33 +1,57 @@
 .library {
-  max-width: 1220px;
-  margin: auto;
-  padding: 28px 4%;
-  color: var(--hint);
+  max-width: 1240px;
+  padding: 28px 32px 56px;
+  margin: 0 auto;
   overflow-wrap: anywhere;
+  color: var(--hint);
 }
+
 .library :is(h1, h2, h3, b) {
   color: var(--ink);
 }
+
 .library h1 {
   margin: 0 0 4px;
 }
+
+.library h2 {
+  margin: 8px 0 6px;
+  font-size: 20px;
+}
+
 .library button {
-  background: var(--panel);
-  color: var(--ink);
-  border: 1px solid var(--line);
-  margin: 0;
   width: auto;
+  height: 36px;
+  padding: 0 12px;
+  margin: 0;
   font-size: 13px;
-  font-weight: 550;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--secondary);
+  border: 1px solid var(--line);
+  border-radius: 7px;
 }
+
 .library button.solid {
-  background: #584ed1;
-  color: white;
+  color: var(--primary-ink);
+  background: var(--primary);
+  border-color: transparent;
 }
+
+.library button.solid:hover:enabled {
+  background: var(--primary-hover);
+}
+
 .library button.remove {
-  background: #b63b47;
-  color: white;
+  color: #fff;
+  background: #b91c1c;
+  border-color: transparent;
 }
+
+.library button.remove:hover:enabled {
+  background: #991b1b;
+}
+
 .libhead,
 .libtools,
 .library nav,
@@ -35,138 +59,299 @@
 .librow small,
 .libtools label {
   display: flex;
-  align-items: center;
-  gap: 10px;
   flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
 }
+
 .libhead > div,
 .library nav {
   margin-right: auto;
 }
+
+.library .libhead > div span {
+  font-size: 13px;
+}
+
 .libtools {
-  margin: 26px 0 20px;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 14px;
+  gap: 12px;
+  padding-bottom: 12px;
+  margin: 22px 0 18px;
+  border-bottom: 1px solid var(--line-soft);
 }
+
 .library nav {
-  gap: 4px;
+  gap: 2px;
 }
+
 .library nav button {
-  border: none;
-  background: transparent;
+  height: 32px;
+  padding: 7px 10px;
+  font-weight: 500;
   color: var(--hint);
+  background: transparent;
+  border: none;
+  border-radius: 7px;
 }
+
+.library nav button:hover:enabled {
+  color: var(--ink);
+  background: var(--panel-2);
+}
+
 .library nav button[aria-pressed="true"] {
-  color: var(--accent);
-  background: var(--soft);
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--panel-3);
 }
+
 .libtools label {
-  margin: 0;
   position: relative;
-}
-.libtools input {
   margin: 0;
-  padding-left: 34px;
 }
+
+.libtools input {
+  width: 200px;
+  height: 36px;
+  padding: 7px 10px 7px 32px;
+  margin: 0;
+  font-size: 13px;
+}
+
 .libtools label svg {
   position: absolute;
   left: 10px;
+  width: 15px;
+  height: 15px;
+  color: var(--hint);
+  pointer-events: none;
 }
+
 .packs {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
-  gap: 16px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 270px), 1fr));
+  gap: 14px;
 }
+
 .library button.pack {
   display: flex;
   flex-direction: column;
+  gap: 8px;
   align-items: stretch;
-  justify-content: start;
-  padding: 20px;
-  text-align: left;
-  gap: 10px;
-  min-height: 222px;
-  border-radius: 16px;
+  justify-content: flex-start;
+  min-height: 204px;
+  height: auto;
+  padding: 18px;
+  overflow-wrap: anywhere;
   font-weight: 400;
   color: var(--hint);
+  text-align: left;
+  white-space: normal;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
   transition:
     border-color 0.15s,
+    background 0.15s,
     box-shadow 0.15s;
 }
-.library button.pack:hover {
-  filter: none;
-  box-shadow: 0 6px 20px #2723660d;
-  border-color: var(--accent);
+
+.library button.pack:hover:enabled {
+  background: var(--card-hover);
+  border-color: var(--line);
+  box-shadow: var(--shadow-md);
 }
+
 .pack b {
-  font-size: 17px;
-  letter-spacing: -0.03em;
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
 }
+
+.pack > span:not(.librow) {
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--hint);
+}
+
 .pack .librow {
   font-size: 12px;
   font-weight: 500;
 }
-.library dialog .librow {
-  margin: 18px 0;
-}
+
 .pack .librow:last-child {
-  margin-top: auto;
   padding-top: 10px;
+  margin-top: auto;
+  border-top: 1px solid var(--line-soft);
 }
+
+.library dialog .librow {
+  margin: 14px 0;
+}
+
+.library dialog .librow:first-child {
+  justify-content: space-between;
+  margin-top: 0;
+}
+
 .pack i {
   display: grid;
   place-items: center;
-  width: 40px;
-  height: 40px;
-  border-radius: 12px;
-  color: var(--accent);
-  background: var(--soft);
+  width: 36px;
+  height: 36px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 10px;
 }
+
 .pack .Quality {
-  background: #dbf4ea;
-  color: #17795c;
+  color: #166534;
+  background: #dcfce7;
 }
+
+.dark .pack .Quality {
+  color: #86efac;
+  background: rgba(34, 197, 94, 0.15);
+}
+
 .pack .Team {
-  background: #e2eeff;
-  color: #3266ad;
+  color: #1d4ed8;
+  background: #dbeafe;
 }
+
+.dark .pack .Team {
+  color: #93c5fd;
+  background: rgba(59, 130, 246, 0.16);
+}
+
 .pack .Agents {
-  background: #ffead7;
-  color: #9a5421;
+  color: #9a3412;
+  background: #ffedd5;
 }
+
+.dark .pack .Agents {
+  color: #fdba74;
+  background: rgba(249, 115, 22, 0.16);
+}
+
+.pack .Workflow {
+  color: #4338ca;
+  background: #e0e7ff;
+}
+
+.dark .pack .Workflow {
+  color: #c7d2fe;
+  background: rgba(99, 102, 241, 0.18);
+}
+
 .librow small,
 .library dialog > .librow:first-child button {
-  margin-left: auto;
-  color: var(--accent);
-  font-size: 12px;
   gap: 4px;
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--accent-ink);
 }
+
+.library dialog > .librow:first-child button {
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  color: var(--hint);
+  background: transparent;
+  border: 0;
+}
+
+.library dialog > .librow:first-child button:hover:enabled {
+  color: var(--ink);
+  background: var(--panel-3);
+}
+
 .library footer,
 .library .empty {
   padding: 24px 0;
-  font-size: 13px;
+  font-size: 12.5px;
 }
+
+.library .empty {
+  padding: 40px 0;
+  text-align: center;
+}
+
 .library a {
-  color: var(--accent);
+  font-weight: 500;
+  color: var(--accent-ink);
 }
+
 .library .librow input {
-  margin: 0;
   flex: 1;
   min-width: 120px;
+  height: 36px;
+  margin: 0;
 }
+
 .library pre {
-  white-space: pre-wrap;
+  overflow: auto;
   font-size: 12px;
+  white-space: pre-wrap;
 }
+
 .library details,
 .agentPreset,
 .library [role="status"] {
-  background: var(--bg);
-  border-radius: 12px;
-  padding: 14px;
-  margin-bottom: 16px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: var(--lane);
+  border: 1px solid var(--line-soft);
+  border-radius: 10px;
 }
+
+.library [role="status"] {
+  color: var(--success);
+}
+
+.agentPreset b {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 13px;
+}
+
+.agentPreset div {
+  margin-bottom: 4px;
+  font-size: 12px;
+  color: var(--hint);
+}
+
+.agentPreset {
+  font-size: 12.5px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+}
+
 .library .change {
   padding: 9px 0;
-  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  border-bottom: 1px solid var(--line-soft);
+}
+
+.library dialog .librow button {
+  height: 34px;
+}
+
+@media (max-width: 760px) {
+  .library {
+    padding: 18px 14px 44px;
+  }
+
+  .libhead button {
+    height: 34px;
+  }
+
+  .libtools label {
+    width: 100%;
+  }
+
+  .libtools input {
+    width: 100%;
+  }
 }

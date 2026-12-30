@@ -25,7 +25,7 @@ const app = Fastify({
   requestTimeout: 30000,
   bodyLimit: 524288,
 });
-const origin = new URL(process.env.PUBLIC_URL || "http://localhost:3080")
+const origin = new URL(process.env.PUBLIC_URL || "http://localhost:3000")
   .origin;
 const key = process.env.SETUP_KEY || randomBytes(18).toString("hex");
 if (process.env.FILO_MIGRATED !== "1") await migrate(db);
@@ -251,7 +251,7 @@ app.post("/api/v1/invites", async (req) => {
   return { link: `${origin}/#invite=${token}` };
 });
 await registerBoard(app, db, current, origin);
-await app.listen({ host: "0.0.0.0", port: 3080 });
+await app.listen({ host: "0.0.0.0", port: 3000 });
 
 async function shutdown() {
   const deadline = setTimeout(() => process.exit(1), 9000);

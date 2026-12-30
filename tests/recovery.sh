@@ -34,7 +34,7 @@ do $$ begin
  if exists(select from pg_roles where rolname='filo_runtime' and (rolsuper or rolcreatedb or rolcreaterole)) then raise exception 'Unexpected runtime rights';end if;
 end $$;
 SQL
-docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" -e PGDATABASE="$restored" -e PUBLIC_URL=http://localhost:3080 app sh -ec '
+docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" -e PGDATABASE="$restored" -e PUBLIC_URL=http://localhost:3000 app sh -ec '
 node apps/server/main.ts &
 sleep 1
 node tests/performance.mjs

@@ -18,7 +18,7 @@ import {
   Sun,
   UserPlus,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, errorMessage } from "./api.ts";
 import { Board } from "./Board.tsx";
@@ -31,17 +31,32 @@ const logo = (
     Filo
   </strong>
 );
-const pages = [
-  ["Overview", LayoutGrid],
-  ["My work", ListChecks],
-  ["Inbox", Inbox],
-  ["Board", Columns3],
-  ["Planning", CalendarDays],
-  ["Backlog", Layers],
-  ["List", List],
-  ["Customize", Settings2],
-  ["Agents", Bot],
-  ["Extensions", Blocks],
+const pageGroups = [
+  {
+    label: "Workspace",
+    pages: [
+      ["Overview", LayoutGrid],
+      ["My work", ListChecks],
+      ["Inbox", Inbox],
+    ],
+  },
+  {
+    label: "Project",
+    pages: [
+      ["Board", Columns3],
+      ["Planning", CalendarDays],
+      ["Backlog", Layers],
+      ["List", List],
+    ],
+  },
+  {
+    label: "Configure",
+    pages: [
+      ["Customize", Settings2],
+      ["Agents", Bot],
+      ["Extensions", Blocks],
+    ],
+  },
 ] as const;
 type Session = {
   setup?: boolean;
@@ -100,9 +115,16 @@ function App() {
     }
   }
   const alert = error && <p role="alert">{error}</p>;
+  const initials =
+    user?.name
+      .split(" ")
+      .map((n) => n[0])
+      .join("")
+      .slice(0, 2)
+      .toUpperCase() || "U";
   return (
     <main className={dark ? "dark" : ""}>
-      {theme}
+      {(!user || !project) && <div className="auth-theme">{theme}</div>}
       {!session ? (
         <section>{alert || "Opening Filo…"}</section>
       ) : !user ? (
@@ -187,47 +209,81 @@ function App() {
             Skip to workspace
           </a>
           <aside>
-            {logo}
-            <b>{session.org}</b>
-            <select
-              aria-label="Current project"
-              value={project.id}
-              onChange={(e) => {
-                localStorage.project = e.target.value;
-                location.reload();
-              }}
-            >
-              {session.projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.name}
-                </option>
+            <div className="brandRow">{logo}</div>
+            <div className="workspace">
+              <span className="workspaceIcon" aria-hidden="true">
+                {session.org.slice(0, 1).toUpperCase()}
+              </span>
+              <div>
+                <b>{session.org}</b>
+                <small>Workspace</small>
+              </div>
+            </div>
+            <label className="projectPicker">
+              <span>Project</span>
+              <select
+                aria-label="Current project"
+                value={project.id}
+                onChange={(e) => {
+                  localStorage.project = e.target.value;
+                  location.reload();
+                }}
+              >
+                {session.projects.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <nav aria-label="Workspace navigation">
+              {pageGroups.map((group) => (
+                <Fragment key={group.label}>
+                  <span className="navLabel">{group.label}</span>
+                  {group.pages.map(([title, Icon]) =>
+                    title === "Customize" && project.role !== "Lead" ? null : (
+                      <button
+                        type="button"
+                        key={title}
+                        disabled={title === "Inbox"}
+                        aria-current={page === title}
+                        onClick={() => navigate(title)}
+                        title={
+                          title === "Inbox"
+                            ? "Coming in a later phase"
+                            : undefined
+                        }
+                      >
+                        <Icon />
+                        {title}
+                      </button>
+                    ),
+                  )}
+                </Fragment>
               ))}
-            </select>
-            {pages.map(([title, Icon]) =>
-              title === "Customize" && project.role !== "Lead" ? null : (
+            </nav>
+            <div className="sidebarFooter">
+              <div className="userChip">
+                <span className="avatar" aria-hidden="true">
+                  {initials}
+                </span>
+                <div>
+                  <b>{user.name}</b>
+                  <small>{user.email}</small>
+                </div>
+              </div>
+              <div className="sidebarActions">
+                {theme}
                 <button
                   type="button"
-                  key={title}
-                  disabled={title === "Inbox"}
-                  aria-current={page === title}
-                  onClick={() => navigate(title)}
-                  title={
-                    title === "Inbox" ? "Coming in a later phase" : undefined
-                  }
+                  className="logout"
+                  onClick={() => submit("auth/logout")}
                 >
-                  <Icon />
-                  {title}
+                  <LogOut />
+                  Sign out
                 </button>
-              ),
-            )}
-            <button
-              type="button"
-              className="logout"
-              onClick={() => submit("auth/logout")}
-            >
-              <LogOut />
-              Sign out
-            </button>
+              </div>
+            </div>
           </aside>
           <article tabIndex={-1} id="workspace">
             <header>

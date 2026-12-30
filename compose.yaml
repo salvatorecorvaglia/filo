@@ -35,13 +35,13 @@ services:
     <<: *node
     build: .
     restart: unless-stopped
-    ports: ["127.0.0.1:${PORT:-3080}:3080"]
+    ports: ["127.0.0.1:${PORT:-3000}:3000"]
     environment:
       <<: *base
       PGUSER: filo_runtime
       PGPASSWORD: ${APP_DB_PASSWORD}
       FILO_MIGRATED: "1"
-      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3080}
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
       FILO_MASTER_KEY: ${FILO_MASTER_KEY:-}
       SETUP_KEY: ${SETUP_KEY:-}
     depends_on:
@@ -53,7 +53,7 @@ services:
           "CMD",
           "node",
           "-e",
-          "fetch('http://127.0.0.1:3080/ready').then(r=>process.exit(r.ok?0:1))",
+          "fetch('http://127.0.0.1:3000/ready').then(r=>process.exit(r.ok?0:1))",
         ]
       interval: 15s
       timeout: 5s

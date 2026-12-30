@@ -14,7 +14,7 @@ docker compose logs app | grep 'Setup key:' | tail -1
 
 Compose starts PostgreSQL, runs the database migrations, and then starts Filo. If the key hasn't appeared yet, wait for the app to start and repeat the last command.
 
-Open [http://localhost:3080](http://localhost:3080) and enter the setup key to create your workspace and first account. If you set `SETUP_KEY` in `.env`, use that value instead. Until setup is complete, the default key changes each time the app starts.
+Open [http://localhost:3000](http://localhost:3000) and enter the setup key to create your workspace and first account. If you set `SETUP_KEY` in `.env`, use that value instead. Until setup is complete, the default key changes each time the app starts.
 
 Create a project and add tasks with priorities, labels, due dates, and estimates. Invite teammates using single-use links that expire after 48 hours. You can customize fields, set work-in-progress limits, and follow sprint progress in the burndown chart.
 
@@ -24,15 +24,15 @@ The initialization script creates `.env` and generates missing secrets. Keep thi
 
 | Variable          | Purpose                                                                                                |
 | ----------------- | ------------------------------------------------------------------------------------------------------ |
-| `PORT`            | Host port on the loopback interface. Defaults to `3080`.                                               |
-| `PUBLIC_URL`      | Browser-facing origin, including scheme and any nonstandard port. Defaults to `http://localhost:3080`. |
+| `PORT`            | Host port on the loopback interface. Defaults to `3000`.                                               |
+| `PUBLIC_URL`      | Browser-facing origin, including scheme and any nonstandard port. Defaults to `http://localhost:3000`. |
 | `PGDATABASE`      | Database to use. Defaults to `postgres`.                                                               |
 | `DB_PASSWORD`     | PostgreSQL administrator password used during initialization and migrations.                           |
 | `APP_DB_PASSWORD` | Password for the application's `filo_runtime` database role.                                           |
 | `FILO_MASTER_KEY` | 32 bytes encoded as 64 hex characters. Required to decrypt stored provider keys.                       |
 | `SETUP_KEY`       | Optional fixed key for initial workspace creation.                                                     |
 
-To serve Filo over HTTPS, adapt the [Caddyfile](deploy/Caddyfile) on the host. Set `PUBLIC_URL` to the external HTTPS origin and match the proxy's upstream port to `PORT`. Run `docker compose up -d` after changing settings. Check [readiness](http://localhost:3080/ready) or run `docker compose ps` to verify startup.
+To serve Filo over HTTPS, adapt the [Caddyfile](deploy/Caddyfile) on the host. Set `PUBLIC_URL` to the external HTTPS origin and match the proxy's upstream port to `PORT`. Run `docker compose up -d` after changing settings. Check [readiness](http://localhost:3000/ready) or run `docker compose ps` to verify startup.
 
 ### Optional AI provider
 
