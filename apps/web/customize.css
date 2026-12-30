@@ -45,10 +45,6 @@
   border: 1px solid var(--line);
 }
 
-.custom .top button {
-  height: 36px;
-}
-
 .custom .primary {
   color: var(--primary-ink);
   background: var(--primary);
@@ -72,6 +68,15 @@
   border-radius: 0;
 }
 
+.custom .top button {
+  height: 36px;
+}
+
+.custom > .line button {
+  height: 34px;
+  padding: 0 12px;
+}
+
 .custom nav button:hover:enabled {
   color: var(--ink);
   background: transparent;
@@ -86,11 +91,6 @@
 
 .custom > .line {
   margin-bottom: 12px;
-}
-
-.custom > .line button {
-  height: 34px;
-  padding: 0 12px;
 }
 
 .custom .entry {

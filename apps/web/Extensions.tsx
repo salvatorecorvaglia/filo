@@ -9,9 +9,8 @@ import {
   Search,
   ShieldCheck,
   Upload,
-  X,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { preview as previewSchema } from "../../packages/contracts/api.ts";
 import { catalog } from "../../packages/contracts/catalog.ts";
 import {
@@ -26,6 +25,7 @@ import {
 } from "../../packages/contracts/extensions.ts";
 import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
+import { Dialog } from "./Dialog.tsx";
 import "./extensions.css";
 
 const icons = {
@@ -65,7 +65,6 @@ export function Extensions({
   const [error, warn] = useState("");
   const [message, note] = useState("");
   const [busy, wait] = useState(false);
-  const dialog = useRef<HTMLDialogElement>(null);
   const file = useRef<HTMLInputElement>(null);
   const endpoint = `${path}/extensions`;
   const list = tab === "Installed" ? data.installed : catalog;
@@ -82,9 +81,6 @@ export function Extensions({
       ? { action: "remove", slug: p.slug }
       : { action: "install", pack: p };
   const sequence = useRef(0);
-  useEffect(() => {
-    if (pack) dialog.current?.showModal();
-  }, [pack]);
   async function open(p: Pack, remove = false) {
     select(p);
     manage(remove);
@@ -276,25 +272,17 @@ export function Extensions({
         </a>
       </footer>
       {pack && (
-        <dialog
-          aria-label="Extensions details"
-          ref={dialog}
-          onCancel={(e) => {
-            e.preventDefault();
-            if (!busy) close();
-          }}
+        <Dialog
+          label="Extensions details"
+          header="librow"
+          title={
+            <>
+              {pack.category} · v{pack.version}
+            </>
+          }
+          busy={busy}
+          onDismiss={close}
         >
-          <div className="librow">
-            {pack.category} · v{pack.version}
-            <button
-              type="button"
-              aria-label="Close"
-              disabled={busy}
-              onClick={close}
-            >
-              <X />
-            </button>
-          </div>
           <h2>{pack.name}</h2>
           <span>{pack.description}</span>
           <div className="librow">
@@ -394,7 +382,7 @@ export function Extensions({
               </div>
             </>
           )}
-        </dialog>
+        </Dialog>
       )}
     </div>
   );

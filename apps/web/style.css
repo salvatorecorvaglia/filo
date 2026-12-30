@@ -29,6 +29,7 @@
 }
 
 [hidden] {
+  /* biome-ignore lint/complexity/noImportantStyles: Honor hidden even on flex and grid components. */
   display: none !important;
 }
 
@@ -259,6 +260,10 @@ textarea::placeholder {
   opacity: 1;
 }
 
+section form input {
+  padding: 9px 11px;
+}
+
 input:focus,
 select:focus,
 textarea:focus {
@@ -320,13 +325,26 @@ button {
     opacity 0.15s;
 }
 
-button:hover:enabled {
-  background: var(--secondary-hover);
+aside nav button {
+  justify-content: flex-start;
+  width: 100%;
+  margin: 0;
+  padding: 7px 10px;
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--hint);
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
 }
 
 button:disabled {
   cursor: default;
   opacity: 0.6;
+}
+
+button:hover:enabled {
+  background: var(--secondary-hover);
 }
 
 button svg {
@@ -361,6 +379,10 @@ button.primary:hover:enabled {
 
 .row {
   margin: 12px 0;
+}
+
+section form label {
+  margin: 14px 0;
 }
 
 .row label {
@@ -399,10 +421,6 @@ button.primary:hover:enabled {
   margin-bottom: 12px;
 }
 
-.box h3 svg {
-  color: var(--accent);
-}
-
 .banner {
   position: relative;
   padding: 24px;
@@ -439,6 +457,20 @@ button.primary:hover:enabled {
 .banner > * {
   position: relative;
   z-index: 1;
+}
+
+aside nav button svg {
+  width: 17px;
+  height: 17px;
+}
+
+section form strong svg {
+  width: 30px;
+  height: 30px;
+  padding: 7px;
+  color: #fff;
+  background: linear-gradient(135deg, #6366f1, #4f46e5);
+  border-radius: 9px;
 }
 
 .banner svg {
@@ -519,29 +551,12 @@ section form strong {
   font-size: 19px;
 }
 
-section form strong svg {
-  width: 30px;
-  height: 30px;
-  padding: 7px;
-  color: #fff;
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  border-radius: 9px;
-}
-
 section form h1 {
   margin: 0 0 24px;
   font-size: 20px;
   font-weight: 600;
   letter-spacing: -0.03em;
   text-align: center;
-}
-
-section form label {
-  margin: 14px 0;
-}
-
-section form input {
-  padding: 9px 11px;
 }
 
 section form button[type="submit"] {
@@ -676,24 +691,6 @@ aside nav {
   text-transform: uppercase;
 }
 
-aside nav button {
-  justify-content: flex-start;
-  width: 100%;
-  margin: 0;
-  padding: 7px 10px;
-  font-size: 13px;
-  font-weight: 500;
-  color: var(--hint);
-  background: transparent;
-  border: 0;
-  border-radius: 7px;
-}
-
-aside nav button svg {
-  width: 17px;
-  height: 17px;
-}
-
 aside nav button:hover:enabled {
   color: var(--ink);
   background: var(--panel-2);
@@ -720,13 +717,6 @@ aside nav button[aria-current="true"] {
   gap: 9px;
   min-width: 0;
   padding: 4px 6px;
-}
-
-.userChip .avatar {
-  width: 28px;
-  height: 28px;
-  margin: 0;
-  font-size: 10px;
 }
 
 .userChip div {
@@ -845,6 +835,17 @@ article > header {
   height: 13px;
 }
 
+.box h3 svg {
+  color: var(--accent);
+}
+
+.userChip .avatar {
+  width: 28px;
+  height: 28px;
+  margin: 0;
+  font-size: 10px;
+}
+
 .skip {
   position: absolute;
   top: -150px;
@@ -920,7 +921,7 @@ article > header {
     margin: 0;
     padding-bottom: 2px;
     overflow-x: auto;
-    scrollbar-width: none;
+    scrollbar-width: thin;
   }
 
   aside nav button {
@@ -982,8 +983,11 @@ article > header {
   *,
   *::before,
   *::after {
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced motion takes precedence over component styles. */
     transition: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced motion takes precedence over component styles. */
     animation: none !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced motion takes precedence over component styles. */
     scroll-behavior: auto !important;
   }
 }

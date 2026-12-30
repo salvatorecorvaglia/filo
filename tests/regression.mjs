@@ -139,6 +139,102 @@ try {
   const target = new URL(request.url()).pathname;
   await test("BUG-01 edit stays in original project", () =>
     assert.equal(target, "/api/v1/projects/A"));
+
+  failDetails = false;
+  const nav = (name) =>
+    a.locator("aside").getByRole("button", { name, exact: true });
+  await test("Filters survive navigation and stay in their project without reloading", async () => {
+    const origin = await a.evaluate(() => performance.timeOrigin);
+    const search = a.getByLabel("Search tasks");
+    await search.fill("missing");
+    await a.getByText("No tasks match these filters.").waitFor();
+    await nav("List").click();
+    await a.locator(".tasklist").waitFor();
+    assert.equal(await search.inputValue(), "");
+    await nav("Board").click();
+    await a.getByText("No tasks match these filters.").waitFor();
+    await a.getByLabel("Current project").selectOption("B");
+    await a.locator(".details").waitFor();
+    assert.equal(await search.inputValue(), "");
+    await a.getByLabel("Current project").selectOption("A");
+    await a.getByText("Clear filters").click();
+    await a.locator(".details").waitFor();
+    assert.equal(await a.evaluate(() => performance.timeOrigin), origin);
+  });
+  await test("Escape preserves drafts on cancel and restores focus on discard", async () => {
+    const card = a.locator(".details");
+    await card.press("Enter");
+    await a.locator("[name=title]").fill("Draft");
+    a.once("dialog", (d) => d.dismiss());
+    await a.keyboard.press("Escape");
+    assert.equal(await a.locator("[name=title]").inputValue(), "Draft");
+    a.once("dialog", (d) => d.accept());
+    await a.keyboard.press("Escape");
+    await a.locator("dialog").waitFor({ state: "detached" });
+    assert.ok(await card.evaluate((el) => document.activeElement === el));
+  });
+  await test("Archiving ignores invalid form fields and only sends archive state", async () => {
+    await a.locator(".details").click();
+    await a.locator("[name=title]").fill("");
+    const post = a.waitForRequest((r) => r.method() === "POST");
+    a.once("dialog", (d) => d.accept());
+    await a.locator("dialog").getByText("Archive", { exact: true }).click();
+    assert.deepEqual((await post).postDataJSON().fields, { archived: true });
+    await a.locator("dialog").waitFor({ state: "detached" });
+  });
+
+  await test("Customize protects unsaved settings on project and page switches", async () => {
+    await nav("Customize").click();
+    const name = a.locator(".custom [aria-label=Name]").first();
+    await name.fill("Local edit");
+    a.once("dialog", (d) => d.dismiss());
+    await a.getByLabel("Current project").selectOption("B");
+    assert.equal(await a.getByLabel("Current project").inputValue(), "A");
+    assert.equal(await name.inputValue(), "Local edit");
+    a.once("dialog", (d) => d.accept());
+    await nav("Agents").click();
+    await a.locator(".team").waitFor();
+  });
+  await test("Agent editor guards changes on Close", async () => {
+    await a.getByText("New agent", { exact: true }).click();
+    const name = a.locator("dialog [name=name]");
+    await name.fill("Local agent");
+    a.once("dialog", (d) => d.dismiss());
+    await a.getByRole("button", { name: "Close", exact: true }).click();
+    assert.equal(await name.inputValue(), "Local agent");
+    a.once("dialog", (d) => d.accept());
+    await a.keyboard.press("Escape");
+    await a.locator("dialog").waitFor({ state: "detached" });
+    await nav("Board").click();
+  });
+  for (const role of ["Lead", "Member", "Viewer"]) {
+    session.projects[0].role = role;
+    await a.reload();
+    for (const width of [1366, 390]) {
+      await test(`${role} board and task controls at ${width}px`, async () => {
+        await a.setViewportSize({ width, height: 844 });
+        await a.locator(".details").waitFor();
+        await a.getByLabel("Toggle theme").click();
+        assert.equal(await nav("Customize").count(), Number(role === "Lead"));
+        assert.equal(
+          await a.getByText("New task", { exact: true }).count(),
+          Number(role !== "Viewer"),
+        );
+        await a.locator(".details").click();
+        assert.equal(
+          await a.locator("[name=title]").isDisabled(),
+          role === "Viewer",
+        );
+        assert.ok(
+          await a.evaluate(
+            () => document.documentElement.scrollWidth <= innerWidth,
+          ),
+        );
+        await a.keyboard.press("Escape");
+        await a.locator("dialog").waitFor({ state: "detached" });
+      });
+    }
+  }
 } finally {
   await b.close();
 }

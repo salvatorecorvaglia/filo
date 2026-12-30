@@ -13,6 +13,7 @@ import {
   type Task,
 } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
+import { canDiscard, useUnsavedChanges } from "./Dialog.tsx";
 import "./customize.css";
 
 const tabs = {
@@ -25,10 +26,12 @@ function toggle(ids: string[], id: string) {
   return ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
 }
 export function Customize({
+  onDirtyChange,
   data,
   path,
   refresh,
 }: {
+  onDirtyChange: (value: boolean) => void;
   data: Snapshot;
   path: string;
   refresh: () => Promise<void>;
@@ -40,6 +43,13 @@ export function Customize({
   const [message, note] = useState("");
   const [busy, wait] = useState(false);
   const [saved, mark] = useState(false);
+  const dirty =
+    !saved && (base.settings !== draft || Object.keys(migrate).length > 0);
+  useUnsavedChanges(dirty);
+  useEffect(() => {
+    onDirtyChange(dirty);
+    return () => onDirtyChange(false);
+  }, [dirty, onDirtyChange]);
   function update(change: (next: Config) => void) {
     const next = structuredClone(draft);
     change(next);
@@ -57,6 +67,7 @@ export function Customize({
   }, [saved, data, base]);
   const stale = base.revision !== data.revision && !saved;
   function reload() {
+    if (!canDiscard(dirty)) return;
     reset(data);
     set(data.settings);
     map({});

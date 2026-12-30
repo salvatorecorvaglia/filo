@@ -8,6 +8,17 @@
   padding: 24px 0 14px;
 }
 
+.team small,
+.run small {
+  line-height: 1.6;
+  color: var(--hint);
+}
+
+.run > small {
+  display: block;
+  font-size: 12px;
+}
+
 .team .toolbar small {
   color: var(--hint);
 }
@@ -26,6 +37,10 @@
   font-size: 15px;
 }
 
+.aiBlock h3 {
+  margin: 0 0 10px;
+}
+
 .team > .box h3,
 .team .box h3 {
   margin: 0 0 6px;
@@ -39,8 +54,22 @@
   font-size: 13px;
 }
 
-.team .toolbar button,
-.aiBlock button {
+.roster > button {
+  flex-direction: column;
+  gap: 6px;
+  align-items: flex-start;
+  justify-content: flex-start;
+  padding: 16px;
+  overflow-wrap: anywhere;
+  text-align: left;
+  background: var(--panel);
+  border: 1px solid var(--line-soft);
+  border-radius: 12px;
+  box-shadow: var(--shadow-sm);
+}
+
+.aiBlock button,
+.team .toolbar button {
   height: 36px;
   padding: 0 12px;
 }
@@ -80,8 +109,8 @@
   height: 36px;
 }
 
-.team .toolbar select,
-.aiBlock select {
+.aiBlock select,
+.team .toolbar select {
   width: auto;
   max-width: 100%;
   margin: 0;
@@ -92,20 +121,6 @@
   grid-template-columns: repeat(auto-fill, minmax(min(240px, 100%), 1fr));
   gap: 12px;
   margin: 12px 0 24px;
-}
-
-.roster > button {
-  flex-direction: column;
-  gap: 6px;
-  align-items: flex-start;
-  justify-content: flex-start;
-  padding: 16px;
-  overflow-wrap: anywhere;
-  text-align: left;
-  background: var(--panel);
-  border: 1px solid var(--line-soft);
-  border-radius: 12px;
-  box-shadow: var(--shadow-sm);
 }
 
 .roster > button:hover:enabled {
@@ -134,18 +149,8 @@
   color: var(--ink-soft);
 }
 
-.team small,
-.run small {
-  line-height: 1.6;
-  color: var(--hint);
-}
-
 .aiBlock {
   margin: 16px 0;
-}
-
-.aiBlock h3 {
-  margin: 0 0 10px;
 }
 
 .aiBlock h3 svg {
@@ -182,11 +187,6 @@
 .run .line b {
   font-size: 13.5px;
   font-weight: 600;
-}
-
-.run > small {
-  display: block;
-  font-size: 12px;
 }
 
 .run .copyText,

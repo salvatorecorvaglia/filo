@@ -95,14 +95,6 @@ summary:hover {
   font-size: 13px;
 }
 
-.planner .settings form {
-  margin-top: 12px;
-}
-
-.planner form button {
-  margin-top: 12px;
-}
-
 .planner progress {
   width: 100%;
   height: 8px;
@@ -166,9 +158,27 @@ summary:hover {
   background: var(--panel);
 }
 
+.planner .settings form {
+  margin-top: 12px;
+}
+
 .tasklist form b {
   font-size: 13px;
   font-weight: 600;
+}
+
+.taskrow > button {
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 170px;
+  padding: 6px 8px;
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  text-align: left;
+  background: transparent;
+  border: 0;
+  border-radius: 7px;
 }
 
 .tasklist form button {
@@ -186,30 +196,20 @@ summary:hover {
   border-top: 1px solid var(--line-soft);
 }
 
-.taskrow > button {
-  flex: 1;
-  justify-content: flex-start;
-  min-width: 170px;
-  padding: 6px 8px;
-  margin: 0;
-  overflow-wrap: anywhere;
-  font-weight: 500;
-  text-align: left;
+.planner form button {
+  margin-top: 12px;
+}
+
+.taskrow .line button {
+  width: 30px;
+  height: 30px;
+  padding: 0;
   background: transparent;
   border: 0;
-  border-radius: 7px;
 }
 
 .taskrow > button:hover:enabled {
   background: var(--panel-2);
-}
-
-.taskrow > button small {
-  font-size: 11px;
-  font-weight: 500;
-  color: var(--hint);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
 
 .taskrow > span,
@@ -218,6 +218,14 @@ summary:hover {
   overflow-wrap: anywhere;
   font-size: 12px;
   color: var(--hint);
+}
+
+.taskrow > button small {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--hint);
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
 }
 
 .taskrow > small select {
@@ -237,14 +245,6 @@ summary:hover {
 .taskrow .line {
   gap: 0;
   margin: 0;
-}
-
-.taskrow .line button {
-  width: 30px;
-  height: 30px;
-  padding: 0;
-  background: transparent;
-  border: 0;
 }
 
 .taskrow .line button:hover:enabled {

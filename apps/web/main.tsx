@@ -6,7 +6,6 @@ import {
   CalendarDays,
   Check,
   Columns3,
-  Inbox,
   Layers,
   LayoutGrid,
   List,
@@ -28,6 +27,7 @@ import {
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
 import { Board } from "./Board.tsx";
+import { canDiscard } from "./Dialog.tsx";
 import { Sessions } from "./Sessions.tsx";
 import "@fontsource-variable/inter";
 import "./style.css";
@@ -44,7 +44,6 @@ const pageGroups = [
     pages: [
       ["Overview", LayoutGrid],
       ["My work", ListChecks],
-      ["Inbox", Inbox],
     ],
   },
   {
@@ -94,7 +93,8 @@ function App() {
   const mode = session?.setup ? "setup" : invite ? "join" : "login";
   const user = session?.user;
   const [page, navigate] = useState("Board");
-  const [preferredProject] = useState(
+  const [dirty, markDirty] = useState(false);
+  const [preferredProject, selectProject] = useState(
     () => sessionStorage.project ?? localStorage.project,
   );
   const project =
@@ -229,11 +229,18 @@ function App() {
               <span>Project</span>
               <select
                 aria-label="Current project"
+                disabled={busy}
                 value={project.id}
                 onChange={(e) => {
+                  if (!canDiscard(dirty)) return;
+                  markDirty(false);
+                  warn("");
+                  share("");
+                  confirmAdded(false);
                   sessionStorage.project = localStorage.project =
                     e.target.value;
-                  location.reload();
+                  selectProject(e.target.value);
+                  navigate("Board");
                 }}
               >
                 {session.projects.map((p) => (
@@ -252,14 +259,13 @@ function App() {
                       <button
                         type="button"
                         key={title}
-                        disabled={title === "Inbox"}
                         aria-current={page === title}
-                        onClick={() => navigate(title)}
-                        title={
-                          title === "Inbox"
-                            ? "Coming in a later phase"
-                            : undefined
-                        }
+                        onClick={() => {
+                          if (page !== title && canDiscard(dirty)) {
+                            markDirty(false);
+                            navigate(title);
+                          }
+                        }}
                       >
                         <Icon />
                         {title}
@@ -284,7 +290,11 @@ function App() {
                 <button
                   type="button"
                   className="logout"
-                  onClick={() => submit("auth/logout")}
+                  onClick={() => {
+                    if (canDiscard(dirty)) {
+                      void submit("auth/logout");
+                    }
+                  }}
                 >
                   <LogOut />
                   Sign out
@@ -298,6 +308,7 @@ function App() {
             </header>
             {page !== "Overview" ? (
               <Board
+                onDirtyChange={markDirty}
                 key={`${project.id}:${page}`}
                 page={page}
                 project={project}

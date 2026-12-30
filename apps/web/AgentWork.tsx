@@ -1,0 +1,295 @@
+import { Download, Sparkles } from "lucide-react";
+import { useState } from "react";
+import type { Run } from "../../packages/contracts/agents.ts";
+import type { Task } from "../../packages/contracts/tasks.ts";
+import { active, type Props, useAgentActions } from "./useAgentActions.tsx";
+
+function gherkin(r: Run, title: string) {
+  return (
+    "Feature: " +
+    title +
+    "\n\n" +
+    (r.output?.scenarios
+      ?.map(
+        (s) =>
+          "Scenario: " +
+          s.title +
+          "\n  Given " +
+          s.given +
+          "\n  When " +
+          s.when +
+          "\n  Then " +
+          s.then,
+      )
+      .join("\n\n") ?? "")
+  );
+}
+export function RunCard({ r, ...props }: Props & { r: Run }) {
+  const { data, viewer, lead } = props;
+  const { act, busy, feedback } = useAgentActions(props);
+  const t = data.tasks.find((v) => v.num === r.num);
+  const agent = data.agents.find((a) => a.id === r.agent);
+  const sprint = data.sprints.find((s) => s.id === r.sprint);
+  const output = r.output;
+  const needsValues = data.settings.fields.some(
+    (f) => !f.archived && f.required,
+  );
+  const [createChildren, chooseChildren] = useState(!needsValues);
+  const incomplete =
+    !props.reviewReady ||
+    !output?.summary ||
+    (!!sprint && !output.items?.length);
+  const can = !viewer && (!sprint || lead);
+  const [excluded, exclude] = useState<number[]>([]);
+  const selected = output?.items?.filter((i) => !excluded.includes(i.num));
+  const stale = t
+    ? t.version !== r.version
+    : sprint?.state === "closed" ||
+      selected?.some(
+        (i) => data.tasks.find((v) => v.num === i.num)?.version !== i.version,
+      );
+  const action = (action: string) =>
+    act({
+      action,
+      run: r.id,
+      version:
+        t && (action === "approve" || action === "complete")
+          ? r.version
+          : undefined,
+      createChildren: createChildren && !needsValues,
+      selection: action === "approve" ? selected?.map((i) => i.num) : undefined,
+    });
+  return (
+    <div className="run">
+      <div className="line">
+        <b>✦ {agent?.name}</b>
+        <span className="runState">{r.state}</span>
+        <small>{t ? `${data.code}-${t.num}` : sprint?.name}</small>
+      </div>
+      <small>
+        {new Date(r.created).toLocaleString()} · {r.attempts} model attempts{" "}
+        {r.tokens != null ? ` · ${r.tokens} tokens` : ""}
+      </small>
+      <div>
+        <small>
+          Requested by {r.requested_by}
+          {r.reviewed_by && ` · Reviewed by ${r.reviewed_by}`}
+        </small>
+      </div>
+      {r.error && <p role="alert">{r.error}</p>}
+      {output && (
+        <>
+          <div className="copyText">{output.summary}</div>
+          {!!output.scenarios?.length && t && (
+            <>
+              <pre>{gherkin(r, t.title)}</pre>
+              <a
+                download={`${data.code}-${t.num}.feature`}
+                href={
+                  "data:text/plain;charset=utf-8," +
+                  encodeURIComponent(gherkin(r, t.title))
+                }
+              >
+                <Download /> Export Gherkin
+              </a>
+            </>
+          )}
+          {output.description && (
+            <>
+              <b>Proposed description</b>
+              <div className="copyText">{output.description}</div>
+            </>
+          )}
+          {!!output.subtasks?.length && (
+            <>
+              <b>Proposed subtasks</b>
+              {r.state === "review" &&
+                can &&
+                (needsValues ? (
+                  <div>
+                    Required fields must be filled manually. Accepting keeps
+                    these suggestions without creating tasks.
+                  </div>
+                ) : (
+                  <label>
+                    <input
+                      type="checkbox"
+                      checked={createChildren}
+                      onChange={(e) => chooseChildren(e.target.checked)}
+                    />
+                    Create backlog subtasks on acceptance
+                  </label>
+                ))}
+              {output.skippedChildren && <small> · Suggestions only</small>}
+              <ul>
+                {output.subtasks.map((v, i) => (
+                  <li key={i}>{v}</li>
+                ))}
+              </ul>
+            </>
+          )}
+          {output.items && (
+            <ul>
+              {output.items.map((i) => {
+                const task = data.tasks.find((t) => t.num === i.num);
+                return (
+                  <li key={i.num}>
+                    {can && r.state === "review" && (
+                      <input
+                        aria-label={`Approve task ${i.num}`}
+                        type="checkbox"
+                        checked={!excluded.includes(i.num)}
+                        onChange={(e) =>
+                          exclude(
+                            e.target.checked
+                              ? excluded.filter((n) => n !== i.num)
+                              : [...excluded, i.num],
+                          )
+                        }
+                      />
+                    )}
+                    {output.accepted &&
+                      (output.accepted.includes(i.num)
+                        ? "Approved · "
+                        : "Skipped · ")}
+                    {data.code}-{i.num} · {task?.title} · {task?.points ?? "—"}{" "}
+                    pts
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </>
+      )}
+      {can && active(r) && (
+        <button type="button" disabled={busy} onClick={() => action("cancel")}>
+          Cancel run
+        </button>
+      )}
+      {can && r.state === "review" && (
+        <>
+          {stale && (
+            <small>
+              Work changed since this proposal. Reject and run again.
+            </small>
+          )}
+          <div className="line">
+            <button
+              type="button"
+              className="primary"
+              disabled={busy || incomplete || stale || selected?.length === 0}
+              onClick={() => action("approve")}
+            >
+              {sprint ? "Approve sprint changes" : "Accept work"}
+            </button>
+            {t && t.status === "Review" && t.assignee === r.agent && (
+              <button
+                type="button"
+                disabled={busy || incomplete || stale}
+                onClick={() => action("complete")}
+              >
+                Accept and complete
+              </button>
+            )}
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => action("reject")}
+            >
+              Reject
+            </button>
+          </div>
+        </>
+      )}
+      {feedback}
+    </div>
+  );
+}
+export function AgentWork({ task, ...props }: Props & { task?: Task }) {
+  const { data, viewer, lead } = props;
+  const { act, busy, feedback } = useAgentActions(props);
+  const agents = data.agents.filter(
+    (a) =>
+      a.enabled && a.mode !== "External" && (a.mode === "Planning") === !task,
+  );
+  const runs = data.runs.filter((r) =>
+    task ? r.num === task.num : !!r.sprint,
+  );
+  const can = task
+    ? !viewer && !task.complete && !task.archived
+    : lead && data.sprints.some((s) => s.state !== "closed");
+  if (!runs.length && (!data.provider || !agents.length)) return null;
+  return (
+    <div className="aiBlock">
+      <h3>
+        <Sparkles />
+        {task ? "Agent work" : "Sprint suggestions"}
+      </h3>
+      {can && !!agents.length && data.provider && (
+        <form
+          className="line"
+          onSubmit={(e) => {
+            e.preventDefault();
+            const values = new FormData(e.currentTarget);
+            const agent = values.get("agent");
+            void act(
+              task
+                ? {
+                    action: "run",
+                    agent,
+                    num: task.num,
+                    version: task.version,
+                    claim: values.has("claim"),
+                  }
+                : {
+                    action: "plan",
+                    agent,
+                    sprint: Number(values.get("sprint")),
+                  },
+            );
+          }}
+        >
+          <select aria-label="Agent" name="agent">
+            {agents.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.name} · {a.mode}
+              </option>
+            ))}
+          </select>
+          {!task && (
+            <select aria-label="Target sprint" name="sprint">
+              {data.sprints
+                .filter((s) => s.state !== "closed")
+                .map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+            </select>
+          )}
+          {task &&
+            !task.assignee &&
+            task.status === "Ready" &&
+            task.labels
+              .split(",")
+              .some((l) => l.trim().toLowerCase() === "agent-ready") && (
+              <label>
+                <input type="checkbox" name="claim" />
+                Claim task
+              </label>
+            )}
+          <button
+            type="submit"
+            disabled={busy || data.paused || (!!task && runs.some(active))}
+          >
+            {data.paused ? "Paused" : task ? "Run agent" : "Suggest scope"}
+          </button>
+        </form>
+      )}
+      {feedback}
+      {runs.map((r) => (
+        <RunCard key={r.id} r={r} {...props} />
+      ))}
+    </div>
+  );
+}
