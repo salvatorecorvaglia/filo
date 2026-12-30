@@ -545,6 +545,20 @@ export function Team(props: Props) {
                         : a.trigger_mode}
               </small>
             </div>
+            {data.tokenUsage
+              ?.filter((v) => v.id === a.id)
+              .map((v) => (
+                <small key={v.id}>
+                  Last used{" "}
+                  {v.token_last_used
+                    ? new Date(v.token_last_used).toLocaleString()
+                    : "never"}{" "}
+                  ·{" "}
+                  {v.token_expires
+                    ? `Expires ${new Date(v.token_expires).toLocaleString()}`
+                    : "No expiration"}
+                </small>
+              ))}
             {lead && (
               <div className="line">
                 <button type="button" onClick={() => set(a)}>

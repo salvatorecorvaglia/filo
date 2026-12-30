@@ -1,14 +1,22 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { z } from "zod";
+import { config, providerAllowed } from "./config.ts";
 export function fail(message: string, statusCode = 409): never {
   throw Object.assign(Error(message), { statusCode });
 }
 export const provider = z.strictObject({
-  endpoint: z.url({ protocol: /^https?$/ }).refine((value) => {
-    const u = new URL(value);
-    return !u.username && !u.password && !u.search && !u.hash;
-  }, "Use a base URL without credentials or query parameters"),
+  endpoint: z
+    .url({ protocol: /^https?$/ })
+    .refine((value) => {
+      if (!URL.canParse(value)) return false;
+      const u = new URL(value);
+      return !u.username && !u.password && !u.search && !u.hash;
+    }, "Use a base URL without credentials or query parameters")
+    .refine(
+      (v) => providerAllowed(v),
+      "Use HTTPS or configure HTTP_PROVIDER_ORIGINS.",
+    ),
   model: z.string().trim().min(1).max(160),
   removeKey: z.boolean().default(false),
   key: z.string().max(4096).default(""),
@@ -17,7 +25,7 @@ export const provider = z.strictObject({
   retries: z.int().min(0).max(3),
 });
 function key() {
-  const secret = process.env.FILO_MASTER_KEY ?? "";
+  const secret = config.masterKey ?? "";
   if (!/^[a-f0-9]{64}$/i.test(secret))
     fail(
       "Set FILO_MASTER_KEY to 32 random bytes in hex before using provider keys.",
@@ -50,6 +58,8 @@ export async function chat(
   context: unknown,
   signal?: AbortSignal,
 ) {
+  if (!providerAllowed(p.endpoint))
+    fail("Provider origin requires HTTPS or explicit authorization.");
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };

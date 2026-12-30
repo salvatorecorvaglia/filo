@@ -3,9 +3,11 @@ import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import { z } from "zod";
 import { profile, result, suggestion } from "../agents.ts";
+import { config } from "./config.ts";
 import { configOf, validateValues } from "./customize.ts";
 import { plan, recordBurn } from "./planning.ts";
 import { chat, encrypt, fail, provider } from "./provider.ts";
+import { audit } from "./security.ts";
 import { checkTransition } from "./workflow.ts";
 
 type Tx = postgres.TransactionSql;
@@ -321,6 +323,7 @@ export async function agentCommand(
     if (!lead && ["save", "token", "plan"].includes(a.action))
       fail("Project lead required.", 403);
     if (a.action === "configure") {
+      await audit(tx, user.id, "provider.configure", id);
       const { key, removeKey, ...values } = a.settings;
       if (
         (
@@ -341,6 +344,7 @@ export async function agentCommand(
       await tx`delete from providers where project=${id}`;
       await tx`insert into providers ${tx({ ...values, project: id, secret })}`;
     } else if (a.action === "pause") {
+      await audit(tx, user.id, a.paused ? "agents.pause" : "agents.resume", id);
       await tx`update organization set paused=${a.paused}`;
       if (a.paused) {
         await tx`update runs set state='cancelled',lease=null,updated=now() where state in ('queued','working')`;
@@ -359,21 +363,31 @@ export async function agentCommand(
           ).length
         )
           fail("Cancel active work before editing.");
+        await audit(tx, user.id, "agent.update", id, agent);
         await tx`update agents set ${tx(values)} where id=${agent}`;
         await tx`update accounts set name=${`✦ ${values.name}`} where id=${agent}`;
         if (!values.enabled)
-          await tx`update agents set token_hash=null where id=${agent}`;
+          await tx`update agents set token_hash=null,token_expires=null,token_last_used=null where id=${agent}`;
       } else {
         const [account] =
           await tx`insert into accounts(email,name,password,role) values(${`agent:${randomBytes(16).toString("hex")}`},${`✦ ${values.name}`},'disabled','Member') returning id`;
         await tx`insert into memberships values(${account.id},${id},'Member')`;
+        await audit(tx, user.id, "agent.create", id, account.id);
         await tx`insert into agents ${tx({ ...values, id: account.id, project: id })}`;
       }
     } else if (a.action === "token") {
       const token = randomBytes(32).toString("hex");
       const updated =
-        await tx`update agents set token_hash=${a.revoke ? null : hash(token)} where id=${a.agent} and project=${id} and enabled and mode='External' returning id`;
+        await tx`update agents set token_hash=${a.revoke ? null : hash(token)},token_last_used=null,token_expires=now()+make_interval(days=>${a.revoke ? null : config.tokenDays || null}::int) where id=${a.agent} and project=${id} and enabled and mode='External' returning id`;
       if (!updated.length) fail("External agent unavailable.");
+      await audit(
+        tx,
+        user.id,
+        a.revoke ? "token.revoke" : "token.issue",
+        id,
+        a.agent,
+      );
+      await notify(tx, id);
       return { token: a.revoke ? null : token };
     } else if (a.action === "run" || a.action === "plan") {
       const [agent] =
@@ -474,14 +488,15 @@ export function externalAPI(app: FastifyInstance, db: postgres.Sql) {
       )?.[1];
       if (!token) fail("Agent token required.", 401);
       const [found] =
-        await db`select project from agents where enabled and token_hash=${hash(token)}`;
+        await db`select project from agents where enabled and (token_expires is null or token_expires>clock_timestamp()) and token_hash=${hash(token)}`;
       if (!found) fail("Invalid agent token.", 401);
       return db.begin(async (tx) => {
         const p = await lock(tx, found.project);
         const [agent] =
-          await tx`select * from agents where enabled and token_hash=${hash(token)} and project=${p.id}`;
+          await tx`select * from agents where enabled and (token_expires is null or token_expires>clock_timestamp()) and token_hash=${hash(token)} and project=${p.id}`;
         if (!agent) fail("Invalid agent token.", 401);
         await available(tx);
+        await tx`update agents set token_last_used=now() where id=${agent.id} and (token_last_used is null or token_last_used<now()-interval '1 minute')`;
         if (req.method === "GET") {
           return {
             project: p.id,

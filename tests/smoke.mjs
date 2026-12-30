@@ -466,4 +466,14 @@ assert.equal(
   "Local edits",
 );
 assert.ok(retained.settings.columns.some((c) => c.id === fork.columns[0].id));
+const sessions = await call("sessions");
+const own = sessions.find((s) => s.current);
+assert.ok(own && sessions.every((s) => !("token" in s)));
+const ownerCookie = cookie;
+cookie = viewerCookie;
+await call("sessions", { action: "revoke", id: own.id }, 404);
+cookie = ownerCookie;
+await call("sessions", { action: "revokeAll" });
+cookie = ownerCookie;
+await call("sessions", undefined, 401);
 console.log("Smoke passed");

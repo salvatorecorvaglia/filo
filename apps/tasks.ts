@@ -44,9 +44,14 @@ export type Task = z.infer<typeof fields> & {
   sprint: number | null;
 };
 export type Snapshot = {
-  agents: Agent[];
+  tokenUsage?: {
+    id: string;
+    token_last_used: string | null;
+    token_expires: string | null;
+  }[];
+  agents: (Omit<Agent, "instructions"> & { instructions?: string })[];
   runs: Run[];
-  provider?: Provider;
+  provider?: Pick<Provider, "model"> & Partial<Provider>;
   paused: boolean;
   admin: boolean;
   installed: Pack[];

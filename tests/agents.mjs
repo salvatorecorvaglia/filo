@@ -56,6 +56,7 @@ await call("auth/login", {
   password: "example-password",
 });
 await agent({ action: "pause", paused: true }, 403);
+const viewerCookie = cookie;
 cookie = owner;
 const settings = {
   model: "mock",
@@ -65,6 +66,13 @@ const settings = {
   retries: 0,
   workers: 2,
 };
+await agent(
+  {
+    action: "configure",
+    settings: { ...settings, endpoint: "http://untrusted.invalid/v1" },
+  },
+  400,
+);
 await agent({ action: "configure", settings });
 await agent({
   action: "configure",
@@ -83,6 +91,11 @@ for (const p of [
   { ...personas[0], name: "Bot", mode: "External" },
 ])
   await agent({ action: "save", profile: { ...p, enabled: true } });
+cookie = viewerCookie;
+const limited = await call(path);
+assert.deepEqual(limited.provider, { model: "mock" });
+assert.ok(limited.agents.every((a) => !("instructions" in a)));
+cookie = owner;
 const snapshot = await call(path);
 assert.ok(!JSON.stringify(snapshot).includes(settings.key));
 const [ada, bot, _leo, mira] = snapshot.agents;
@@ -125,6 +138,11 @@ const { token } = await agent({
   revoke: false,
 });
 assert.equal((await work(token)).tasks.length, 0);
+const usage = (await call(`${path}?library=1`)).tokenUsage.find(
+  (a) => a.id === bot.id,
+);
+assert.ok(Date.parse(usage.token_expires) > Date.now());
+assert.ok(usage.token_last_used);
 const ext = await card({ title: "External", labels: "agent-ready" });
 const claim = {
   action: "claim",

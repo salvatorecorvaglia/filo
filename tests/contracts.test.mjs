@@ -38,3 +38,31 @@ test("edits preserve omission and explicit clearing", () => {
   assert.deepEqual(updates.parse(cleared), cleared);
   assert.equal(updates.safeParse({}).success, false);
 });
+
+import { providerAllowed, readConfig } from "../apps/server/config.ts";
+
+test("deployment settings restrict proxies and HTTP provider origins", () => {
+  assert.deepEqual(readConfig({}).proxies, []);
+  for (const env of [
+    { TRUSTED_PROXIES: "0.0.0.0/0" },
+    { TRUSTED_PROXIES: "true" },
+    { PUBLIC_URL: "https://example.org/path" },
+    { FILO_MASTER_KEY: "invalid" },
+    { AGENT_TOKEN_DAYS: "-1" },
+  ])
+    assert.throws(() => readConfig(env));
+  const cfg = readConfig({
+    TRUSTED_PROXIES: "127.0.0.1,10.0.0.0/24",
+    HTTP_PROVIDER_ORIGINS: "http://model:1234",
+  });
+  assert.equal(providerAllowed("https://example.org/v1", []), true);
+  assert.equal(
+    providerAllowed("http://model:1234/v1", cfg.httpProviders),
+    true,
+  );
+  assert.equal(
+    providerAllowed("http://model:1235/v1", cfg.httpProviders),
+    false,
+  );
+  assert.equal(providerAllowed("http://model:1234/v1", []), false);
+});

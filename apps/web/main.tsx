@@ -22,6 +22,7 @@ import { Fragment, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { api, errorMessage } from "./api.ts";
 import { Board } from "./Board.tsx";
+import { Sessions } from "./Sessions.tsx";
 import "@fontsource-variable/inter";
 import "./style.css";
 
@@ -159,7 +160,7 @@ function App() {
                   <input
                     name="key"
                     type="password"
-                    placeholder="From the app container logs"
+                    placeholder="SETUP_KEY from your .env file"
                     required
                   />
                 </label>
@@ -319,6 +320,7 @@ function App() {
                   </h3>
                   {user.email} · {user.role}
                 </div>
+                <Sessions />
                 {user.role !== "Member" && (
                   <form
                     className="box"

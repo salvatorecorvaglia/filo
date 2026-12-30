@@ -8,6 +8,7 @@ import { agentCommand, assigned, externalAPI, startWorker } from "./agents.ts";
 import { configOf, customize } from "./customize.ts";
 import { extensions } from "./extensions.ts";
 import { plan, recordBurn } from "./planning.ts";
+import { audit } from "./security.ts";
 import { checkTransition } from "./workflow.ts";
 
 const target = z.object({
@@ -47,13 +48,16 @@ export async function registerBoard(
     const user = await current(token);
     if (!user) fail(401, "Sign in again");
     const { id } = z.object({ id: z.uuid() }).parse(params);
-    if (!["Owner", "Admin"].includes(user.role)) {
+    const admin = ["Owner", "Admin"].includes(user.role);
+    let lead = admin;
+    if (!admin) {
       const [member] =
         await db`select role from memberships where project=${id} and account=${user.id}`;
       if (!member || (write && member.role === "Viewer"))
         fail(403, "Access denied");
+      lead = member.role === "Lead";
     }
-    return { id, user };
+    return { id, user, admin, lead };
   }
   const listeners = new Map<string, Set<() => void>>();
   await db.listen(
@@ -119,7 +123,7 @@ export async function registerBoard(
     route,
     { config: { rateLimit: { max: 600, timeWindow: 60000 } } },
     async (req, res) => {
-      const { id, user } = await access(req.params, req.cookies.sid);
+      const { id, admin, lead } = await access(req.params, req.cookies.sid);
       res.header("Cache-Control", "no-store");
       const { view, task } = z
         .object({
@@ -151,13 +155,17 @@ export async function registerBoard(
           : tx`r.output`;
         return {
           ...project,
-          admin: ["Admin", "Owner"].includes(user.role),
+          admin,
           paused: (await tx`select paused from organization`)[0].paused,
           provider: (
-            await tx`select endpoint,model,retries,timeout,workers,secret is not null as has_key from providers where project=${id}`
+            await tx`select model ${admin ? tx`,endpoint,retries,timeout,workers,secret is not null as has_key` : tx``} from providers where project=${id}`
           )[0],
           agents:
-            await tx`select id,name,specialty,mode,instructions,enabled,trigger_mode from agents where project=${id} order by name`,
+            await tx`select id,name,specialty,mode,enabled,trigger_mode ${lead ? tx`,instructions` : tx``} from agents where project=${id} order by name`,
+          tokenUsage:
+            lead && (req.query as { library?: string }).library === "1"
+              ? await tx`select id,token_last_used,token_expires from agents where project=${id} and token_hash is not null`
+              : undefined,
           runs: await tx`select r.id,agent,sprint,num,state,version,${output},error,attempts,tokens,created,request.name as requested_by,decision.name as reviewed_by from runs r join accounts request on request.id=r.requester left join accounts decision on decision.id=r.reviewer where project=${id} ${history} order by created desc`,
           installed:
             (req.query as { library?: string }).library === "1"
@@ -228,6 +236,7 @@ export async function registerBoard(
       const result =
         await tx`insert into memberships values(${account.id},${id},${role}) on conflict do nothing returning account`;
       if (!result.length) fail(409, "Already a project member");
+      await audit(tx, user.id, `member.${role}`, id, account.id);
       await tx`select pg_notify('filo_board',${id})`;
     });
     return { ok: true };

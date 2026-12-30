@@ -8,13 +8,13 @@ docker compose exec -T db pg_restore --list <"$file" >/dev/null
 # createdb deliberately fails if the name exists. Never overwrite a live database.
 docker compose exec -T db createdb -U postgres "$db"
 docker compose exec -T db pg_restore --single-transaction --exit-on-error --no-owner --no-acl -U postgres -d "$db" <"$file"
-docker compose run --rm --no-deps -e PGDATABASE="$db" migrate
+docker compose run --rm --no-deps -e PGDATABASE="$db" -e FILO_RECOVERY=1 -e APP_DB_PASSWORD= migrate
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U postgres -d "$db" <<'SQL'
 begin;
 delete from sessions;
 delete from invites;
 update organization set paused=true;
-update agents set token_hash=null;
+update agents set token_hash=null,token_expires=null,token_last_used=null;
 update runs set state='cancelled',lease=null,updated=now() where state in ('queued','working');
 commit;
 select count(*) as projects from projects;

@@ -24,13 +24,19 @@ insert into sessions(token,account) select 'old-session',id from accounts;
 insert into invites(token,project,role) select 'old-invite',id,'Member' from projects;
 SQL
 dump=$(BACKUP_DIR="$tmp" sh scripts/backup.sh "$source_db")
+role_state() {
+  docker compose exec -T db psql -U postgres -Atc "select xmin from pg_authid where rolname='filo_runtime'"
+}
+before=$(role_state)
 sh scripts/restore.sh "$dump" "$restored"
+[ "$before" = "$(role_state)" ]
 verified=yes
 docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -d "$restored" <<'SQL'
 do $$ begin
  if (select count(*) from tasks)<>200 or (select count(*) from activity)<>4000
  or exists(select from sessions) or exists(select from invites)
  or not exists(select from organization where paused) then raise exception 'Restore mismatch';end if;
+ if has_table_privilege('filo_runtime','activity','delete') or has_table_privilege('filo_runtime','security_events','update') then raise exception 'Excessive privileges';end if;
  if exists(select from pg_roles where rolname='filo_runtime' and (rolsuper or rolcreatedb or rolcreaterole)) then raise exception 'Unexpected runtime rights';end if;
 end $$;
 SQL
