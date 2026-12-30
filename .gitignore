@@ -1,0 +1,22 @@
+# Local configuration and database backups
+.env
+.env.*
+!/.env.example
+backups/
+*.dump
+*.part
+
+# pnpm, TypeScript and Vite
+node_modules/
+.pnpm-store/
+dist/
+.vite/
+.vite-temp/
+*.tsbuildinfo
+
+# Test output and local diagnostics
+coverage/
+playwright-report/
+test-results/
+*.log
+.DS_Store

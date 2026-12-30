@@ -1,0 +1,5 @@
+{
+  "name": "@filo/database",
+  "private": true,
+  "type": "module"
+}

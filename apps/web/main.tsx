@@ -1,0 +1,389 @@
+import {
+  ArrowRight,
+  Blocks,
+  Bot,
+  Cable,
+  CalendarDays,
+  Check,
+  Columns3,
+  Inbox,
+  Layers,
+  LayoutGrid,
+  List,
+  ListChecks,
+  LockKeyhole,
+  LogOut,
+  Moon,
+  Settings2,
+  Sun,
+  UserPlus,
+} from "lucide-react";
+import { useEffect, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { api, errorMessage } from "./api.ts";
+import { Board } from "./Board.tsx";
+import "@fontsource-variable/inter";
+import "./style.css";
+
+const logo = (
+  <strong>
+    <Cable />
+    Filo
+  </strong>
+);
+const pages = [
+  ["Overview", LayoutGrid],
+  ["My work", ListChecks],
+  ["Inbox", Inbox],
+  ["Board", Columns3],
+  ["Planning", CalendarDays],
+  ["Backlog", Layers],
+  ["List", List],
+  ["Customize", Settings2],
+  ["Agents", Bot],
+  ["Extensions", Blocks],
+] as const;
+type Session = {
+  setup?: boolean;
+  org: string;
+  user?: { id: string; name: string; email: string; role: string };
+  projects: { id: string; name: string; role: string }[];
+};
+function App() {
+  const [session, set] = useState<Session>();
+  const [error, warn] = useState("");
+  const [added, confirmAdded] = useState(false);
+  const [link, share] = useState("");
+  const [dark, toggle] = useState(localStorage.theme === "dark");
+  const [busy, wait] = useState(false);
+  useEffect(() => {
+    api("session")
+      .then(set)
+      .catch((e) => warn(e.message));
+  }, []);
+  const theme = (
+    <button
+      type="button"
+      className="theme"
+      aria-label="Toggle theme"
+      onClick={() => {
+        localStorage.theme = dark ? "light" : "dark";
+        toggle(!dark);
+      }}
+    >
+      {dark ? <Sun /> : <Moon />}
+    </button>
+  );
+  const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
+  const mode = session?.setup ? "setup" : invite ? "join" : "login";
+  const user = session?.user;
+  const [page, navigate] = useState("Board");
+  const project =
+    session?.projects?.find(
+      (p: { id: string }) => p.id === localStorage.project,
+    ) ?? session?.projects?.[0];
+  async function submit(action: string, data = {}) {
+    wait(true);
+    warn("");
+    share("");
+    try {
+      const result = await api(action, data);
+      if (result.link) share(result.link);
+      else {
+        if (action !== "auth/logout") history.replaceState(null, "", "/");
+        location.reload();
+      }
+    } catch (e) {
+      warn(errorMessage(e));
+    } finally {
+      wait(false);
+    }
+  }
+  const alert = error && <p role="alert">{error}</p>;
+  return (
+    <main className={dark ? "dark" : ""}>
+      {theme}
+      {!session ? (
+        <section>{alert || "Opening Filo…"}</section>
+      ) : !user ? (
+        <section>
+          <form
+            className="box"
+            onSubmit={(e) => {
+              e.preventDefault();
+              submit(`auth/${mode}`, {
+                key: invite,
+                ...Object.fromEntries(new FormData(e.currentTarget)),
+              });
+            }}
+          >
+            {logo}
+            <h1>
+              {mode === "setup"
+                ? "Create your workspace"
+                : invite
+                  ? "Join your team"
+                  : "Welcome back"}
+            </h1>
+            {mode === "setup" && (
+              <>
+                <label>
+                  Setup key
+                  <input
+                    name="key"
+                    type="password"
+                    placeholder="From the app container logs"
+                    required
+                  />
+                </label>
+                <div className="row">
+                  <label>
+                    Organization
+                    <input name="org" placeholder="Acme" required />
+                  </label>
+                  <label>
+                    First project
+                    <input name="project" placeholder="Engineering" required />
+                  </label>
+                </div>
+              </>
+            )}
+            {mode !== "login" && (
+              <label>
+                Full name
+                <input name="name" required />
+              </label>
+            )}
+            <label>
+              Email
+              <input name="email" type="email" required />
+            </label>
+            <label>
+              Password
+              <input
+                name="password"
+                type="password"
+                minLength={12}
+                placeholder="12 characters minimum"
+                required
+              />
+            </label>
+            {alert}
+            <button type="submit" disabled={busy}>
+              {mode === "setup"
+                ? "Create workspace"
+                : invite
+                  ? "Accept invitation"
+                  : "Sign in"}
+              <ArrowRight />
+            </button>
+          </form>
+        </section>
+      ) : !project ? (
+        <section>{alert || "No projects yet."}</section>
+      ) : (
+        <div className="shell">
+          <a className="skip" href="#workspace">
+            Skip to workspace
+          </a>
+          <aside>
+            {logo}
+            <b>{session.org}</b>
+            <select
+              aria-label="Current project"
+              value={project.id}
+              onChange={(e) => {
+                localStorage.project = e.target.value;
+                location.reload();
+              }}
+            >
+              {session.projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+            {pages.map(([title, Icon]) =>
+              title === "Customize" && project.role !== "Lead" ? null : (
+                <button
+                  type="button"
+                  key={title}
+                  disabled={title === "Inbox"}
+                  aria-current={page === title}
+                  onClick={() => navigate(title)}
+                  title={
+                    title === "Inbox" ? "Coming in a later phase" : undefined
+                  }
+                >
+                  <Icon />
+                  {title}
+                </button>
+              ),
+            )}
+            <button
+              type="button"
+              className="logout"
+              onClick={() => submit("auth/logout")}
+            >
+              <LogOut />
+              Sign out
+            </button>
+          </aside>
+          <article tabIndex={-1} id="workspace">
+            <header>
+              {session.org}　 /　 {page}
+            </header>
+            {page !== "Overview" ? (
+              <Board
+                key={page}
+                page={page}
+                project={project}
+                user={user.id}
+                mine={page === "My work"}
+              />
+            ) : (
+              <div className="content">
+                <p>WORKSPACE</p>
+                <h1>Welcome, {user.name.split(" ")[0]}</h1>
+                <div className="banner">
+                  <Columns3 />
+                  <h2>{project.name}</h2>
+                  {project.role} · Project workspace
+                </div>
+                <div className="box">
+                  <h3>
+                    <LockKeyhole />
+                    Your access
+                  </h3>
+                  {user.email} · {user.role}
+                </div>
+                {user.role !== "Member" && (
+                  <form
+                    className="box"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      submit("invites", {
+                        project: project.id,
+                        ...Object.fromEntries(new FormData(e.currentTarget)),
+                      });
+                    }}
+                  >
+                    <h3>
+                      <UserPlus />
+                      Invite a teammate
+                    </h3>
+                    Create a single-use link for a new account. It expires in 48
+                    hours.
+                    <div className="row">
+                      <select
+                        aria-label="Access role"
+                        name="role"
+                        onChange={() => share("")}
+                      >
+                        <option>Member</option>
+                        <option>Viewer</option>
+                        <option>Lead</option>
+                        {user.role === "Owner" && <option>Admin</option>}
+                      </select>
+                      <button type="submit" disabled={busy}>
+                        Create link
+                      </button>
+                    </div>
+                    {link && (
+                      <label>
+                        <Check /> Invitation ready
+                        <input
+                          readOnly
+                          value={link}
+                          onFocus={(e) => e.target.select()}
+                        />
+                      </label>
+                    )}
+                  </form>
+                )}
+                {user.role !== "Member" && (
+                  <form
+                    className="box"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      confirmAdded(false);
+                      warn("");
+                      try {
+                        await api(
+                          `projects/${project.id}/members`,
+                          Object.fromEntries(new FormData(e.currentTarget)),
+                        );
+                        confirmAdded(true);
+                      } catch (err) {
+                        warn(errorMessage(err));
+                      }
+                    }}
+                  >
+                    <h3>Add an existing teammate</h3>
+                    <label>
+                      Email
+                      <input
+                        type="email"
+                        name="email"
+                        required
+                        onChange={() => confirmAdded(false)}
+                      />
+                    </label>
+                    <div className="row">
+                      <select name="role" aria-label="Project role">
+                        <option>Member</option>
+                        <option>Viewer</option>
+                        <option>Lead</option>
+                      </select>
+                      <button type="submit">Add to project</button>
+                    </div>
+                    {added && `Added to ${project.name}`}
+                  </form>
+                )}
+                {user.role !== "Member" && (
+                  <form
+                    className="box"
+                    onSubmit={async (e) => {
+                      e.preventDefault();
+                      try {
+                        localStorage.project = (
+                          await api(
+                            "projects",
+                            Object.fromEntries(new FormData(e.currentTarget)),
+                          )
+                        ).id;
+                        location.reload();
+                      } catch (err) {
+                        warn(errorMessage(err));
+                      }
+                    }}
+                  >
+                    <h3>New project</h3>
+                    <label>
+                      Project name
+                      <input name="name" required />
+                    </label>
+                    <label>
+                      Task prefix
+                      <input
+                        name="code"
+                        placeholder="ENG"
+                        pattern="[a-zA-Z][a-zA-Z0-9]{1,7}"
+                        required
+                      />
+                    </label>
+                    <button type="submit">Create project</button>
+                  </form>
+                )}
+                {alert}
+              </div>
+            )}
+          </article>
+        </div>
+      )}
+    </main>
+  );
+}
+const root = document.getElementById("root");
+if (!root) throw Error("Missing root element");
+createRoot(root).render(<App />);

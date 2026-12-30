@@ -1,0 +1,278 @@
+aside button[aria-current="false"] {
+  background: transparent;
+  color: var(--hint);
+}
+aside select {
+  margin-bottom: 20px;
+}
+.grip {
+  position: absolute;
+  top: 7px;
+  right: 5px;
+  touch-action: none;
+  cursor: grab;
+}
+dialog form button {
+  margin-top: 5px;
+}
+.board {
+  padding: 0 24px 20px;
+}
+.toolbar,
+.laneTitle,
+.meta,
+.toolbar label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.toolbar {
+  flex-wrap: wrap;
+  padding: 20px 0;
+}
+.toolbar h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.toolbar small {
+  margin-right: auto;
+  color: #299973;
+}
+.toolbar label {
+  margin: 0;
+  position: relative;
+}
+.meta svg {
+  width: 14px;
+}
+.toolbar label svg {
+  position: absolute;
+  left: 10px;
+  color: var(--hint);
+}
+.toolbar input {
+  padding-left: 34px;
+  margin: 0;
+  width: 180px;
+}
+.board button {
+  margin: 0;
+  width: auto;
+  font-size: 13px;
+}
+.toolbar button {
+  border: 1px solid var(--line);
+}
+.board .primary {
+  background: #584ed1;
+  color: white;
+}
+.lanes {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(230px, 1fr));
+  gap: 12px;
+  overflow: auto;
+  min-height: calc(100dvh - 185px);
+  align-items: stretch;
+}
+.lane {
+  padding: 10px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--hint) 7%, var(--panel));
+}
+.laneTitle {
+  padding: 4px 5px 12px;
+  font-weight: 600;
+  height: 42px;
+}
+.laneTitle i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.board small,
+.board .quick,
+.board .grip,
+.laneTitle button,
+.meta {
+  color: var(--hint);
+  font-size: 12px;
+}
+.laneTitle button,
+.board .quick,
+.board .grip {
+  background: transparent;
+  padding: 5px;
+}
+.laneTitle button,
+.avatar,
+.toolbar b + button {
+  margin-left: auto;
+}
+.slot {
+  padding-bottom: 10px;
+}
+.card {
+  position: relative;
+  background: var(--panel);
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  box-shadow: 0 2px 3px #10103008;
+  overflow-wrap: anywhere;
+}
+.card:hover {
+  border-color: var(--accent);
+}
+.board .details {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 14px;
+  font-weight: 450;
+}
+.details b {
+  display: block;
+  font-size: 14px;
+  margin: 7px 0;
+  font-weight: 600;
+}
+.details em {
+  display: inline-block;
+  font:
+    500 11px "Inter Variable",
+    sans-serif;
+  background: var(--soft);
+  color: var(--accent);
+  padding: 4px 7px;
+  border-radius: 6px;
+  margin: 0 4px 4px 0;
+  max-width: 100%;
+}
+.meta {
+  gap: 4px;
+  margin-top: 12px;
+  font-size: 11px;
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 25px;
+  height: 25px;
+  border-radius: 50%;
+  background: var(--soft);
+  color: var(--accent);
+  font-weight: 650;
+}
+.High,
+.Urgent {
+  color: #d76839;
+}
+.Urgent {
+  font-weight: bold;
+}
+.over.lane {
+  background: var(--soft);
+}
+.slot.over {
+  box-shadow: 0 -3px var(--accent);
+}
+.floating {
+  padding: 20px;
+  transform: rotate(3deg);
+}
+dialog {
+  background: var(--panel);
+  color: var(--ink);
+  border: none;
+  margin: 0 0 0 auto;
+  width: min(480px, 100%);
+  height: 100%;
+  max-height: 100%;
+  max-width: 100%;
+  padding: 0 24px 28px;
+}
+dialog::backdrop {
+  background: #18193352;
+}
+dialog .toolbar {
+  border-bottom: 1px solid var(--line);
+}
+fieldset {
+  padding: 0;
+  border: 0;
+  margin: 0;
+  min-width: 0;
+}
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+.pair label {
+  min-width: 0;
+  margin: 0;
+}
+textarea {
+  display: block;
+  width: 100%;
+  font: inherit;
+  background: var(--panel);
+  color: inherit;
+  border: 1px solid var(--line);
+  padding: 10px;
+  border-radius: 8px;
+  resize: vertical;
+  margin-top: 5px;
+}
+#archive {
+  background: var(--bg);
+  color: var(--hint);
+}
+.event {
+  border-bottom: 1px solid var(--line);
+  padding: 14px 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 681px) {
+  .shell aside {
+    width: 220px;
+  }
+}
+@media (max-width: 680px) {
+  .shell aside {
+    flex-wrap: wrap;
+    gap: 6px;
+    padding: 8px 12px;
+  }
+  .shell aside button[aria-current]:enabled {
+    display: flex;
+    width: auto;
+    padding: 5px;
+    font-size: 12px;
+  }
+  .shell aside select {
+    width: 45%;
+    margin: 0 40px 0 0;
+  }
+  .shell aside .logout {
+    font-size: 0;
+    padding: 4px;
+  }
+  .board {
+    padding: 0 12px;
+  }
+  .toolbar h1 {
+    font-size: 20px;
+  }
+  .toolbar label {
+    order: 3;
+    width: 100%;
+  }
+  .toolbar input {
+    width: 100%;
+  }
+  .lanes {
+    grid-template-columns: repeat(5, 80vw);
+  }
+}

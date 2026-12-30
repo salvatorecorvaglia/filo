@@ -1,0 +1,28 @@
+# Include only the inputs copied by the Dockerfile.
+**
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!tsconfig.json
+!apps/
+!apps/**
+!packages/
+packages/**
+!packages/database/
+!packages/database/**
+
+# Keep local files out of the included source trees.
+**/node_modules
+**/.pnpm-store
+**/dist
+**/.vite
+**/.vite-temp
+**/*.tsbuildinfo
+**/coverage
+**/.env
+**/.env.*
+**/backups
+**/*.dump
+**/*.part
+**/*.log
+**/.DS_Store

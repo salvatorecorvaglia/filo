@@ -1,0 +1,64 @@
+x-node: &node
+  image: ${FILO_IMAGE:-filo-app:local}
+  read_only: true
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  init: true
+  environment: &base
+    PGHOST: db
+    PGDATABASE: ${PGDATABASE:-postgres}
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Run sh scripts/init.sh first}
+    volumes:
+      - data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres"]
+      interval: 2s
+      retries: 30
+  migrate:
+    <<: *node
+    pull_policy: never
+    command: ["node", "apps/server/migrate.ts"]
+    environment:
+      <<: *base
+      PGUSER: postgres
+      PGPASSWORD: ${DB_PASSWORD}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run sh scripts/init.sh first}
+    depends_on:
+      db:
+        condition: service_healthy
+  app:
+    <<: *node
+    build: .
+    restart: unless-stopped
+    ports: ["127.0.0.1:${PORT:-3080}:3080"]
+    environment:
+      <<: *base
+      PGUSER: filo_runtime
+      PGPASSWORD: ${APP_DB_PASSWORD}
+      FILO_MIGRATED: "1"
+      PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3080}
+      FILO_MASTER_KEY: ${FILO_MASTER_KEY:-}
+      SETUP_KEY: ${SETUP_KEY:-}
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3080/ready').then(r=>process.exit(r.ok?0:1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      start_period: 10s
+      start_interval: 2s
+      retries: 3
+volumes:
+  data:

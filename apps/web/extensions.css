@@ -1,0 +1,172 @@
+.library {
+  max-width: 1220px;
+  margin: auto;
+  padding: 28px 4%;
+  color: var(--hint);
+  overflow-wrap: anywhere;
+}
+.library :is(h1, h2, h3, b) {
+  color: var(--ink);
+}
+.library h1 {
+  margin: 0 0 4px;
+}
+.library button {
+  background: var(--panel);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  margin: 0;
+  width: auto;
+  font-size: 13px;
+  font-weight: 550;
+}
+.library button.solid {
+  background: #584ed1;
+  color: white;
+}
+.library button.remove {
+  background: #b63b47;
+  color: white;
+}
+.libhead,
+.libtools,
+.library nav,
+.librow,
+.librow small,
+.libtools label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.libhead > div,
+.library nav {
+  margin-right: auto;
+}
+.libtools {
+  margin: 26px 0 20px;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 14px;
+}
+.library nav {
+  gap: 4px;
+}
+.library nav button {
+  border: none;
+  background: transparent;
+  color: var(--hint);
+}
+.library nav button[aria-pressed="true"] {
+  color: var(--accent);
+  background: var(--soft);
+}
+.libtools label {
+  margin: 0;
+  position: relative;
+}
+.libtools input {
+  margin: 0;
+  padding-left: 34px;
+}
+.libtools label svg {
+  position: absolute;
+  left: 10px;
+}
+.packs {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr));
+  gap: 16px;
+}
+.library button.pack {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: start;
+  padding: 20px;
+  text-align: left;
+  gap: 10px;
+  min-height: 222px;
+  border-radius: 16px;
+  font-weight: 400;
+  color: var(--hint);
+  transition:
+    border-color 0.15s,
+    box-shadow 0.15s;
+}
+.library button.pack:hover {
+  filter: none;
+  box-shadow: 0 6px 20px #2723660d;
+  border-color: var(--accent);
+}
+.pack b {
+  font-size: 17px;
+  letter-spacing: -0.03em;
+}
+.pack .librow {
+  font-size: 12px;
+  font-weight: 500;
+}
+.library dialog .librow {
+  margin: 18px 0;
+}
+.pack .librow:last-child {
+  margin-top: auto;
+  padding-top: 10px;
+}
+.pack i {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  color: var(--accent);
+  background: var(--soft);
+}
+.pack .Quality {
+  background: #dbf4ea;
+  color: #17795c;
+}
+.pack .Team {
+  background: #e2eeff;
+  color: #3266ad;
+}
+.pack .Agents {
+  background: #ffead7;
+  color: #9a5421;
+}
+.librow small,
+.library dialog > .librow:first-child button {
+  margin-left: auto;
+  color: var(--accent);
+  font-size: 12px;
+  gap: 4px;
+}
+.library footer,
+.library .empty {
+  padding: 24px 0;
+  font-size: 13px;
+}
+.library a {
+  color: var(--accent);
+}
+.library .librow input {
+  margin: 0;
+  flex: 1;
+  min-width: 120px;
+}
+.library pre {
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+.library details,
+.agentPreset,
+.library [role="status"] {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+.library .change {
+  padding: 9px 0;
+  border-bottom: 1px solid var(--line);
+}

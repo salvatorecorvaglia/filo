@@ -1,0 +1,4 @@
+# Run Caddy on the host. Replace the domain and set PUBLIC_URL accordingly.
+filo.example.com {
+  reverse_proxy 127.0.0.1:3080
+}

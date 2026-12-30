@@ -1,0 +1,285 @@
+import assert from "node:assert/strict";
+import { setTimeout as sleep } from "node:timers/promises";
+import { personas } from "../apps/agents.ts";
+import { server } from "./mock.mjs";
+
+const origin = "http://localhost:3080";
+let cookie = "";
+async function call(path, body, status = 200, token) {
+  const r = await fetch(`${origin}/api/v1/${path}`, {
+    method: body ? "POST" : "GET",
+    headers: {
+      "Content-Type": "application/json",
+      ...(token ? { authorization: `Bearer ${token}` } : { cookie, origin }),
+    },
+    body: JSON.stringify(body),
+  });
+  const value = await r.json();
+  assert.equal(
+    r.status,
+    status,
+    `${path} ${JSON.stringify(value).slice(0, 200)}`,
+  );
+  if (!token) cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie;
+  return value;
+}
+await call("auth/login", {
+  email: "owner@example.org",
+  password: "example-password",
+});
+const owner = cookie;
+const { id } = await call("projects", {
+  name: "Agent collaboration",
+  code: "AIX",
+});
+const path = `projects/${id}`;
+const agent = (body, status) => call(`${path}/agents`, body, status);
+const work = (token, body, status) => call("agent/work", body, status, token);
+const card = async (fields) =>
+  (await call(path, { type: "create", fields })).num;
+const getTask = async (num) =>
+  (await call(path)).tasks.find((t) => t.num === num);
+const waitFor = async (check, state = "review") => {
+  for (let i = 0; i < 24; i++) {
+    const r = (await call(path)).runs.find(check);
+    if (r?.state === state) return r;
+    if (r?.state === "failed") throw Error(r.error);
+    await sleep(350);
+  }
+  throw Error("Run timeout");
+};
+await call(`${path}/members`, { email: "viewer@example.org", role: "Viewer" });
+await call("auth/login", {
+  email: "viewer@example.org",
+  password: "example-password",
+});
+await agent({ action: "pause", paused: true }, 403);
+cookie = owner;
+const settings = {
+  model: "mock",
+  endpoint: "http://127.0.0.1:5555/v1",
+  key: "test-secret",
+  timeout: 5,
+  retries: 0,
+  workers: 2,
+};
+await agent({ action: "configure", settings });
+await agent({ action: "test" });
+for (const p of [
+  ...personas,
+  { ...personas[0], name: "Bot", mode: "External" },
+])
+  await agent({ action: "save", profile: { ...p, enabled: true } });
+const snapshot = await call(path);
+assert.ok(!JSON.stringify(snapshot).includes(settings.key));
+const [ada, bot, _leo, mira] = snapshot.agents;
+const num = await card({ title: "Sign in", assignee: ada.id });
+const qa = await waitFor((r) => r.num === num);
+assert.equal(qa.tokens, 42);
+assert.equal(qa.output.scenarios[0].title, "Valid input");
+assert.equal((await getTask(num)).status, "Review");
+await agent({ action: "complete", run: qa.id });
+assert.equal((await getTask(num)).status, "Done");
+await agent({ action: "complete", run: qa.id }, 409);
+const story = await card({ title: "Refine this" });
+await call(path, { type: "comment", num: story, text: "@Leo add criteria" });
+const draft = await waitFor((r) => r.num === story);
+assert.equal((await getTask(story)).description, "");
+await agent({ action: "approve", run: draft.id });
+assert.equal((await getTask(story)).description, "Revised story");
+assert.ok((await call(path)).tasks.some((t) => t.parent === story));
+await call(`${path}/planning`, {
+  type: "plan",
+  name: "Sprint",
+  goal: "Test",
+  capacity: 10,
+  starts: "2026-12-30",
+  ends: "2027-01-08",
+});
+const sprint = (await call(path)).sprints[0].id;
+const planning = await agent({ action: "plan", agent: mira.id, sprint });
+const proposal = await waitFor((r) => r.id === planning.id);
+const candidate = proposal.output.items[0].num;
+assert.equal((await getTask(candidate)).sprint, null);
+await agent({ action: "approve", run: planning.id, selection: [999999] }, 409);
+await agent({ action: "approve", run: planning.id, selection: [candidate] });
+assert.equal((await getTask(proposal.output.items[1].num)).sprint, null);
+assert.equal((await getTask(candidate)).sprint, sprint);
+const { token } = await agent({
+  action: "token",
+  agent: bot.id,
+  revoke: false,
+});
+assert.equal((await work(token)).tasks.length, 0);
+const ext = await card({ title: "External", labels: "agent-ready" });
+const claim = {
+  action: "claim",
+  num: ext,
+  version: 1,
+  request: crypto.randomUUID(),
+};
+// Retrying a claim while the first request is in flight must create one run.
+const [r, retry] = await Promise.all([work(token, claim), work(token, claim)]);
+assert.deepEqual(retry, r);
+assert.equal(
+  (await call(path)).runs.filter((run) => run.num === ext).length,
+  1,
+);
+await agent({
+  action: "save",
+  profile: { ...personas[0], name: "Second", mode: "External", enabled: true },
+});
+const second = (await call(path)).agents.find((a) => a.name === "Second");
+const { token: other } = await agent({
+  action: "token",
+  agent: second.id,
+  revoke: false,
+});
+assert.equal((await work(other)).tasks.length, 0);
+const race = await card({ title: "Concurrent pickup", labels: "agent-ready" });
+const responses = await Promise.all(
+  [token, other].map((credential) =>
+    fetch(`${origin}/api/v1/agent/work`, {
+      method: "POST",
+      headers: {
+        authorization: `Bearer ${credential}`,
+        "content-type": "application/json",
+      },
+      body: JSON.stringify({
+        ...claim,
+        num: race,
+        request: crypto.randomUUID(),
+      }),
+    }),
+  ),
+);
+assert.deepEqual(responses.map((res) => res.status).sort(), [200, 409]);
+const winner = responses.findIndex((res) => res.ok);
+const won = await responses[winner].json();
+assert.equal((await getTask(race)).assignee, [bot.id, second.id][winner]);
+const progress = {
+  action: "progress",
+  run: won.id,
+  request: crypto.randomUUID(),
+  text: "Testing",
+};
+await work([token, other][1 - winner], progress, 403);
+await call(path, {
+  type: "edit",
+  num: race,
+  version: won.version,
+  fields: { title: "Human revision" },
+});
+await work([token, other][winner], progress, 403);
+assert.equal((await getTask(race)).title, "Human revision");
+assert.deepEqual(await work(token, claim), r);
+await work(token, { ...claim, request: crypto.randomUUID() }, 409);
+await work(
+  token,
+  { action: "complete", run: r.id, request: crypto.randomUUID() },
+  400,
+);
+await work(token, {
+  action: "progress",
+  run: r.id,
+  request: crypto.randomUUID(),
+  text: "Running",
+});
+await work(token, {
+  action: "submit",
+  run: r.id,
+  request: crypto.randomUUID(),
+  output: { summary: "Ready for review" },
+});
+assert.equal((await getTask(ext)).status, "Review");
+await agent({ action: "token", agent: bot.id, revoke: true });
+await work(token, undefined, 401);
+await agent({ action: "pause", paused: true });
+await agent({ action: "plan", agent: mira.id, sprint }, 409);
+await agent({ action: "pause", paused: false });
+const slow = await card({ title: "Slow", assignee: ada.id });
+const working = await waitFor((r) => r.num === slow, "working");
+await agent({ action: "cancel", run: working.id });
+await waitFor((r) => r.num === slow, "cancelled");
+const outdated = await card({ title: "Slow", assignee: ada.id });
+const inFlight = await waitFor((r) => r.num === outdated, "working");
+await call(path, {
+  type: "edit",
+  num: outdated,
+  version: inFlight.version,
+  fields: { title: "Changed by human" },
+});
+await waitFor((r) => r.num === outdated, "failed");
+assert.equal((await getTask(outdated)).title, "Changed by human");
+await agent({
+  action: "save",
+  profile: { ...ada, trigger_mode: "Ready queue" },
+});
+const auto = await card({ title: "Eligible", labels: "UX, agent-ready" });
+const picked = await waitFor((r) => r.num === auto);
+assert.equal((await getTask(auto)).assignee, ada.id);
+await agent({ action: "reject", run: picked.id });
+await agent({ action: "save", profile: ada });
+await agent({
+  action: "configure",
+  settings: { ...settings, model: "offline" },
+});
+const failed = await card({ title: "Retry", assignee: ada.id });
+const failure = await waitFor((r) => r.num === failed, "failed");
+assert.match(failure.error, /503/);
+assert.equal((await getTask(failed)).title, "Retry");
+if (process.env.FILO_TEST_ENDPOINT !== settings.endpoint) server.close();
+console.log("Agent tests passed");
+
+// Opt in only on the disposable smoke database. Use a fresh project so no
+// unrelated task or discussion can enter a provider prompt.
+if (process.env.FILO_TEST_ENDPOINT) {
+  const live = await call("projects", {
+    name: "Synthetic provider check",
+    code: "SYN",
+  });
+  const base = `projects/${live.id}`;
+  const configure = (body) => call(`${base}/agents`, body);
+  await configure({
+    action: "configure",
+    settings: {
+      ...settings,
+      endpoint: process.env.FILO_TEST_ENDPOINT,
+      model: process.env.FILO_TEST_MODEL,
+      key: process.env.FILO_TEST_KEY || "",
+      timeout: 120,
+    },
+  });
+  await configure({
+    action: "save",
+    profile: { ...personas[0], enabled: true },
+  });
+  const assignee = (await call(base)).agents[0].id;
+  const { num } = await call(base, {
+    type: "create",
+    fields: {
+      title: "Redeem a single-use invitation",
+      description:
+        "A valid invitation lets a new user join once. Expired and already redeemed invitations must be refused.",
+      assignee,
+    },
+  });
+  const deadline = Date.now() + 135000;
+  while (true) {
+    const snapshot = await call(base);
+    const run = snapshot.runs.find((r) => r.num === num);
+    if (run?.state === "review") {
+      assert.equal(snapshot.tasks.find((t) => t.num === num).status, "Review");
+      assert.ok(run.output.scenarios.length);
+      console.log(
+        "Synthetic BDD sample for human review",
+        JSON.stringify(run.output.scenarios),
+      );
+      if (process.env.FILO_TEST_ENDPOINT === settings.endpoint) server.close();
+      break;
+    }
+    if (run?.state === "failed" || Date.now() > deadline)
+      throw Error(run?.error || "Model check timed out");
+    await sleep(2000);
+  }
+}

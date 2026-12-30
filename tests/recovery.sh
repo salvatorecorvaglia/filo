@@ -1,0 +1,41 @@
+#!/bin/sh
+set -eu
+source_db="release_source_$$"
+restored="release_restored_$$"
+tmp=$(mktemp -d)
+docker compose exec -T db createdb -U postgres "$source_db"
+cleanup() {
+  docker compose exec -T db dropdb -U postgres "$source_db"
+  if [ "${verified:-}" = yes ]; then docker compose exec -T db dropdb -U postgres "$restored"; fi
+  if [ -n "${dump:-}" ]; then unlink "$dump"; fi
+  rmdir "$tmp"
+}
+trap cleanup EXIT
+docker compose run --rm --no-deps -e PGDATABASE="$source_db" migrate
+docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -d "$source_db" <<'SQL'
+insert into organization(id,name) values(1,'Restore drill');
+insert into accounts(email,name,password,role) values('owner@example.org','Reviewer','disabled','Owner');
+insert into projects(name,counter) values('Recovery',200);
+insert into tasks(project,num,title,status,position,description,priority,labels)
+select id,n,'Task '||n,'Ready',n,'Example description','Medium','' from projects cross join generate_series(1,200) n;
+insert into activity(project,num,actor,kind,body)
+select project,num,id,'comment',repeat('Review '||n||' ',12) from tasks cross join accounts cross join generate_series(1,20) n;
+insert into sessions(token,account) select 'old-session',id from accounts;
+insert into invites(token,project,role) select 'old-invite',id,'Member' from projects;
+SQL
+dump=$(BACKUP_DIR="$tmp" sh scripts/backup.sh "$source_db")
+sh scripts/restore.sh "$dump" "$restored"
+verified=yes
+docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -d "$restored" <<'SQL'
+do $$ begin
+ if (select count(*) from tasks)<>200 or (select count(*) from activity)<>4000
+ or exists(select from sessions) or exists(select from invites)
+ or not exists(select from organization where paused) then raise exception 'Restore mismatch';end if;
+ if exists(select from pg_roles where rolname='filo_runtime' and (rolsuper or rolcreatedb or rolcreaterole)) then raise exception 'Unexpected runtime rights';end if;
+end $$;
+SQL
+docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" -e PGDATABASE="$restored" -e PUBLIC_URL=http://localhost:3080 app sh -ec '
+node apps/server/main.ts &
+sleep 1
+node tests/performance.mjs
+node tests/concurrency.mjs'
