@@ -21,14 +21,14 @@ docker compose up -d --build
 
 ## Project layout
 
-| Path | Contents |
-| --- | --- |
-| [apps/web](apps/web) | React interface and API client |
-| [apps/server](apps/server) | Fastify routes, agent execution, and migration runner |
-| [apps](apps) | Shared TypeScript types and validation schemas |
-| [packages/database](packages/database) | Numbered SQL migrations |
-| [scripts](scripts) | Initialization, backup, and restore scripts |
-| [tests](tests) | Smoke, browser, concurrency, performance, and recovery tests |
+| Path                                   | Contents                                                     |
+| -------------------------------------- | ------------------------------------------------------------ |
+| [apps/web](apps/web)                   | React interface and API client                               |
+| [apps/server](apps/server)             | Fastify routes, agent execution, and migration runner        |
+| [apps](apps)                           | Shared TypeScript types and validation schemas               |
+| [packages/database](packages/database) | Numbered SQL migrations                                      |
+| [scripts](scripts)                     | Initialization, backup, and restore scripts                  |
+| [tests](tests)                         | Smoke, browser, concurrency, performance, and recovery tests |
 
 ## Making changes
 

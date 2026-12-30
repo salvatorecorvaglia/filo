@@ -29,5 +29,5 @@ jobs:
           docker compose up --wait --wait-timeout 120 db
       - name: Test API and agents
         run: sh tests/smoke.sh
-      - if: always()
+      - if: always() && hashFiles('.env') != ''
         run: docker compose down --volumes
