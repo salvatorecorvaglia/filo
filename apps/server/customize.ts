@@ -139,7 +139,8 @@ export async function validateValues(
         case "Member":
           if (
             !z.uuid().safeParse(v).success ||
-            !(await projectPeople(tx, id, "field", v)).length
+            (v !== previous[f.id] &&
+              !(await projectPeople(tx, id, "field", v)).length)
           )
             bad();
       }

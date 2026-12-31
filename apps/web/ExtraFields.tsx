@@ -28,6 +28,12 @@ export function ExtraFields({ data, task }: { data: Snapshot; task: Task }) {
               {f.kind !== "Multi-select" && (
                 <option value="">{t("common.choose")}</option>
               )}
+              {f.kind === "Member" &&
+                typeof value === "string" &&
+                value &&
+                !(data.fieldPeople ?? data.people).some(
+                  (p) => p.id === value,
+                ) && <option value={value}>{t("access.former")}</option>}
               {f.kind === "Member"
                 ? (data.fieldPeople ?? data.people).map((p) => (
                     <option key={p.id} value={p.id}>

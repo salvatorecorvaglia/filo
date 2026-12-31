@@ -9,14 +9,16 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-The command initializes `.env` with OpenSSL, starts PostgreSQL on 127.0.0.1:55432 in the separate `filo-dev` project, waits for readiness and applies migrations. Restart the command after changing SQL migrations or `.env`.
+The command initializes `.env.dev` with OpenSSL, starts PostgreSQL on 127.0.0.1:55432 in the separate `filo-dev` project, waits for readiness and applies migrations. Restart the command after changing SQL migrations or `.env.dev`.
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Development overrides `PUBLIC_URL` to match this origin. Vite serves the frontend with hot reload and proxies `/api/` (including WebSockets), `/health`, `/live` and `/ready` to Fastify on 127.0.0.1:3001. Node restarts Fastify when imported server files change.
+
+Development uses the separate `filo-dev-isolated-data` volume. Existing `filo-dev_data` volumes are left untouched. Export the old dev database before switching and restore it into the new volume if you need that data.
 
 Ctrl+C stops both Node servers. To stop PostgreSQL while keeping your data, run:
 
 ```sh
-docker compose -p filo-dev -f compose.dev.yaml down
+docker compose --env-file .env.dev -p filo-dev -f compose.dev.yaml down
 ```
 
 For a full containerized stack, follow the [quick start](README.md#quick-start):

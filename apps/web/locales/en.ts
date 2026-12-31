@@ -19,6 +19,7 @@ const en = {
       projectNameTaken: "This project name is already in use.",
       projectCodeTaken: "This project prefix is already in use.",
       workspaceExists: "This workspace is already configured.",
+      membershipChanged: "Membership changed. Refresh the list.",
       alreadyRegistered: "Already registered or configured.",
       serverError: "Server error",
       signInAgain: "Sign in again",
@@ -224,6 +225,24 @@ const en = {
     undated: "No due date",
     completed: "Completed",
     archived: "Archived",
+  },
+  access: {
+    manage: "Manage project access",
+    refresh: "Refresh list",
+    members: "Project members",
+    empty: "None",
+    role: "Project role for {{name}}",
+    change: "Change {{name}} to {{role}}? Viewers lose all task assignments.",
+    confirmRemove:
+      "Remove {{name}} from this project and clear their task assignments?",
+    remove: "Remove",
+    invites: "Pending invitations",
+    expires: "Expires",
+    confirmRevoke: "Revoke this invitation?",
+    revoke: "Revoke",
+    admin:
+      "This grants administrator access to every project in the workspace. Continue?",
+    former: "Former member",
   },
   overview: {
     progress: "{{completed}} of {{total}} completed",

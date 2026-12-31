@@ -1,29 +1,48 @@
 import { execFileSync, spawn } from "node:child_process";
-import { loadEnvFile } from "node:process";
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { createServer } from "vite";
 
 const run = (command, args, env = process.env) =>
   execFileSync(command, args, { stdio: "inherit", env });
 
-run("sh", ["scripts/init.sh"]);
-loadEnvFile();
-run("docker", [
-  "compose",
-  "-p",
-  "filo-dev",
-  "-f",
-  "compose.dev.yaml",
-  "up",
-  "-d",
-  "--wait",
-  "db",
-]);
+run("sh", ["scripts/init.sh", "--dev"]);
+const { DB_PASSWORD, APP_DB_PASSWORD, SETUP_KEY } = parseEnv(
+  readFileSync(".env.dev", "utf8"),
+);
+if (!DB_PASSWORD || !APP_DB_PASSWORD || !SETUP_KEY)
+  throw Error("Missing development credentials");
+const devEnv = {
+  ...process.env,
+  DB_PASSWORD,
+  APP_DB_PASSWORD,
+  SETUP_KEY,
+  PGDATABASE: "postgres",
+  TRUSTED_PROXIES: "",
+  COMPOSE_DISABLE_ENV_FILE: "1",
+};
+
+run(
+  "docker",
+  [
+    "compose",
+    "-p",
+    "filo-dev",
+    "-f",
+    "compose.dev.yaml",
+    "up",
+    "-d",
+    "--wait",
+    "db",
+  ],
+  devEnv,
+);
 
 const host = "127.0.0.1";
 const port = 5173;
 const target = "http://127.0.0.1:3001";
 const env = {
-  ...process.env,
+  ...devEnv,
   PGHOST: host,
   PGPORT: "55432",
   PGDATABASE: "postgres",

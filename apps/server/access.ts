@@ -34,17 +34,34 @@ export function authorization(db: postgres.Sql) {
     const { id } = z.object({ id: z.uuid() }).parse(params);
     const administrator = admin(user.role);
     let lead = administrator;
+    let role = "Lead";
     if (!administrator) {
       const [member] =
         await db`select role from memberships where project=${id} and account=${user.id}`;
       if (!member || (write && member.role === "Viewer"))
         fail(403, "accessDenied");
-      lead = member.role === "Lead";
+      role = member.role;
+      lead = role === "Lead";
     }
-    return { id, user, admin: administrator, lead };
+    return { id, user, admin: administrator, lead, role };
   }
 
   return { access, current };
 }
 export type Authorization = ReturnType<typeof authorization>;
 export type ProjectAccess = Awaited<ReturnType<Authorization["access"]>>;
+
+// Recheck permissions after acquiring the project lock, in case the request
+// waited behind a membership change.
+export async function checkWriter(
+  tx: postgres.TransactionSql,
+  id: string,
+  user: Account,
+  lead = false,
+) {
+  if (admin(user.role)) return;
+  const [member] =
+    await tx`select role from memberships where project=${id} and account=${user.id}`;
+  if (!member || member.role === "Viewer" || (lead && member.role !== "Lead"))
+    fail(403, "accessDenied");
+}

@@ -8,11 +8,18 @@ import {
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
 import { roleLabel } from "./labels.ts";
+import { ProjectAccess } from "./ProjectAccess.tsx";
 import { ProjectDashboard } from "./ProjectDashboard.tsx";
 import { Sessions } from "./Sessions.tsx";
 import { rememberProject } from "./storage.ts";
 
-function MemberForm({ project }: { project: { id: string; name: string } }) {
+function MemberForm({
+  project,
+  changed,
+}: {
+  changed: () => void;
+  project: { id: string; name: string };
+}) {
   const { t } = useTranslation();
   const [pending, setPending] = useState(false);
   const [error, warn] = useState("");
@@ -32,6 +39,7 @@ function MemberForm({ project }: { project: { id: string; name: string } }) {
             Object.fromEntries(new FormData(e.currentTarget)),
           );
           confirmAdded(true);
+          changed();
         } catch (err) {
           warn(errorMessage(err));
         } finally {
@@ -73,9 +81,11 @@ function MemberForm({ project }: { project: { id: string; name: string } }) {
 function InviteForm({
   project,
   owner,
+  changed,
 }: {
   project: { id: string; name: string };
   owner: boolean;
+  changed: () => void;
 }) {
   const { t } = useTranslation();
   const [grant, share] = useState<{
@@ -91,6 +101,7 @@ function InviteForm({
       onSubmit={async (e) => {
         e.preventDefault();
         const role = String(new FormData(e.currentTarget).get("role"));
+        if (role === "Admin" && !window.confirm(t("access.admin"))) return;
         wait(true);
         share(undefined);
         warn("");
@@ -98,9 +109,10 @@ function InviteForm({
           const result = authResponse.parse(
             await api("invites", { project: project.id, role }),
           );
-          if (result.link)
+          if (result.link) {
             share({ link: result.link, role, project: project.name });
-          else warn(t("errors.unexpectedResponse"));
+            changed();
+          } else warn(t("errors.unexpectedResponse"));
         } catch (err) {
           warn(errorMessage(err));
         } finally {
@@ -162,6 +174,9 @@ export function Overview({
   warn: (error: string) => void;
 }) {
   const { t } = useTranslation();
+  const [revision, refresh] = useState(0);
+  const [revoked, clear] = useState(0);
+  const changed = () => refresh((n) => n + 1);
   return (
     <div className="content">
       <p>{t("overview.eyebrow")}</p>
@@ -203,12 +218,18 @@ export function Overview({
           </h1>
 
           <InviteForm
-            key={project.id}
+            changed={changed}
+            key={project.id + revoked}
             project={project}
             owner={user.role === "Owner"}
           />
 
-          <MemberForm key={project.id} project={project} />
+          <MemberForm changed={changed} key={project.id} project={project} />
+          <ProjectAccess
+            key={project.id + revision}
+            project={project.id}
+            onRevoke={() => clear((n) => n + 1)}
+          />
 
           <form
             className="box"

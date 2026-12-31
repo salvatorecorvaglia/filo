@@ -28,6 +28,7 @@ export function useProjectSnapshot(
   taskNum?: number,
   archives = false,
   descriptions = false,
+  expectedRole?: string,
 ) {
   const view = page === "Planning" ? "planning" : "board";
   const history = useRef<HistoryPage>({});
@@ -94,6 +95,16 @@ export function useProjectSnapshot(
           AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
         );
         if (controller.signal.aborted) return false;
+        if (
+          expectedRole &&
+          snapshot &&
+          typeof snapshot === "object" &&
+          "projectRole" in snapshot &&
+          snapshot.projectRole !== expectedRole
+        ) {
+          location.reload();
+          return false;
+        }
         if (task) {
           const detail = detailSnapshot.parse(snapshot);
           if (
@@ -161,7 +172,7 @@ export function useProjectSnapshot(
         } else flight.finish?.(false);
       }
     },
-    [path, view],
+    [path, view, expectedRole],
   );
   useLayoutEffect(() => {
     const previous = selected.current;

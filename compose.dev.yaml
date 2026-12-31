@@ -8,3 +8,4 @@ services:
     ports: ["127.0.0.1:55432:5432"]
 volumes:
   data:
+    name: filo-dev-isolated-data

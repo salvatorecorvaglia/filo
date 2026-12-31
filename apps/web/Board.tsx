@@ -107,6 +107,7 @@ export function Board({
     draft?.num,
     archive || page === "Customize",
     !!query,
+    project.role,
   );
   const planning = page === "Planning",
     backlog = page === "Backlog",

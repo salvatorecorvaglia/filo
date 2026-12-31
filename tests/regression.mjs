@@ -205,6 +205,7 @@ try {
     });
     const role = a.getByLabel("Access role", { exact: true }).first();
     await role.selectOption("Admin");
+    a.once("dialog", (dialog) => dialog.accept());
     await role.locator("xpath=ancestor::form").locator("button").click();
     const result = a.locator("input[readonly]").first();
     await result.waitFor();

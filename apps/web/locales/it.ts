@@ -19,6 +19,7 @@ const it = {
       projectNameTaken: "Questo nome di progetto è già in uso.",
       projectCodeTaken: "Questo prefisso di progetto è già in uso.",
       workspaceExists: "Questo spazio di lavoro è già configurato.",
+      membershipChanged: "Accesso modificato. Aggiorna l’elenco.",
       alreadyRegistered: "Già registrato o configurato.",
       serverError: "Errore del server",
       signInAgain: "Accedi di nuovo",
@@ -231,6 +232,25 @@ const it = {
     undated: "Senza scadenza",
     completed: "Completate",
     archived: "Archiviate",
+  },
+  access: {
+    manage: "Gestisci accesso al progetto",
+    refresh: "Aggiorna elenco",
+    members: "Membri del progetto",
+    empty: "Nessuno",
+    role: "Ruolo di {{name}}",
+    change:
+      "Cambiare il ruolo di {{name}} in {{role}}? Gli osservatori perdono tutte le assegnazioni.",
+    confirmRemove:
+      "Rimuovere {{name}} dal progetto e annullare le assegnazioni?",
+    remove: "Rimuovi",
+    invites: "Inviti in sospeso",
+    expires: "Scade",
+    confirmRevoke: "Revocare questo invito?",
+    revoke: "Revoca",
+    admin:
+      "Questo ruolo concede accesso amministrativo a tutti i progetti dello spazio di lavoro. Continuare?",
+    former: "Ex membro",
   },
   overview: {
     progress: "{{completed}} su {{total}} completate",

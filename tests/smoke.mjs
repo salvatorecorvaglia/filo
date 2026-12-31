@@ -400,6 +400,70 @@ const sessions = await call("sessions");
 const own = sessions.find((s) => s.current);
 assert.ok(own && sessions.every((s) => !("token" in s)));
 const ownerCookie = cookie;
+const accessPath = `projects/${second.id}/access`;
+const [regular] = (await call(accessPath)).members;
+assert.equal(regular.email, viewer.email);
+const roleChange = {
+  action: "member",
+  previous: "Member",
+  id: regular.id,
+  role: "Lead",
+};
+cookie = viewerCookie;
+await call(accessPath, undefined, 403);
+await call(accessPath, roleChange, 403);
+cookie = ownerCookie;
+await call(accessPath, roleChange);
+await call(accessPath, roleChange, 409);
+cookie = viewerCookie;
+await call(accessPath, undefined, 403);
+await call(`projects/${second.id}`, {
+  type: "create",
+  fields: { title: "Assigned", assignee: regular.id },
+});
+cookie = ownerCookie;
+await call(accessPath, { ...roleChange, previous: "Lead", role: "Viewer" });
+assert.equal(
+  (await call(`projects/${second.id}`)).tasks.find(
+    (t) => t.title === "Assigned",
+  ).assignee,
+  null,
+);
+cookie = viewerCookie;
+await call(`projects/${second.id}`, create, 403);
+cookie = ownerCookie;
+await call(accessPath, { ...roleChange, previous: "Viewer", role: null });
+cookie = viewerCookie;
+await call(`projects/${second.id}`, undefined, 403);
+await call(path);
+cookie = ownerCookie;
+const adminLink = (await call("invites", { project, role: "Admin" })).link;
+await call("auth/join", {
+  ...owner,
+  key: adminLink.split("=")[1],
+  email: "admin@example.org",
+});
+const adminCookie = cookie;
+cookie = ownerCookie;
+await call("invites", { project, role: "Admin" });
+const listPath = `${path}/access`;
+const pending = (await call(listPath)).invites.find((i) => i.role === "Admin");
+assert.deepEqual(Object.keys(pending).sort(), ["expires", "id", "role"]);
+const revoke = { action: "revoke", id: pending.id };
+await call(accessPath, revoke, 404);
+cookie = adminCookie;
+assert.ok(!(await call(listPath)).invites.some((i) => i.role === "Admin"));
+await call(listPath, revoke, 404);
+await call("invites", { project, role: "Admin" }, 403);
+const disposable = (await call("invites", { project, role: "Viewer" })).link;
+const invitation = (await call(listPath)).invites.find(
+  (i) => i.role === "Viewer",
+);
+await call(listPath, { action: "revoke", id: invitation.id });
+await call("auth/join", { ...viewer, key: disposable.split("=")[1] }, 403);
+cookie = ownerCookie;
+await call(listPath, revoke);
+await call(listPath, revoke, 404);
 cookie = viewerCookie;
 await call("sessions", { action: "revoke", id: own.id }, 404);
 cookie = ownerCookie;

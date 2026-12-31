@@ -89,3 +89,11 @@ claude-settings.json
 .cline/
 .cagent/
 CLAUDE.md
+
+# Local backups and database exports
+**/backups/
+**/*.sql.gz
+**/*.backup
+**/*.dump
+**/*.part
+apps/web/dist/

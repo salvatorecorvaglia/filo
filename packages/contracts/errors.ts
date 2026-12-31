@@ -5,6 +5,7 @@ export const messages = {
   projectNameTaken: "This project name is already in use.",
   projectCodeTaken: "This project prefix is already in use.",
   workspaceExists: "This workspace is already configured.",
+  membershipChanged: "Membership changed. Refresh the list.",
   alreadyRegistered: "Already registered or configured.",
   serverError: "Server error",
   signInAgain: "Sign in again",

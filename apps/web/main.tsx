@@ -179,7 +179,16 @@ function App() {
           setup={session.setup}
         />
       ) : !project || !Board ? (
-        <section>{alert || t("auth.noProjects")}</section>
+        <section>
+          {alert || t("auth.noProjects")}{" "}
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => void submit("auth/logout")}
+          >
+            {t("auth.signOut")}
+          </button>
+        </section>
       ) : (
         <div className="shell" data-compact={collapsed}>
           <a className="skip" href="#workspace">

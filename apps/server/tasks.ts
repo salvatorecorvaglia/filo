@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { taskCommand } from "../../packages/contracts/tasks.ts";
-import type { ProjectAccess } from "./access.ts";
+import { checkWriter, type ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { recordBurn } from "./planning.ts";
@@ -21,6 +21,7 @@ export function mutateTask(
       ProjectRow[]
     >`select id,counter,revision,settings,doing,review from projects where id=${id} for update`;
     if (!project) fail(404, "projectNotFound");
+    await checkWriter(tx, id, user);
     if (
       command.type === "edit" &&
       command.revision !== undefined &&

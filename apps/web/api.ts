@@ -89,7 +89,8 @@ async function request(
       : { signal },
   );
   if (
-    response.status === 401 &&
+    (response.status === 401 ||
+      (response.status === 403 && !data && /^projects\/[^/?]+\?/.test(path))) &&
     !path.startsWith("auth/") &&
     path !== "session"
   )

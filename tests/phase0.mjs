@@ -248,3 +248,51 @@ test("logout refreshes another tab sharing the session", async (t) => {
   await page.getByText("Sign out", { exact: true }).click();
   await other.locator("input[name=password]").waitFor();
 });
+
+test("project access actions require confirmation and refresh the list", async (t) => {
+  const page = await board(t, fixture().data);
+  const id = crypto.randomUUID();
+  const member = { id, name: "Sam", email: "sam@example.org", role: "Member" };
+  const invite = {
+    id: crypto.randomUUID(),
+    role: "Viewer",
+    expires: "2030-01-01T10:00:00Z",
+  };
+  const data = { members: [member], invites: [invite] };
+  const changes = [];
+  await page.route("**/projects/A/access", (r) => {
+    if (r.request().method() === "GET") return r.fulfill({ json: data });
+    const change = r.request().postDataJSON();
+    changes.push(change);
+    if (change.action === "revoke") data.invites = [];
+    else if (change.role === null) data.members = [];
+    else member.role = change.role;
+    return r.fulfill({ json: { ok: true } });
+  });
+  await page
+    .getByRole("button", { name: "Manage workspace", exact: true })
+    .click();
+  await page.getByText("Manage project access", { exact: true }).click();
+  const role = page.getByLabel("Project role for sam@example.org");
+  page.once("dialog", (d) => d.dismiss());
+  await role.selectOption("Lead");
+  assert.equal(await role.inputValue(), "Member");
+  page.on("dialog", (d) => d.accept());
+  await role.selectOption("Viewer");
+  await page.waitForFunction(
+    () =>
+      document.querySelector('select[aria-label*="sam@example.org"]')?.value ===
+      "Viewer",
+    null,
+    { timeout: 5000 },
+  );
+  await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page.getByText("None", { exact: true }).waitFor();
+  await page.getByRole("button", { name: "Revoke", exact: true }).click();
+  await page.getByText("None", { exact: true }).nth(1).waitFor();
+  assert.deepEqual(changes, [
+    { action: "member", previous: "Member", id, role: "Viewer" },
+    { action: "member", previous: "Viewer", id, role: null },
+    { action: "revoke", id: invite.id },
+  ]);
+});

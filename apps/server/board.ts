@@ -1,9 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import { membership, newProject } from "../../packages/contracts/api.ts";
-import { type Authorization, admin } from "./access.ts";
+import { type Authorization, admin, checkWriter } from "./access.ts";
 import { customize } from "./customize.ts";
 import { fail } from "./errors.ts";
+import { registerManagement } from "./manage.ts";
 import { plan, recordBurn } from "./planning.ts";
 import type { ProjectRow } from "./projectQueries.ts";
 import { registerRealtime } from "./realtime.ts";
@@ -19,12 +20,17 @@ export async function registerBoard(
 ) {
   const route = "/api/v1/projects/:id";
   const { access, current } = auth;
+  registerManagement(app, db, auth, `${route}/access`);
   await registerRealtime(app, db, auth, origin, route);
   app.get(
     route,
     { config: { rateLimit: { max: 600, timeWindow: 60000 } } },
     async (req) => {
-      return snapshot(db, await access(req.params, req), req.query);
+      const context = await access(req.params, req);
+      return {
+        ...(await snapshot(db, context, req.query)),
+        projectRole: context.role,
+      };
     },
   );
   app.post("/api/v1/projects", async (req) => {
@@ -64,6 +70,7 @@ export async function registerBoard(
           ProjectRow[]
         >`select * from projects where id=${id} for update`;
         if (!project) fail(404, "projectNotFound");
+        await checkWriter(tx, id, user, true);
         if (endpoint === "settings")
           await customize(tx, id, user.id, project, req.body);
         else await plan(tx, project, user.id, req.body);

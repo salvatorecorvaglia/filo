@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type postgres from "postgres";
-export const version = 6;
+export const version = 7;
 
 function contiguous(rows: { version: number }[]) {
   return rows.every((row, index) => row.version === index + 1);
@@ -46,7 +46,8 @@ export async function migrate(db: postgres.Sql, rolePassword?: string) {
       await tx`grant insert on security_events to filo_runtime`;
       await tx`grant update on projects,tasks,sprints to filo_runtime`;
       await tx`grant update(name,password) on accounts to filo_runtime`;
-      await tx`grant delete on sessions,invites to filo_runtime`;
+      await tx`grant update(role) on memberships to filo_runtime`;
+      await tx`grant delete on sessions,invites,memberships to filo_runtime`;
       await tx`grant usage on all sequences in schema public to filo_runtime`;
     }
   });

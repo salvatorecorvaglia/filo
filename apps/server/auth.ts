@@ -136,8 +136,9 @@ export function registerAuth(
       fail(404, "unknownProject");
     const token = randomBytes(32).toString("hex");
     await db.begin(async (tx) => {
-      await tx`insert into invites(token,project,role) values(${digest(token)},${project},${role})`;
-      await audit(tx, user.id, `invite.${role}`, project);
+      const [invite] =
+        await tx`insert into invites(token,project,role) values(${digest(token)},${project},${role}) returning invite_id`;
+      await audit(tx, user.id, `invite.${role}`, project, invite.invite_id);
     });
     return { link: `${origin}/#invite=${token}` };
   });

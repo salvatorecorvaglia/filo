@@ -143,3 +143,32 @@ export const snapshotQuery = z.object({
 export type PlanningCommand = z.input<typeof planningCommand>;
 export type SettingsCommand = z.input<typeof settingsCommand>;
 export type SessionCommand = z.input<typeof sessionAction>;
+
+export const projectAccessList = z.object({
+  members: z.array(
+    z.object({
+      id: z.uuid(),
+      name: z.string(),
+      email: z.string(),
+      role: membership.shape.role,
+    }),
+  ),
+  invites: z.array(
+    z.object({
+      id: z.uuid(),
+      role: invitation.shape.role,
+      expires: z.string(),
+    }),
+  ),
+});
+export const accessChange = z.discriminatedUnion("action", [
+  z.strictObject({ action: z.literal("revoke"), id: z.uuid() }),
+  z.strictObject({
+    action: z.literal("member"),
+    id: z.uuid(),
+    previous: membership.shape.role,
+    role: membership.shape.role.nullable(),
+  }),
+]);
+export type AccessList = z.infer<typeof projectAccessList>;
+export type AccessChange = z.infer<typeof accessChange>;
