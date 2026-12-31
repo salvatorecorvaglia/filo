@@ -124,6 +124,80 @@ function MemberForm({ project }: { project: { id: string; name: string } }) {
     </form>
   );
 }
+function InviteForm({
+  project,
+  owner,
+}: {
+  project: { id: string; name: string };
+  owner: boolean;
+}) {
+  const { t } = useTranslation();
+  const [grant, share] = useState<{
+    link: string;
+    role: string;
+    project: string;
+  }>();
+  const [busy, wait] = useState(false);
+  const [error, warn] = useState("");
+  return (
+    <form
+      className="box"
+      onSubmit={async (e) => {
+        e.preventDefault();
+        const role = String(new FormData(e.currentTarget).get("role"));
+        wait(true);
+        share(undefined);
+        warn("");
+        try {
+          const result = authResponse.parse(
+            await api("invites", { project: project.id, role }),
+          );
+          if (result.link)
+            share({ link: result.link, role, project: project.name });
+          else warn(t("errors.unexpectedResponse"));
+        } catch (err) {
+          warn(errorMessage(err));
+        } finally {
+          wait(false);
+        }
+      }}
+    >
+      <h3>
+        <UserPlus />
+        {t("overview.inviteTitle")}
+      </h3>
+      {t("overview.inviteHint")}
+      <div className="row">
+        <select
+          aria-label={t("overview.accessRole")}
+          name="role"
+          disabled={busy}
+          onChange={() => share(undefined)}
+        >
+          <option value="Member">{roleLabel("Member", t)}</option>
+          <option value="Viewer">{roleLabel("Viewer", t)}</option>
+          <option value="Lead">{roleLabel("Lead", t)}</option>
+          {owner && <option value="Admin">{roleLabel("Admin", t)}</option>}
+        </select>
+        <button type="submit" disabled={busy}>
+          {t("overview.createLink")}
+        </button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      {grant && (
+        <label>
+          <Check /> {t("overview.invitationReady")} {grant.project} ·{" "}
+          {roleLabel(grant.role, t)}
+          <input
+            readOnly
+            value={grant.link}
+            onFocus={(e) => e.target.select()}
+          />
+        </label>
+      )}
+    </form>
+  );
+}
 function storedTheme() {
   return localStorage.theme === "dark" || localStorage.theme === "light"
     ? localStorage.theme
@@ -137,7 +211,6 @@ function App() {
   const [session, set] = useState<Session>();
   const [error, warn] = useState("");
 
-  const [link, share] = useState("");
   const [dark, toggle] = useState(() => {
     const theme = storedTheme();
     return theme ? theme === "dark" : systemDark();
@@ -187,11 +260,10 @@ function App() {
     if (busy) return;
     wait(true);
     warn("");
-    share("");
+
     try {
       const result = authResponse.parse(await api(action, data));
-      if (result.link) share(result.link);
-      else {
+      if (!result.link) {
         if (action !== "auth/logout") history.replaceState(null, "", "/");
         location.reload();
       }
@@ -329,7 +401,6 @@ function App() {
                   if (!canDiscard(dirty)) return;
                   markDirty(false);
                   warn("");
-                  share("");
 
                   sessionStorage.project = localStorage.project =
                     e.target.value;
@@ -433,49 +504,11 @@ function App() {
                 </div>
                 <Sessions />
                 {user.role !== "Member" && (
-                  <form
-                    className="box"
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      submit("invites", {
-                        project: project.id,
-                        ...Object.fromEntries(new FormData(e.currentTarget)),
-                      });
-                    }}
-                  >
-                    <h3>
-                      <UserPlus />
-                      {t("overview.inviteTitle")}
-                    </h3>
-                    {t("overview.inviteHint")}
-                    <div className="row">
-                      <select
-                        aria-label={t("overview.accessRole")}
-                        name="role"
-                        onChange={() => share("")}
-                      >
-                        <option value="Member">{roleLabel("Member", t)}</option>
-                        <option value="Viewer">{roleLabel("Viewer", t)}</option>
-                        <option value="Lead">{roleLabel("Lead", t)}</option>
-                        {user.role === "Owner" && (
-                          <option value="Admin">{roleLabel("Admin", t)}</option>
-                        )}
-                      </select>
-                      <button type="submit" disabled={busy}>
-                        {t("overview.createLink")}
-                      </button>
-                    </div>
-                    {link && (
-                      <label>
-                        <Check /> {t("overview.invitationReady")}
-                        <input
-                          readOnly
-                          value={link}
-                          onFocus={(e) => e.target.select()}
-                        />
-                      </label>
-                    )}
-                  </form>
+                  <InviteForm
+                    key={project.id}
+                    project={project}
+                    owner={user.role === "Owner"}
+                  />
                 )}
                 {user.role !== "Member" && (
                   <MemberForm key={project.id} project={project} />

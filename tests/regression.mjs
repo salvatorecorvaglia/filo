@@ -170,6 +170,23 @@ try {
     assert.equal(await names.count(), count);
     assert.equal(await names.first().inputValue(), "Updated");
   });
+  await test("invitation shows its grant and clears on navigation", async () => {
+    await nav("Overview").click();
+    const link = "http://filo.test/#invite=fixture";
+    await a.route("**/invites", (route) => route.fulfill({ json: { link } }), {
+      times: 1,
+    });
+    const role = a.getByLabel("Access role", { exact: true }).first();
+    await role.selectOption("Admin");
+    await role.locator("xpath=ancestor::form").locator("button").click();
+    const result = a.locator("input[readonly]").first();
+    await result.waitFor();
+    assert.equal(await result.inputValue(), link);
+    assert.match(await result.locator("..").innerText(), /Project A.*Admin/);
+    await nav("Board").click();
+    await nav("Overview").click();
+    assert.equal(await result.count(), 0);
+  });
   await test("BUG-05 delayed membership feedback stays in its project", async () => {
     await nav("Overview").click();
     const form = a

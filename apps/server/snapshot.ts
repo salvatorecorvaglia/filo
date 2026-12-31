@@ -48,10 +48,10 @@ export function snapshot(
       admin,
       paused: (await tx`select paused from organization`)[0].paused,
       provider: (
-        await tx`select model ${admin ? tx`,endpoint,retries,timeout,workers,secret is not null as has_key` : tx``} from providers where project=${id}`
+        await tx`select model ${admin ? tx`,revision,endpoint,retries,timeout,workers,secret is not null as has_key` : tx``} from providers where project=${id}`
       )[0],
       agents:
-        await tx`select id,name,specialty,mode,enabled,trigger_mode ${lead ? tx`,instructions` : tx``} from agents where project=${id} order by name`,
+        await tx`select id,revision,name,specialty,mode,enabled,trigger_mode ${lead ? tx`,instructions` : tx``} from agents where project=${id} order by name`,
       tokenUsage:
         lead && agents
           ? await tx`select id,token_last_used::text,token_expires::text from agents where project=${id} and token_hash is not null`
@@ -78,6 +78,11 @@ export function snapshot(
             await tx`select count(*)::int throughput,avg(extract(epoch from done_at-started_at)/3600)::float8 hours from tasks where project=${id} and done_at>=now()-interval '30 days'`
           )[0],
       people,
+      fieldPeople:
+        !agents &&
+        configOf(project).fields.some((f) => !f.archived && f.kind === "Member")
+          ? await tx`select id,name from accounts where role in ('Owner','Admin') or id in(select account from memberships where project=${id}) order by name`
+          : undefined,
       tasks: tasks.map((t) => ({
         ...t,
         due: t.due_text,

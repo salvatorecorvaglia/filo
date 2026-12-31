@@ -123,3 +123,29 @@ test("planning and task proposals cannot exchange output formats", () => {
       .success,
   );
 });
+
+test("task and sprint dates reject year zero", () => {
+  assert.ok(!fields.safeParse({ title: "bad", due: "0000-01-01" }).success);
+  assert.ok(
+    !planningCommand.safeParse({
+      type: "plan",
+      name: "Sprint",
+      goal: "Test",
+      capacity: 1,
+      starts: "0000-01-01",
+      ends: "2027-01-01",
+    }).success,
+  );
+  assert.ok(fields.safeParse({ title: "valid", due: "2028-02-29" }).success);
+});
+
+import { ProviderHttpError, retryable } from "../apps/server/provider.ts";
+
+test("provider retries are limited to transient failures", () => {
+  for (const status of [400, 401, 403, 404, 422])
+    assert.equal(retryable(new ProviderHttpError(status)), false);
+  for (const status of [408, 429, 500, 502, 503, 504])
+    assert.equal(retryable(new ProviderHttpError(status)), true);
+  assert.equal(retryable(new SyntaxError()), false);
+  assert.equal(retryable(new DOMException("timeout", "TimeoutError")), true);
+});

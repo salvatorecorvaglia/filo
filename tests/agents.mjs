@@ -85,15 +85,30 @@ await agent(
   },
   400,
 );
-await agent({ action: "configure", settings });
+const writes = await Promise.all(
+  [1, 2].map(() =>
+    fetch(`${origin}/api/v1/${path}/agents`, {
+      method: "POST",
+      headers: { origin, cookie, "content-type": "application/json" },
+      body: JSON.stringify({ action: "configure", settings }),
+    }),
+  ),
+);
+assert.deepEqual(writes.map((r) => r.status).sort(), [200, 409]);
+await Promise.all(writes.map((r) => r.json()));
 await agent({
   action: "configure",
-  settings: { ...settings, key: "", timeout: 6 },
+  settings: { ...settings, revision: 1, key: "", timeout: 6 },
 });
 await agent(
   {
     action: "configure",
-    settings: { ...settings, endpoint: "http://localhost:5555/v1", key: "" },
+    settings: {
+      ...settings,
+      revision: 2,
+      endpoint: "http://localhost:5555/v1",
+      key: "",
+    },
   },
   409,
 );
@@ -199,6 +214,12 @@ const claim = {
 // Retrying a claim while the first request is in flight must create one run.
 const [r, retry] = await Promise.all([work(token, claim), work(token, claim)]);
 assert.deepEqual(retry, r);
+await work(
+  token,
+  { ...claim, request: crypto.randomUUID(), version: r.version },
+  409,
+);
+assert.equal((await work(token)).tasks.find((t) => t.num === ext).run, r.id);
 await work(token, { ...claim, version: 2 }, 409);
 assert.equal(
   (await call(path)).runs.filter((run) => run.num === ext).length,
@@ -299,7 +320,24 @@ await agent({ action: "plan", agent: mira.id, sprint }, 409);
 await agent({ action: "pause", paused: false });
 const slow = await card({ title: "Slow", assignee: ada.id });
 const working = await waitFor((r) => r.num === slow, "working");
-await agent({ action: "cancel", run: working.id });
+const observer = postgres({ max: 1 });
+try {
+  const seen = new Set();
+  const subscription = await observer.listen("filo_abort", (id) =>
+    seen.add(id),
+  );
+  await agent({ action: "cancel", run: working.id });
+  const pausedTask = await card({ title: "Slow", assignee: ada.id });
+  const pausedRun = await waitFor((r) => r.num === pausedTask, "working");
+  await agent({ action: "pause", paused: true });
+  await waitFor((r) => r.id === pausedRun.id, "cancelled");
+  await agent({ action: "pause", paused: false });
+  for (let i = 0; i < 30 && !seen.has(pausedRun.id); i++) await sleep(50);
+  assert.ok(seen.has(working.id) && seen.has(pausedRun.id));
+  await subscription.unlisten();
+} finally {
+  await observer.end();
+}
 await waitFor((r) => r.num === slow, "cancelled");
 const outdated = await card({ title: "Slow", assignee: ada.id });
 const inFlight = await waitFor((r) => r.num === outdated, "working");
@@ -314,6 +352,14 @@ assert.equal((await getTask(outdated)).title, "Changed by human");
 const blocked = await card({ title: "Missing field", labels: "agent-ready" });
 const beforeQueue = await call(path);
 const requiredId = crypto.randomUUID();
+const memberField = {
+  id: crypto.randomUUID(),
+  name: "Reviewer",
+  kind: "Member",
+  required: false,
+  archived: false,
+  options: "",
+};
 const field = {
   id: requiredId,
   name: "Required",
@@ -324,12 +370,32 @@ const field = {
 };
 await call(`${path}/settings`, {
   revision: beforeQueue.revision,
-  settings: { ...beforeQueue.settings, fields: [field] },
+  settings: { ...beforeQueue.settings, fields: [field, memberField] },
 });
 await agent({
   action: "save",
   profile: { ...ada, trigger_mode: "Ready queue" },
 });
+const roster = projectSnapshot.parse(await call(`${path}?view=board`));
+const viewer = roster.fieldPeople.find(
+  (person) => !roster.people.some((p) => p.id === person.id),
+);
+assert.ok(viewer);
+const customTask = await card({
+  title: "Reviewer",
+  extras: { [requiredId]: "present", [memberField.id]: viewer.id },
+});
+assert.equal((await getTask(customTask)).extras[memberField.id], viewer.id);
+await call(
+  path,
+  {
+    type: "edit",
+    num: customTask,
+    version: 1,
+    fields: { assignee: viewer.id },
+  },
+  400,
+);
 const auto = await card({
   title: "Eligible",
   extras: { [requiredId]: "present" },
@@ -339,15 +405,22 @@ const picked = await waitFor((r) => r.num === auto);
 assert.equal((await getTask(auto)).assignee, ada.id);
 await agent({ action: "reject", run: picked.id });
 assert.equal((await getTask(blocked)).assignee, null);
-await agent({ action: "save", profile: ada });
+await agent({ action: "save", profile: ada }, 409);
+await agent({
+  action: "save",
+  profile: { ...ada, revision: ada.revision + 1 },
+});
 const afterQueue = await call(path);
 await call(`${path}/settings`, {
   revision: afterQueue.revision,
-  settings: { ...afterQueue.settings, fields: [{ ...field, required: false }] },
+  settings: {
+    ...afterQueue.settings,
+    fields: [{ ...field, required: false }, memberField],
+  },
 });
 await agent({
   action: "configure",
-  settings: { ...settings, model: "offline" },
+  settings: { ...settings, revision: 2, model: "offline" },
 });
 const failed = await card({ title: "Retry", assignee: ada.id });
 const failure = await waitFor((r) => r.num === failed, "failed");
@@ -355,12 +428,12 @@ assert.match(failure.error, /503/);
 assert.equal((await getTask(failed)).title, "Retry");
 await agent({
   action: "configure",
-  settings: { ...settings, key: "", removeKey: true },
+  settings: { ...settings, revision: 3, key: "", removeKey: true },
 });
 assert.equal((await call(path)).provider.has_key, false);
 if (!process.env.FILO_TEST_ENDPOINT && process.argv[2]) {
   assert.match(process.env.PGDATABASE, /^test_\d+$/);
-  await agent({ action: "configure", settings });
+  await agent({ action: "configure", settings: { ...settings, revision: 4 } });
   const started = once(server, "probe", { signal: AbortSignal.timeout(10000) });
   const num = await card({ title: "Shutdown probe", assignee: ada.id });
   await started;

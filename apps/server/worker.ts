@@ -1,12 +1,16 @@
 import type postgres from "postgres";
 import { z } from "zod";
 import { conflict as fail } from "./errors.ts";
-import { chat } from "./provider.ts";
-import { controllers, lock, notify, queue, submit, taskAt } from "./runs.ts";
+import { chat, retryable } from "./provider.ts";
+import { lock, notify, queue, submit, taskAt } from "./runs.ts";
 
 type Row = postgres.Row;
 const shutdown = Symbol("worker shutdown");
-async function execute(db: postgres.Sql, r: Row) {
+async function execute(
+  db: postgres.Sql,
+  r: Row,
+  controllers: Map<string, AbortController>,
+) {
   const ctrl = new AbortController();
   controllers.set(r.id, ctrl);
   try {
@@ -86,7 +90,7 @@ async function execute(db: postgres.Sql, r: Row) {
       if (ctrl.signal.reason === shutdown) {
         await tx`update runs set state='queued',lease=null,updated=now(),attempts=greatest(0,attempts-1) where id=${r.id} and lease=${r.lease} and state='working'`;
       } else
-        await tx`update runs set state=case when attempts<=${r.retries} and ${!failure.statusCode} then 'queued' else 'failed' end,error=${error},updated=now(),lease=null where id=${r.id} and lease=${r.lease}`;
+        await tx`update runs set state=case when attempts<=${r.retries} and ${retryable(e)} then 'queued' else 'failed' end,error=${error},updated=now(),lease=null where id=${r.id} and lease=${r.lease}`;
       await notify(tx, r.project);
     });
   } finally {
@@ -94,6 +98,7 @@ async function execute(db: postgres.Sql, r: Row) {
   }
 }
 export async function startWorker(db: postgres.Sql) {
+  const controllers = new Map<string, AbortController>();
   const { unlisten } = await db.listen("filo_abort", (id) =>
     controllers.get(id)?.abort(),
   );
@@ -145,7 +150,7 @@ export async function startWorker(db: postgres.Sql) {
         }
       });
       if (run) {
-        const execution = execute(db, run).catch(() =>
+        const execution = execute(db, run, controllers).catch(() =>
           console.error("Agent execution failed"),
         );
         running.add(execution);

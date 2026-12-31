@@ -10,6 +10,10 @@ const en = {
     unexpectedResponse: "Unexpected response from the server.",
     requestFailed: "Request failed",
     server: {
+      providerChanged:
+        "Provider settings changed. Reset your draft before saving.",
+      agentChanged: "Agent changed. Reopen before saving.",
+      runActive: "Task already has an active run.",
       alreadyRegistered: "Already registered or configured.",
       serverError: "Server error",
       signInAgain: "Sign in again",

@@ -4,6 +4,31 @@ import { z } from "zod";
 import { config, providerAllowed } from "./config.ts";
 import { conflict as fail } from "./errors.ts";
 
+export class ProviderHttpError extends Error {
+  readonly status: number;
+  constructor(status: number) {
+    super(`Provider HTTP ${status}`);
+    this.status = status;
+  }
+}
+export function retryable(error: unknown) {
+  if (error instanceof ProviderHttpError)
+    return [408, 429, 500, 502, 503, 504].includes(error.status);
+  if (!(error instanceof Error)) return false;
+  if (error.name === "TimeoutError") return true;
+  const cause = error.cause instanceof Error ? error.cause : error;
+  return (
+    "code" in cause &&
+    [
+      "ECONNRESET",
+      "ETIMEDOUT",
+      "EAI_AGAIN",
+      "ECONNREFUSED",
+      "UND_ERR_CONNECT_TIMEOUT",
+      "UND_ERR_SOCKET",
+    ].includes(String(cause.code))
+  );
+}
 function key() {
   const secret = config.masterKey ?? "";
   if (!/^[a-f0-9]{64}$/i.test(secret))
@@ -64,7 +89,7 @@ export async function chat(
   );
   if (!response.ok) {
     await response.body?.cancel();
-    throw Error(`Provider HTTP ${response.status}`);
+    throw new ProviderHttpError(response.status);
   }
   const reader = response.body?.getReader();
   if (!reader) throw Error("Missing response body");

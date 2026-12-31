@@ -9,7 +9,6 @@ import { checkTransition } from "./workflow.ts";
 type Tx = postgres.TransactionSql;
 type Row = postgres.Row;
 
-export const controllers = new Map<string, AbortController>();
 export async function notify(tx: Tx, id: string) {
   await tx`select pg_notify('filo_board',${id})`;
 }
@@ -97,6 +96,12 @@ export async function queue(
   )
     fail("Sprint unavailable.");
   if (task) {
+    if (
+      (
+        await tx`select 1 from runs where project=${p.id} and num=${task.num} and state in ('queued','working')`
+      ).length
+    )
+      fail("Task already has an active run.");
     if (task.complete || task.archived) fail("Task unavailable.");
     if (
       agent.mode === "External" &&
@@ -201,7 +206,7 @@ export async function decide(
 ) {
   if (action === "cancel") {
     if (!["working", "queued"].includes(r.state)) fail("Run already finished.");
-    controllers.get(r.id)?.abort();
+    await tx`select pg_notify('filo_abort',${r.id}::text)`;
   } else if (r.state !== "review") fail("Proposal already resolved.");
   if (action === "approve" || action === "complete") {
     if (r.sprint) {

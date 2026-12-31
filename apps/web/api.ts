@@ -3,6 +3,9 @@ import i18n from "./i18n.ts";
 import { stageLabel } from "./labels.ts";
 
 const serverErrors: Record<string, string> = {
+  "Provider changed. Reload before saving.": "providerChanged",
+  "Agent changed. Reopen before saving.": "agentChanged",
+  "Task already has an active run.": "runActive",
   "Already registered or configured.": "alreadyRegistered",
   "Server error": "serverError",
   "Sign in again": "signInAgain",

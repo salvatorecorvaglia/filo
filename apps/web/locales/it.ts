@@ -10,6 +10,10 @@ const it = {
     unexpectedResponse: "Risposta imprevista dal server.",
     requestFailed: "Richiesta non riuscita",
     server: {
+      providerChanged:
+        "Configurazione modificata. Reimposta la bozza prima di salvare.",
+      agentChanged: "Agente modificato. Riapri prima di salvare.",
+      runActive: "Questa attività ha già un’esecuzione attiva.",
       alreadyRegistered: "Già registrato o configurato.",
       serverError: "Errore del server",
       signInAgain: "Accedi di nuovo",

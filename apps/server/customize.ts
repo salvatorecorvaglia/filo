@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { z } from "zod";
-import { settingsCommand } from "../../packages/contracts/api.ts";
+import { calendarDate, settingsCommand } from "../../packages/contracts/api.ts";
 import {
   type Config,
   core,
@@ -121,7 +121,7 @@ export async function validateValues(
     else
       switch (f.kind) {
         case "Date":
-          if (!z.iso.date().safeParse(v).success) bad();
+          if (!calendarDate.safeParse(v).success) bad();
           break;
         case "Number":
           if (!Number.isFinite(Number(v))) bad();

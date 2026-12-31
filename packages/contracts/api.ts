@@ -2,7 +2,11 @@ import { z } from "zod";
 import { profile, result } from "./agents.ts";
 import { schema } from "./config.ts";
 export const positiveId = z.int().positive().max(2147483647);
+export const calendarDate = z.iso
+  .date()
+  .refine((value) => !value.startsWith("0000-"), "Year must be 0001 or later");
 export const provider = z.strictObject({
+  revision: z.int().nonnegative().default(0),
   endpoint: z.url({ protocol: /^https?$/ }).refine((value) => {
     if (!URL.canParse(value)) return false;
     const u = new URL(value);
@@ -74,8 +78,8 @@ export const planningCommand = z.discriminatedUnion("type", [
     type: z.literal("plan"),
     name: z.string().trim().min(1).max(80),
     goal: z.string().trim().min(1).max(400),
-    starts: z.iso.date(),
-    ends: z.iso.date(),
+    starts: calendarDate,
+    ends: calendarDate,
     capacity: z.int().positive().max(99999),
   }),
   z.object({ type: z.literal("start"), sprint: positiveId }),

@@ -29,7 +29,7 @@ export function ExtraFields({ data, task }: { data: Snapshot; task: Task }) {
                 <option value="">{t("common.choose")}</option>
               )}
               {f.kind === "Member"
-                ? data.people.map((p) => (
+                ? (data.fieldPeople ?? data.people).map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>

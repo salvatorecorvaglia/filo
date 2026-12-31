@@ -15,13 +15,13 @@ for version in 1 2 3 4 5 6 7 8 9; do
       i=$((i+1))
     done
   } | docker compose exec -T db psql -q -U postgres -v ON_ERROR_STOP=1 -d "$db"
-  if [ "$version" = 8 ]; then
-    docker compose exec -T db createdb -U postgres -T "$db" schema_v8
+  if [ "$version" = 9 ]; then
+    docker compose exec -T db createdb -U postgres -T "$db" schema_v9
   fi
   docker compose run --rm --no-deps -e PGDATABASE="$db" migrate
   docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -d "$db" <<'SQL'
 do $$ begin
-  if (select array_agg(version order by version) from migrations) is distinct from array[1,2,3,4,5,6,7,8,9]
+  if (select array_agg(version order by version) from migrations) is distinct from array[1,2,3,4,5,6,7,8,9,10]
     or not has_table_privilege('filo_runtime','security_events','INSERT')
     then raise exception 'Upgrade mismatch'; end if;
 end $$;

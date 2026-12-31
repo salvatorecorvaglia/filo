@@ -5,7 +5,7 @@ import { digest as hash, type ProjectAccess } from "./access.ts";
 import { config, providerAllowed } from "./config.ts";
 import { conflict as fail } from "./errors.ts";
 import { chat, encrypt } from "./provider.ts";
-import { controllers, decide, lock, notify, queue, taskAt } from "./runs.ts";
+import { decide, lock, notify, queue, taskAt } from "./runs.ts";
 import { audit } from "./security.ts";
 export async function agentCommand(
   db: postgres.Sql,
@@ -34,7 +34,7 @@ export async function agentCommand(
       fail("Project lead required.", 403);
     if (a.action === "configure") {
       await audit(tx, user.id, "provider.configure", id);
-      const { key, removeKey, ...values } = a.settings;
+      const { key, removeKey, revision, ...values } = a.settings;
       if (
         (
           await tx`select 1 from runs where project=${id} and state in ('working','queued')`
@@ -43,7 +43,9 @@ export async function agentCommand(
         fail("Finish or cancel active runs first.");
       if (removeKey && key) fail("Choose either replacement or removal.", 400);
       const [old] =
-        await tx`select endpoint,secret from providers where project=${id}`;
+        await tx`select endpoint,secret,revision from providers where project=${id}`;
+      if ((old?.revision ?? 0) !== revision)
+        fail("Provider changed. Reload before saving.");
       if (old?.secret && old.endpoint !== values.endpoint && !key && !removeKey)
         fail("Replace or remove the saved key when changing the endpoint.");
       const secret = removeKey
@@ -52,20 +54,22 @@ export async function agentCommand(
           ? encrypt(key)
           : (old?.secret ?? null);
       await tx`delete from providers where project=${id}`;
-      await tx`insert into providers ${tx({ ...values, project: id, secret })}`;
+      await tx`insert into providers ${tx({ ...values, project: id, secret, revision: revision + 1 })}`;
     } else if (a.action === "pause") {
       await audit(tx, user.id, a.paused ? "agents.pause" : "agents.resume", id);
       await tx`update organization set paused=${a.paused}`;
       if (a.paused) {
-        await tx`update runs set state='cancelled',lease=null,updated=now() where state in ('queued','working')`;
-        for (const c of controllers.values()) c.abort();
+        await tx`with cancelled as (update runs set state='cancelled',lease=null,updated=now() where state in ('queued','working') returning id)
+        select pg_notify('filo_abort',id::text) from cancelled`;
       }
       await tx`select pg_notify('filo_board',id::text) from projects`;
     } else if (a.action === "save") {
-      const { id: agent, ...values } = a.profile;
+      const { id: agent, revision, ...values } = a.profile;
       if (agent) {
         const [old] =
-          await tx`select mode from agents where id=${agent} and project=${id}`;
+          await tx`select mode,revision from agents where id=${agent} and project=${id}`;
+        if (old && old.revision !== revision)
+          fail("Agent changed. Reopen before saving.");
         if (!old || old.mode !== values.mode) fail("Agent type is fixed.");
         if (
           (
@@ -74,7 +78,7 @@ export async function agentCommand(
         )
           fail("Cancel active work before editing.");
         await audit(tx, user.id, "agent.update", id, agent);
-        await tx`update agents set ${tx(values)} where id=${agent}`;
+        await tx`update agents set ${tx(values)},revision=revision+1 where id=${agent}`;
         await tx`update accounts set name=${`✦ ${values.name}`} where id=${agent}`;
         if (!values.enabled)
           await tx`update agents set token_hash=null,token_expires=null,token_last_used=null where id=${agent}`;

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { profile, providerInfo, run } from "./agents.ts";
-import { positiveId } from "./api.ts";
+import { calendarDate, positiveId } from "./api.ts";
 import { schema } from "./config.ts";
 export const priorities = ["Low", "Medium", "High", "Urgent"] as const;
 const taskInput = z.object({
@@ -14,7 +14,7 @@ const taskInput = z.object({
   ),
   status: z.string(),
   assignee: z.uuid().nullable(),
-  due: z.iso.date().nullable(),
+  due: calendarDate.nullable(),
   labels: z.string().max(120),
   archived: z.boolean(),
 });
@@ -89,6 +89,9 @@ export const projectSnapshot = z.object({
   burn: z.array(
     z.object({ sprint: z.int(), recorded: z.string(), remaining: z.int() }),
   ),
+  fieldPeople: z
+    .array(z.object({ id: z.string(), name: z.string() }))
+    .optional(),
   people: z.array(z.object({ id: z.string(), name: z.string() })),
   tasks: z.array(task),
   activity: z.array(

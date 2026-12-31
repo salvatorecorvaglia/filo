@@ -28,6 +28,7 @@ export const personas = [
   },
 ] as const;
 export const profile = z.strictObject({
+  revision: z.int().positive().optional(),
   id: z.uuid().optional(),
   name: text.max(48).regex(/^[\p{L}\p{N} _-]+$/u),
   specialty: text.max(80),
@@ -104,6 +105,7 @@ export const run = z.union([
 ]);
 export type Run = z.infer<typeof run>;
 export const providerInfo = z.object({
+  revision: z.int().positive().optional(),
   model: z.string(),
   endpoint: z.string().optional(),
   workers: z.int().optional(),

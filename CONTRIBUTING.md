@@ -4,8 +4,6 @@ Thanks for helping improve Filo. This guide covers local setup, the checks we ex
 
 ## Development setup
 
-Use Node.js 24 and pnpm 12.31.0 to match the [Docker build](Dockerfile).
-
 ```sh
 pnpm install --frozen-lockfile
 ```
