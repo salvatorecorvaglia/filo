@@ -22,6 +22,14 @@ The initialization script creates `.env` and fills in missing secrets. Compose s
 
 If startup fails, check `docker compose logs migrate app`. You can also check readiness with `curl -fsS http://localhost:3000/ready`.
 
+## Upgrade to schema version 9
+
+Before upgrading, run `sh scripts/backup.sh` and preserve the matching private `.env`. Run `docker compose up -d --build` and verify that `/ready` returns HTTP 200 with `"version":9`. Startup and readiness require a complete migration history from 001 through 009.
+
+Historical migration numbers are fixed. If a previous upgrade failed because 009.sql was missing, the migration transaction rolled back. Retry with this build. If you manually renumbered migrations or changed the migration table, restore a verified pre-change backup into a separate database before upgrading.
+
+For rollback, use the previous working build with a separate restored copy of the pre-upgrade dump. Keep the upgraded database intact.
+
 ## Configure access
 
 Compose binds to `127.0.0.1` and stores PostgreSQL data in a named volume. See [.env.example](.env.example) for all settings.

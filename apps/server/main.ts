@@ -1,13 +1,12 @@
 import postgres from "postgres";
 import { buildApp } from "./app.ts";
-import { migrate, version } from "./migrations.ts";
+import { migrate, schemaCurrent } from "./migrations.ts";
 import { cleanup } from "./security.ts";
 import { startWorker } from "./worker.ts";
 
 const db = postgres();
 if (process.env.FILO_MIGRATED !== "1") await migrate(db);
-if ((await db`select max(version) v from migrations`)[0].v !== version)
-  throw Error("Database migration required");
+if (!(await schemaCurrent(db))) throw Error("Database migration required");
 
 const app = await buildApp(db);
 const stopWorker = await startWorker(db);

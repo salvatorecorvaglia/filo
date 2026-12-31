@@ -1,6 +1,18 @@
 import { readFile } from "node:fs/promises";
 import type postgres from "postgres";
 export const version = 9;
+
+function contiguous(rows: { version: number }[]) {
+  return rows.every((row, index) => row.version === index + 1);
+}
+
+export async function schemaCurrent(db: postgres.Sql) {
+  const rows = await db<
+    { version: number }[]
+  >`select version from migrations order by version`;
+  return rows.length === version && contiguous(rows);
+}
+
 export async function migrate(
   db: postgres.Sql,
   rolePassword?: string,
@@ -9,11 +21,10 @@ export async function migrate(
   await db.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4312)`;
     await tx`create table if not exists migrations(version int primary key)`;
-    const existing = await tx`select version from migrations order by version`;
-    if (
-      existing.length > version ||
-      existing.some((r, i) => r.version !== i + 1)
-    )
+    const existing = await tx<
+      { version: number }[]
+    >`select version from migrations order by version`;
+    if (existing.length > version || !contiguous(existing))
       throw Error("Database migration history does not match this build");
     for (let i = existing.length + 1; i <= version; i++) {
       const path = `packages/database/${String(i).padStart(3, "0")}.sql`;

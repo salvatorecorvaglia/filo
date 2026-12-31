@@ -6,8 +6,10 @@ import { apiError } from "../packages/contracts/api.ts";
 
 test("the app factory registers v1 and health routes without starting a worker or binding a port", async () => {
   const subscriptions = new Set();
+  let history = Array.from({ length: version }, (_, i) => ({ version: i + 1 }));
   const db = async ([sql]) => {
     if (sql.includes("from organization")) return [{ id: 1 }];
+    if (sql.includes("from migrations")) return history;
     if (sql.startsWith("select 1")) return [];
     throw Error("Unexpected query");
   };
@@ -26,6 +28,17 @@ test("the app factory registers v1 and health routes without starting a worker o
         res.json(),
         url === "/ready" ? { ok: true, version } : { ok: true },
       );
+    }
+    const valid = history;
+    for (history of [
+      [],
+      valid.slice(1),
+      valid.slice(0, -1),
+      [...valid, { version: version + 1 }],
+    ]) {
+      const response = await app.inject({ url: "/ready" });
+      assert.equal(response.statusCode, 503);
+      assert.deepEqual(response.json(), { ok: false });
     }
     const doc = (
       await app.inject({ url: "/api/v1/agent/openapi.json" })

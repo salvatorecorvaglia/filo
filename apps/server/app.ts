@@ -11,7 +11,7 @@ import { registerBoard } from "./board.ts";
 import { config } from "./config.ts";
 import { fail as error, registerErrors } from "./errors.ts";
 import { externalAPI } from "./external.ts";
-import { version } from "./migrations.ts";
+import { schemaCurrent, version } from "./migrations.ts";
 
 export async function buildApp(db: postgres.Sql) {
   const auth = authorization(db);
@@ -99,7 +99,7 @@ export async function buildApp(db: postgres.Sql) {
   }));
   app.get("/ready", { config: { rateLimit: false } }, async (_req, res) => {
     try {
-      await db`select 1 from migrations limit 1`;
+      if (!(await schemaCurrent(db))) return res.code(503).send({ ok: false });
       return { ok: true, version };
     } catch {
       return res.code(503).send({ ok: false });
