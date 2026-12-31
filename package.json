@@ -2,13 +2,14 @@
   "name": "filo",
   "private": true,
   "type": "module",
+  "packageManager": "pnpm@12.31.0",
   "scripts": {
     "build": "tsc && vite build apps/web",
     "start": "node apps/server/main.ts",
     "test:coverage": "node --experimental-test-coverage --test-coverage-include='packages/contracts/*.ts' --test-coverage-include='apps/server/*.ts' --test-coverage-include='apps/web/*.ts' --test tests/*.test.mjs",
     "test:regression": "node --test tests/regression.mjs tests/realtime.mjs",
     "test:baseline": "sh tests/baseline.sh",
-    "test:scale": "node tests/board-scale.mjs",
+    "test:scale": "node tests/board-scale.mjs && node tests/visual.mjs",
     "test:browser": "node tests/browser.mjs",
     "format": "biome format --write .",
     "lint": "biome lint .",
@@ -25,6 +26,5 @@
     "playwright": "^1.66.1",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
-  },
-  "packageManager": "pnpm@12.31.0"
+  }
 }

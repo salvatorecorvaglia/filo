@@ -59,6 +59,34 @@ try {
     );
     assert.ok(older.data.activity[0].id < detail.data.activity.at(-1).id);
     assert.equal(compact.data.tasks[0].description, undefined);
+    if (size === 10000) {
+      const timings = [];
+      for (let round = 0; round < 3; round++) {
+        await Promise.all(
+          Array.from({ length: 8 }, async () => {
+            const start = performance.now();
+            const response = await fetch(`${url}&compact=1`, {
+              headers: { cookie: `sid=${sid}`, "accept-encoding": "gzip" },
+            });
+            assert.equal(response.status, 200);
+            assert.equal((await response.json()).tasks.length, 8000);
+            timings.push(performance.now() - start);
+          }),
+        );
+      }
+      const p95 = timings.sort((a, b) => a - b)[
+        Math.ceil(timings.length * 0.95) - 1
+      ];
+      console.log(
+        "10k compact board, 8 simultaneous reads, p95",
+        Math.round(p95),
+        "ms",
+      );
+      assert.ok(
+        p95 < 5000,
+        "10k compact board exceeds 5s under concurrent reads",
+      );
+    }
     if (size === 1000) {
       const all = await measure("&compact=1&archives=1&descriptions=1");
       const publicFields = ({

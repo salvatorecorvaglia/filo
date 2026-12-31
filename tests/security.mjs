@@ -19,6 +19,12 @@ async function request(path, body, cookie = "", status = 200) {
   assert.equal(response.status, status, path);
   assert.equal(response.headers.get("cache-control"), "no-store");
   assert.ok(response.headers.has("strict-transport-security"));
+  assert.equal(response.headers.get("x-content-type-options"), "nosniff");
+  assert.equal(response.headers.get("referrer-policy"), "no-referrer");
+  assert.match(
+    response.headers.get("content-security-policy"),
+    /frame-ancestors 'none'/,
+  );
   const sid = response.headers.get("set-cookie");
   if (sid) {
     assert.match(sid, /HttpOnly/i);

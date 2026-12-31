@@ -90,7 +90,8 @@ export async function buildApp(db: postgres.Sql) {
       req.method === "POST" &&
       ((req.headers.origin !== origin &&
         req.routeOptions.url !== "/api/v1/agent/work") ||
-        !req.headers["content-type"]?.startsWith("application/json"))
+        req.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !==
+          "application/json")
     )
       fail(403, "invalidOriginContentType");
   });

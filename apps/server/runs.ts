@@ -122,6 +122,8 @@ export async function queue(
   }
   const [run] =
     await tx`insert into runs(project,agent,num,version,sprint,requester,state) values(${p.id},${agent.id},${task?.num ?? null},${task?.version ?? null},${sprint ?? null},${user},${agent.mode === "External" ? "working" : "queued"}) returning id,version`;
+  // PostgreSQL delivers the signal only after the queued row commits.
+  if (agent.mode !== "External") await tx`select pg_notify('filo_queue','')`;
   await notify(tx, p.id);
   return run;
 }

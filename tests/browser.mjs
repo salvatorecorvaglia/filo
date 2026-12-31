@@ -106,21 +106,44 @@ try {
   await p.locator("[name=status]").selectOption("Review");
   await p.getByText("Save changes").click();
   await q.locator(".lane").nth(3).getByText(title).waitFor();
-  await p.getByLabel("Toggle theme").click();
-  await p.setViewportSize({ width: 390, height: 844 });
-  await scan("Mobile board");
-  for (const tab of ["Planning", "List", "Agents", "Customize", "Overview"]) {
+  const toggleTheme = () => p.getByLabel("Toggle theme").click();
+  const views = {
+    Board: ".lanes",
+    "My work": ".lanes",
+    Planning: ".planner",
+    Backlog: ".tasklist",
+    List: ".tasklist",
+    Agents: ".team",
+    Customize: ".custom",
+    Overview: ".banner",
+  };
+  const extended = browser.browserType().name() === "chromium";
+  for (const [tab, selector] of Object.entries(views)) {
     await nav(tab);
-    await p
-      .locator("article")
-      .locator(".planner,.tasklist,.team,.custom,.content")
-      .first()
-      .waitFor();
-    await scan(tab);
+    await p.locator("article").locator(selector).first().waitFor();
+    await p.evaluate(() => document.fonts.ready);
+    for (const width of extended ? [1366, 761, 760, 390, 320] : [1366, 390]) {
+      await p.setViewportSize({ width, height: 850 });
+      const overflow = await p.evaluate(
+        () => document.documentElement.scrollWidth - innerWidth,
+      );
+      assert.ok(
+        overflow <= 1,
+        `${tab} at ${width}px overflows by ${overflow}px`,
+      );
+      if (width === 390 || width === 1366) {
+        await scan(`${tab} ${width}px`);
+        if (extended) {
+          await toggleTheme();
+          await scan(`${tab} alternate theme ${width}px`);
+          await toggleTheme();
+        }
+      }
+    }
+    if (!extended) await toggleTheme();
   }
   await nav("Board");
   await p.getByText(title).first().waitFor();
-  await p.getByLabel("Toggle theme").click();
   await p.setViewportSize({ width: 1366, height: 850 });
   await p.locator("aside .logout").click();
   await p.getByText("Welcome back").waitFor();

@@ -50,6 +50,26 @@ test("the app factory registers v1 and health routes without starting a worker o
       "array",
     );
     assert.ok(work.post.responses[200].content["application/json"].schema);
+    for (const [type, expected] of [
+      ["application/json; charset=utf-8", 401],
+      ["text/plain", 403],
+      ["application/jsonx", 403],
+    ]) {
+      const post = await app.inject({
+        method: "POST",
+        url: "/api/v1/agent/work",
+        headers: { "content-type": type },
+        payload: "{}",
+      });
+      assert.equal(post.statusCode, expected, type);
+    }
+    const rejected = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/logout",
+      headers: { origin: "https://other.invalid" },
+      payload: {},
+    });
+    assert.equal(rejected.statusCode, 403);
     const res = await app.inject({ url: "/api/v1/agent/work" });
     assert.equal(res.statusCode, 401);
     assert.equal(apiError.parse(res.json()).code, "UNAUTHENTICATED");

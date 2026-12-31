@@ -1,14 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { RunCard } from "./AgentWork.tsx";
+import { HistoryButtons } from "./HistoryButtons.tsx";
 import type { Props } from "./useAgentActions.tsx";
-import type { HistoryPage } from "./useProjectSnapshot.ts";
-export function RunHistory(
-  props: Props & {
-    history: HistoryPage;
-    pending: boolean;
-    change: (page: HistoryPage) => void;
-  },
-) {
+export function RunHistory(props: Props) {
   const { t } = useTranslation();
   const { data } = props;
   const {
@@ -18,7 +12,6 @@ export function RunHistory(
   } = props;
   return (
     <>
-      {" "}
       <div className="toolbar">
         <h3>{t("agents.history")}</h3>
         <select
@@ -36,16 +29,7 @@ export function RunHistory(
           ))}
         </select>
       </div>
-      <div className="line">
-        {!!cursors.length && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => change({ agent, cursors: cursors.slice(0, -1) })}
-          >
-            {t("agents.newerRuns")}
-          </button>
-        )}
+      <HistoryButtons {...props} kind="runs">
         <span role="status">
           {pending
             ? t("agents.loadingRuns")
@@ -53,19 +37,7 @@ export function RunHistory(
               ? t("agents.page", { page: cursors.length + 1 })
               : t("agents.noRuns")}
         </span>
-        {data.nextRun && (
-          <button
-            type="button"
-            disabled={pending}
-            onClick={() => {
-              if (data.nextRun)
-                change({ agent, cursors: [...cursors, data.nextRun] });
-            }}
-          >
-            {t("agents.olderRuns")}
-          </button>
-        )}
-      </div>
+      </HistoryButtons>
       {data.runs.map((r) => (
         <RunCard key={r.id} r={r} {...props} />
       ))}

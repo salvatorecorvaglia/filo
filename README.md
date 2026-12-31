@@ -22,15 +22,6 @@ The initialization script creates `.env` and fills in missing secrets. Compose s
 
 If startup fails, check `docker compose logs migrate app`. You can also check readiness with `curl -fsS http://localhost:3000/ready`.
 
-## Configure access
-
-Compose binds to `127.0.0.1` and stores PostgreSQL data in a named volume. See [.env.example](.env.example) for all settings.
-
-- **Local port** — To use port 8080, set both `PORT=8080` and `PUBLIC_URL=http://localhost:8080` in `.env`.
-- **HTTPS** — Run a reverse proxy on the host using the [example Caddyfile](deploy/Caddyfile). Replace the domain, set `PUBLIC_URL` to the external HTTPS origin, and list only trusted proxy addresses or CIDRs in `TRUSTED_PROXIES`.
-
-Run `docker compose up -d` after changing settings.
-
 ## Connect a model provider
 
 In **Agents**, enter an OpenAI-compatible base URL, a model name, and an API key if required. Filo appends `/chat/completions` to the base URL. Select **Save provider**, then **Test saved connection**.
@@ -58,15 +49,6 @@ sh scripts/restore.sh backups/your-backup.dump filo_recovery
 The script restores into a new database and leaves the live database selected. In the recovered copy, it clears sessions and invitations, invalidates agent tokens, cancels pending and running jobs, and pauses agents.
 
 Verify the recovered data before switching. To activate the copy, set `PGDATABASE=filo_recovery` in `.env` and run `docker compose up -d`. Sign in again, replace any external agent tokens, and resume agents when ready.
-
-## Development
-
-```sh
-pnpm install --frozen-lockfile
-pnpm check
-pnpm build
-pnpm test:coverage
-```
 
 ---
 

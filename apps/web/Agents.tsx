@@ -12,14 +12,7 @@ import {
 import { ProviderSettings } from "./ProviderSettings.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { type Props, useAgentActions } from "./useAgentActions.tsx";
-import type { HistoryPage } from "./useProjectSnapshot.ts";
-export function Team(
-  props: Props & {
-    history: HistoryPage;
-    pending: boolean;
-    change: (page: HistoryPage) => void;
-  },
-) {
+export function Team(props: Props) {
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.resolvedLanguage ?? "it");
   const { data, lead } = props;

@@ -159,7 +159,10 @@ export async function startWorker(db: postgres.Sql) {
           console.error("Agent execution failed"),
         );
         running.add(execution);
-        void execution.finally(() => running.delete(execution));
+        void execution.finally(() => {
+          running.delete(execution);
+          wake();
+        });
       }
     } catch (e) {
       const failure = e as { statusCode?: number; code?: string };
@@ -167,17 +170,37 @@ export async function startWorker(db: postgres.Sql) {
         console.error("Agent worker error", failure.code);
     }
   }
-  const timer = setInterval(() => {
-    if (!polling)
-      polling = poll().finally(() => {
-        polling = undefined;
-      });
-  }, 1000).unref();
+  let stopping = false;
+  let pending = false;
+  function wake() {
+    if (stopping) return;
+    if (polling) {
+      pending = true;
+      return;
+    }
+    polling = poll().finally(() => {
+      polling = undefined;
+      if (pending) {
+        pending = false;
+        wake();
+      }
+    });
+  }
+  const queueListener = await db
+    .listen("filo_queue", wake)
+    .catch(async (error) => {
+      await unlisten();
+      throw error;
+    });
+  // Recover missed notifications and handle retry deadlines and automatic work.
+  const timer = setInterval(wake, 1000).unref();
+  wake();
   return async () => {
+    stopping = true;
     clearInterval(timer);
     await polling;
     for (const ctrl of controllers.values()) ctrl.abort(shutdown);
     await Promise.all(running);
-    await unlisten();
+    await Promise.all([unlisten(), queueListener.unlisten()]);
   };
 }
