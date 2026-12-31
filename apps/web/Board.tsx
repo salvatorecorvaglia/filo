@@ -21,6 +21,7 @@ const TaskList = lazy(() =>
 import "./board.css";
 import "./planning.css";
 
+import { Agenda } from "./Agenda.tsx";
 import { BoardGrid } from "./BoardGrid.tsx";
 import { TaskDrawer } from "./TaskDrawer.tsx";
 import { useProjectSnapshot } from "./useProjectSnapshot.ts";
@@ -48,6 +49,10 @@ export function Board({
   const [announcement, announce] = useState("");
 
   const key = `filters:${user}:${project.id}:${page}`;
+  const viewKey = `my-work:${user}:${project.id}`;
+  const [agenda, setAgenda] = useState(
+    () => mine && localStorage.getItem(viewKey) !== "board",
+  );
   const [sprint, filter] = useState(
     () => sessionStorage.getItem(`${key}:sprint`) ?? "",
   );
@@ -332,6 +337,23 @@ export function Board({
           )}
         </div>
       )}
+      {mine && (
+        <fieldset className="work-switch" aria-label={t("agenda.view")}>
+          {(["agenda", "board"] as const).map((view) => (
+            <button
+              key={view}
+              type="button"
+              aria-pressed={agenda === (view === "agenda")}
+              onClick={() => {
+                setAgenda(view === "agenda");
+                localStorage.setItem(viewKey, view);
+              }}
+            >
+              {t(view === "agenda" ? "agenda.title" : "nav.pages.board")}
+            </button>
+          ))}
+        </fieldset>
+      )}
       {!draft && syncAlert}
 
       {(query || scope || layout || archive) && (
@@ -380,7 +402,9 @@ export function Board({
           <h2 className="planning-work">{t("planning.work")}</h2>
         </>
       )}
-      {planning || list || backlog ? (
+      {agenda ? (
+        <Agenda tasks={tasks} columns={columns} code={data.code} open={edit} />
+      ) : planning || list || backlog ? (
         <TaskList
           {...props}
           emptyMessage={

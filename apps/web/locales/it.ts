@@ -168,6 +168,17 @@ const it = {
     signOut: "Esci",
     toggleTheme: "Cambia tema",
   },
+  agenda: {
+    view: "Vista personale",
+    title: "Agenda",
+    overdue: "In ritardo",
+    today: "Oggi",
+    week: "Prossimi 7 giorni",
+    later: "Più avanti",
+    undated: "Senza scadenza",
+    completed: "Completate",
+    archived: "Archiviate",
+  },
   overview: {
     progress: "{{completed}} su {{total}} completate",
     noScope: "Nessuna attività nello sprint",

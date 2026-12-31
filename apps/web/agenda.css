@@ -1,0 +1,72 @@
+.work-switch {
+  display: inline-flex;
+  gap: 3px;
+  padding: 3px;
+  margin-bottom: 12px;
+  border-radius: 9px;
+  background: var(--panel-2);
+}
+.work-switch button {
+  width: auto;
+  margin: 0;
+  background: transparent;
+  border: none;
+  color: var(--ink-soft);
+}
+.work-switch button[aria-pressed="true"] {
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+}
+.agenda-group {
+  margin: 12px 0 24px;
+}
+.agenda-group h2 {
+  margin: 0;
+  padding: 0 10px 10px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--line-soft);
+}
+.agenda-group small {
+  margin-left: 6px;
+  color: var(--hint);
+}
+.agenda-item {
+  display: grid;
+  grid-template-columns: 90px minmax(0, 1fr) 15% 11% 110px;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 10px;
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--line-soft);
+  border-radius: 0;
+  color: var(--ink-soft);
+  font-size: 12px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+.agenda-item b {
+  color: var(--ink);
+  font-size: 14px;
+  font-weight: 600;
+}
+.agenda-item time {
+  text-align: right;
+}
+.agenda-group[data-group="overdue"] h2,
+.agenda-group[data-group="overdue"] time,
+.agenda-item [data-priority="Urgent"] {
+  color: var(--warn);
+}
+@media (max-width: 1000px) {
+  .agenda-item {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px 14px;
+  }
+  .agenda-item b {
+    flex-basis: 100%;
+  }
+}

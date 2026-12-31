@@ -1,17 +1,9 @@
 import { ArrowRight, CalendarDays, Columns3, ListChecks } from "lucide-react";
-import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { byDeadline } from "./groupAgenda.ts";
 import { localeFor } from "./labels.ts";
 import { useProjectSnapshot } from "./useProjectSnapshot.ts";
-
-function localDay() {
-  const now = new Date();
-  return [
-    now.getFullYear(),
-    String(now.getMonth() + 1).padStart(2, "0"),
-    String(now.getDate()).padStart(2, "0"),
-  ].join("-");
-}
+import { useToday } from "./useToday.ts";
 
 export function ProjectDashboard({
   project,
@@ -23,11 +15,7 @@ export function ProjectDashboard({
   openPage: (page: string) => void;
 }) {
   const { t, i18n } = useTranslation();
-  const [today, setToday] = useState(localDay);
-  useEffect(() => {
-    const timer = window.setInterval(() => setToday(localDay()), 60000);
-    return () => window.clearInterval(timer);
-  }, []);
+  const today = useToday();
   const { data, syncError, refresh, status } = useProjectSnapshot(
     `projects/${project}`,
     "Board",
@@ -45,10 +33,10 @@ export function ProjectDashboard({
   const open = data.tasks.filter((task) => !task.complete && !task.archived);
   const mine = open.filter((task) => task.assignee === user);
   const due = mine
+    .sort(byDeadline)
     .flatMap((task) =>
       task.due ? [{ num: task.num, title: task.title, date: task.due }] : [],
     )
-    .sort((a, b) => a.date.localeCompare(b.date) || a.num - b.num)
     .slice(0, 4);
   const sprint = data.sprints.find((s) => s.state === "active");
   const scope = sprint

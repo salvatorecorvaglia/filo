@@ -109,7 +109,7 @@ try {
   const toggleTheme = () => p.getByLabel("Toggle theme").click();
   const views = {
     Board: ".lanes",
-    "My work": ".lanes",
+    "My work": ".agenda",
     Planning: ".planner",
     Backlog: ".tasklist",
     List: ".tasklist",

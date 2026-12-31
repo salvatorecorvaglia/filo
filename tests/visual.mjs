@@ -140,6 +140,33 @@ try {
   await page.locator(".deadlines time").waitFor();
   assert.equal(await page.locator(".deadline-title").innerText(), "Due first");
   assert.equal(await page.locator(".sprint-progress").count(), 0);
+  await navigate("My work");
+  await page.locator(".agenda-item").first().waitFor();
+  assert.equal(await page.locator(".agenda-item").count(), 2);
+  assert.equal(
+    await page.locator('[data-group="completed"] b').innerText(),
+    "Finished",
+  );
+  await checkWidths();
+  await page.locator(".agenda-item").first().click();
+  assert.equal(
+    await page.locator("dialog input[name=title]").inputValue(),
+    "Due first",
+  );
+  await page.keyboard.press("Escape");
+  const search = page.getByLabel("Search tasks");
+  await search.fill("Due first");
+  await page.locator('[data-group="completed"]').waitFor({ state: "detached" });
+  await page.locator(".work-switch").getByText("Board").click();
+  await page.locator(".details").waitFor();
+  assert.equal(await search.inputValue(), "Due first");
+  await navigate("Overview");
+  await navigate("My work");
+  await page.locator(".lanes").waitFor();
+  await search.fill("");
+  await page.locator(".work-switch").getByText("Agenda").click();
+  await page.locator('[data-group="completed"]').waitFor();
+  await navigate("Overview");
   data.tasks.splice(1);
   await page.locator(".dashboard-link").first().click();
   await page.locator(".details").waitFor();

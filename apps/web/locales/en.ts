@@ -162,6 +162,17 @@ const en = {
     signOut: "Sign out",
     toggleTheme: "Toggle theme",
   },
+  agenda: {
+    view: "Personal view",
+    title: "Agenda",
+    overdue: "Overdue",
+    today: "Today",
+    week: "Next 7 days",
+    later: "Later",
+    undated: "No due date",
+    completed: "Completed",
+    archived: "Archived",
+  },
   overview: {
     progress: "{{completed}} of {{total}} completed",
     noScope: "No tasks in this sprint",
