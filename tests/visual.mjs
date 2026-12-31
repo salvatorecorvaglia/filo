@@ -93,6 +93,53 @@ try {
     "2027-01-03",
   );
   await checkWidths();
+  await page.route("**/projects/B?*", (route) =>
+    route.fulfill({
+      json: {
+        ...data,
+        tasks: [
+          {
+            ...task,
+            title: "B only",
+            sprint: 1,
+            assignee: session.user.id,
+            due: "2020-01-01",
+          },
+          { ...task, num: 4, sprint: 1, complete: true },
+        ],
+        sprints: [
+          {
+            id: 1,
+            state: "active",
+            name: "Sprint B",
+            goal: "Test",
+            starts: "2020-01-01",
+            ends: "2020-01-14",
+            capacity: 3,
+            committed: 3,
+            delivered: null,
+          },
+        ],
+      },
+    }),
+  );
+  await page.getByLabel("Current project").selectOption("B");
+  await page.locator(".lanes").waitFor();
+  await navigate("Overview");
+  await page.locator(".sprint-progress").waitFor();
+  assert.match(
+    await page.locator(".sprint-progress").innerText(),
+    /1 of 2 completed/,
+  );
+  assert.equal(await page.locator(".deadline-title").innerText(), "B only");
+  assert.match(await page.locator(".deadlines time").innerText(), /Overdue/);
+  await checkWidths();
+  await page.getByLabel("Current project").selectOption("A");
+  await page.locator(".lanes").waitFor();
+  await navigate("Overview");
+  await page.locator(".deadlines time").waitFor();
+  assert.equal(await page.locator(".deadline-title").innerText(), "Due first");
+  assert.equal(await page.locator(".sprint-progress").count(), 0);
   data.tasks.splice(1);
   await page.locator(".dashboard-link").first().click();
   await page.locator(".details").waitFor();

@@ -163,6 +163,10 @@ const en = {
     toggleTheme: "Toggle theme",
   },
   overview: {
+    progress: "{{completed}} of {{total}} completed",
+    noScope: "No tasks in this sprint",
+    overdue: "Overdue",
+    today: "Today",
     openTasks: "Open tasks",
     assigned: "Open tasks assigned to me",
     currentSprint: "Active sprint",

@@ -1343,3 +1343,17 @@ article > header {
   margin: 10px 0 0;
   color: var(--hint);
 }
+
+.dashboard-link .sprint-progress {
+  display: grid;
+  width: 100%;
+  font-size: 12px;
+}
+.sprint-progress progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--accent);
+}
+.deadlines time.overdue {
+  color: var(--warn);
+}

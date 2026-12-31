@@ -1,7 +1,17 @@
 import { ArrowRight, CalendarDays, Columns3, ListChecks } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { localeFor } from "./labels.ts";
 import { useProjectSnapshot } from "./useProjectSnapshot.ts";
+
+function localDay() {
+  const now = new Date();
+  return [
+    now.getFullYear(),
+    String(now.getMonth() + 1).padStart(2, "0"),
+    String(now.getDate()).padStart(2, "0"),
+  ].join("-");
+}
 
 export function ProjectDashboard({
   project,
@@ -13,6 +23,11 @@ export function ProjectDashboard({
   openPage: (page: string) => void;
 }) {
   const { t, i18n } = useTranslation();
+  const [today, setToday] = useState(localDay);
+  useEffect(() => {
+    const timer = window.setInterval(() => setToday(localDay()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
   const { data, syncError, refresh, status } = useProjectSnapshot(
     `projects/${project}`,
     "Board",
@@ -36,6 +51,10 @@ export function ProjectDashboard({
     .sort((a, b) => a.date.localeCompare(b.date) || a.num - b.num)
     .slice(0, 4);
   const sprint = data.sprints.find((s) => s.state === "active");
+  const scope = sprint
+    ? data.tasks.filter((task) => task.sprint === sprint.id && !task.archived)
+    : [];
+  const completed = scope.filter((task) => task.complete).length;
   const format = new Intl.DateTimeFormat(
     localeFor(i18n.resolvedLanguage ?? "it"),
     { dateStyle: "medium", timeZone: "UTC" },
@@ -84,6 +103,22 @@ export function ProjectDashboard({
             {t("overview.currentSprint")}
           </span>
           <strong>{sprint?.name ?? t("overview.inactive")}</strong>
+          {sprint && (
+            <span className="sprint-progress">
+              {scope.length ? (
+                <>
+                  {t("overview.progress", { completed, total: scope.length })}
+                  <progress
+                    aria-label={sprint.name}
+                    max={scope.length}
+                    value={completed}
+                  />
+                </>
+              ) : (
+                t("overview.noScope")
+              )}
+            </span>
+          )}
           <span>
             {t("nav.pages.planning")} <ArrowRight />
           </span>
@@ -99,7 +134,20 @@ export function ProjectDashboard({
                   {data.code}-{task.num}
                 </small>
                 <span className="deadline-title">{task.title}</span>
-                <time dateTime={task.date}>
+                <time
+                  dateTime={task.date}
+                  className={task.date < today ? "overdue" : undefined}
+                >
+                  {task.date <= today && (
+                    <b>
+                      {t(
+                        task.date < today
+                          ? "overview.overdue"
+                          : "overview.today",
+                      )}{" "}
+                      ·{" "}
+                    </b>
+                  )}
                   {format.format(new Date(task.date))}
                 </time>
               </li>

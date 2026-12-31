@@ -169,8 +169,12 @@ const it = {
     toggleTheme: "Cambia tema",
   },
   overview: {
+    progress: "{{completed}} su {{total}} completate",
+    noScope: "Nessuna attività nello sprint",
+    overdue: "In ritardo",
+    today: "Oggi",
     openTasks: "Attività aperte",
-    assigned: "Aperte assegnate a me",
+    assigned: "Le mie attività aperte",
     currentSprint: "Sprint attivo",
     inactive: "Nessuno",
     deadlines: "Le mie scadenze",
