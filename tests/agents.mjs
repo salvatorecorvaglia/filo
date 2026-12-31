@@ -9,7 +9,11 @@ import {
   workList,
   workResponse,
 } from "../packages/contracts/api.ts";
-import { projectSnapshot } from "../packages/contracts/tasks.ts";
+import {
+  compactSnapshot,
+  detailSnapshot,
+  projectSnapshot,
+} from "../packages/contracts/tasks.ts";
 import { server } from "./mock.mjs";
 
 const origin = "http://localhost:3000";
@@ -33,7 +37,12 @@ async function call(path, body, status = 200, token) {
   if (!r.ok) apiError.parse(value);
   else if (!body && path === "session") session.parse(value);
   else if (!body && /^projects\/[^/?]+(?:\?.*)?$/.test(path))
-    projectSnapshot.parse(value);
+    (path.includes("detail=1")
+      ? detailSnapshot
+      : path.includes("compact=1")
+        ? compactSnapshot
+        : projectSnapshot
+    ).parse(value);
   else if (path === "agent/work") (body ? workResponse : workList).parse(value);
   return value;
 }

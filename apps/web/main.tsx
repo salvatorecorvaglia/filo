@@ -1,5 +1,5 @@
 import { LogOut, Moon, Sun } from "lucide-react";
-import { lazy, Suspense, startTransition, useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,10 +8,6 @@ import {
   session as sessionSchema,
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
-
-const Board = lazy(() =>
-  import("./Board.tsx").then((m) => ({ default: m.Board })),
-);
 
 import { canDiscard } from "./Dialog.tsx";
 import { avatarInitials } from "./labels.ts";
@@ -39,6 +35,7 @@ function systemDark() {
 }
 function App() {
   const { t } = useTranslation();
+  const [Board, loadBoard] = useState<typeof import("./Board.tsx").Board>();
   const [session, set] = useState<Session>();
   const [error, warn] = useState("");
 
@@ -49,9 +46,13 @@ function App() {
   const [busy, wait] = useState(false);
   useEffect(() => {
     api("session")
-      .then((v) => {
+      .then(async (v) => {
         const result = sessionSchema.parse(v);
-        startTransition(() => set(result));
+        if (result.user && result.projects?.length) {
+          const board = await import("./Board.tsx");
+          loadBoard(() => board.Board);
+        }
+        set(result);
       })
       .catch((e) => warn(errorMessage(e)));
   }, []);
@@ -124,7 +125,7 @@ function App() {
           alert={alert}
           setup={session.setup}
         />
-      ) : !project ? (
+      ) : !project || !Board ? (
         <section>{alert || t("auth.noProjects")}</section>
       ) : (
         <div className="shell">
