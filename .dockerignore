@@ -23,7 +23,6 @@ packages/**
 **/coverage
 **/.env
 **/.env.*
-**/backups
 **/*.dump
 **/*.part
 **/*.log

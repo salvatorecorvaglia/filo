@@ -3,6 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import postgres from "postgres";
 
+assert.match(process.env.PGDATABASE, /^test_load_\d+$/);
 const db = postgres();
 const sid = randomBytes(32).toString("hex");
 const [project] = await db`select id from projects`;
@@ -63,4 +64,4 @@ for (const [name, { ms, bytes, gzip }] of Object.entries({
     `${bytes} bytes`,
     `${gzip} gzip bytes`,
   );
-console.log("Recovery and payload checks passed");
+console.log("Payload checks passed");

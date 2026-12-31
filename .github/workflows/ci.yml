@@ -26,7 +26,7 @@ jobs:
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:regression
       - run: pnpm test:scale
-      - name: API, agents, security, recovery, concurrency and payload budgets
+      - name: API, agents, security, concurrency and payload budgets
         run: pnpm test:baseline
       - name: Browser and accessibility checks
         run: sh tests/browser-isolated.sh

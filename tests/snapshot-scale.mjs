@@ -3,7 +3,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { gzipSync } from "node:zlib";
 import postgres from "postgres";
 
-assert.match(process.env.PGDATABASE, /^release_restored_\d+$/);
+assert.match(process.env.PGDATABASE, /^test_load_\d+$/);
 const db = postgres();
 const sid = randomBytes(32).toString("hex");
 try {

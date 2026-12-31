@@ -1,8 +1,7 @@
-# Local configuration and database backups
+# Local configuration and private files
 .env
 .env.*
 !/.env.example
-backups/
 *.dump
 *.part
 

@@ -13,11 +13,7 @@ export async function schemaCurrent(db: postgres.Sql) {
   return rows.length === version && contiguous(rows);
 }
 
-export async function migrate(
-  db: postgres.Sql,
-  rolePassword?: string,
-  recovery = false,
-) {
+export async function migrate(db: postgres.Sql, rolePassword?: string) {
   await db.begin(async (tx) => {
     await tx`select pg_advisory_xact_lock(4312)`;
     await tx`create table if not exists migrations(version int primary key)`;
@@ -31,21 +27,18 @@ export async function migrate(
       await tx.unsafe(await readFile(path, "utf8"));
       await tx`insert into migrations values(${i})`;
     }
-    if (rolePassword || recovery) {
-      if (!recovery && rolePassword) {
-        if (!/^[a-f0-9]{64}$/i.test(rolePassword))
-          throw Error("APP_DB_PASSWORD requires 64 hex characters");
-        if (
-          !(await tx`select 1 from pg_roles where rolname='filo_runtime'`)
-            .length
-        )
-          await tx`create role filo_runtime login`;
-        await tx.unsafe(
-          "alter role filo_runtime with login nosuperuser nocreatedb nocreaterole password '" +
-            rolePassword +
-            "'",
-        );
-      }
+    if (rolePassword) {
+      if (!/^[a-f0-9]{64}$/i.test(rolePassword))
+        throw Error("APP_DB_PASSWORD requires 64 hex characters");
+      if (
+        !(await tx`select 1 from pg_roles where rolname='filo_runtime'`).length
+      )
+        await tx`create role filo_runtime login`;
+      await tx.unsafe(
+        "alter role filo_runtime with login nosuperuser nocreatedb nocreaterole password '" +
+          rolePassword +
+          "'",
+      );
       await tx`grant usage on schema public to filo_runtime`;
       await tx`grant select on migrations to filo_runtime`;
       await tx`revoke update,delete on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn,agents,providers,runs,agent_requests from filo_runtime`;

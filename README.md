@@ -30,26 +30,6 @@ Use HTTPS for hosted models. For a local HTTP provider, add its exact origin to 
 
 **What leaves the workspace?** Task runs send the card text and four latest comments to the provider. Planning runs send sprint details and task summaries. Review the provider's data handling before enabling agents on sensitive projects.
 
-## Back up and restore
-
-Keep a secure copy of `.env` separate from database dumps. **Preserve the original `FILO_MASTER_KEY`** across upgrades and restores. Filo needs it to decrypt saved provider keys.
-
-With the stack running, create a dump of the active database:
-
-```sh
-sh scripts/backup.sh
-```
-
-The script prints the dump path under `backups/`. To test recovery, pass a trusted dump path and an unused database name:
-
-```sh
-sh scripts/restore.sh backups/your-backup.dump filo_recovery
-```
-
-The script restores into a new database and leaves the live database selected. In the recovered copy, it clears sessions and invitations, invalidates agent tokens, cancels pending and running jobs, and pauses agents.
-
-Verify the recovered data before switching. To activate the copy, set `PGDATABASE=filo_recovery` in `.env` and run `docker compose up -d`. Sign in again, replace any external agent tokens, and resume agents when ready.
-
 ---
 
 ## Contributing 🤝
