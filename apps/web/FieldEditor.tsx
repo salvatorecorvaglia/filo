@@ -1,5 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { type Field, kinds } from "../../packages/contracts/config.ts";
+import {
+  type Field,
+  hasChoices,
+  kinds,
+} from "../../packages/contracts/config.ts";
 import type { EditorProps } from "./configEdits.ts";
 export function FieldEditor({
   draft,
@@ -34,7 +38,7 @@ export function FieldEditor({
         />
         {tr("customize.required")}
       </label>
-      {f.kind.includes("elect") && (
+      {hasChoices(f) && (
         <input
           aria-label={tr("customize.optionsAria")}
           placeholder={tr("customize.optionsPlaceholder")}

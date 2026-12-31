@@ -4,6 +4,7 @@ import {
   type AccessChange,
   type AccessList,
   projectAccessList,
+  projectRole,
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
 import { localeFor, roleLabel } from "./labels.ts";
@@ -63,10 +64,7 @@ export function ProjectAccess({
                 disabled={busy}
                 value={m.role}
                 onChange={(e) => {
-                  const role =
-                    projectAccessList.shape.members.element.shape.role.parse(
-                      e.target.value,
-                    );
+                  const role = projectRole.parse(e.target.value);
                   if (
                     window.confirm(
                       t("access.change", {
@@ -83,7 +81,7 @@ export function ProjectAccess({
                     });
                 }}
               >
-                {["Lead", "Member", "Viewer"].map((role) => (
+                {projectRole.options.map((role) => (
                   <option key={role} value={role}>
                     {roleLabel(role, t)}
                   </option>

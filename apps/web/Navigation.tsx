@@ -34,6 +34,20 @@ export const pageGroups = [
     ],
   },
 ] as const;
+export function pageTranslationKey(key: string) {
+  return key === "manage" ? "ui.manage" : `nav.pages.${key}`;
+}
+export function visiblePages(admin: boolean, lead: boolean) {
+  return pageGroups
+    .map((group) => ({
+      ...group,
+      pages: group.pages.filter(
+        ({ title }) =>
+          (title !== "Customize" || lead) && (title !== "Manage" || admin),
+      ),
+    }))
+    .filter((group) => group.pages.length);
+}
 export function Navigation({
   page,
   lead,
@@ -48,27 +62,20 @@ export function Navigation({
   const { t } = useTranslation();
   return (
     <nav aria-label={t("auth.navigation")}>
-      {pageGroups.map((group) => {
-        const pages = group.pages.filter(
-          ({ title }) =>
-            (title !== "Customize" || lead) && (title !== "Manage" || admin),
-        );
-        if (!pages.length) return null;
+      {visiblePages(admin, lead).map(({ label, pages }) => {
         return (
-          <Fragment key={group.label}>
-            <span className="navLabel">{t(group.label)}</span>
+          <Fragment key={label}>
+            <span className="navLabel">{t(label)}</span>
             {pages.map(({ title, key, icon: Icon }) => (
               <button
                 type="button"
                 key={title}
-                title={t(key === "manage" ? "ui.manage" : `nav.pages.${key}`)}
+                title={t(pageTranslationKey(key))}
                 aria-current={page === title}
                 onClick={() => onNavigate(title)}
               >
                 <Icon />
-                <span>
-                  {t(key === "manage" ? "ui.manage" : `nav.pages.${key}`)}
-                </span>
+                <span>{t(pageTranslationKey(key))}</span>
               </button>
             ))}
           </Fragment>

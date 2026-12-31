@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { splitLabels } from "./TaskFilters.tsx";
+import { splitLabels } from "./tasks/labels.ts";
 export function LabelInput({
   initial,
   options,

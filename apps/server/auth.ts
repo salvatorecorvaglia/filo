@@ -1,40 +1,25 @@
-import { argon2, randomBytes, timingSafeEqual } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import {
   credentials,
-  invitation,
   name,
   registration,
-  sessionAction,
 } from "../../packages/contracts/api.ts";
 import { type Authorization, admin, digest } from "./access.ts";
 import { config } from "./config.ts";
 import { fail } from "./errors.ts";
+import { registerInvitations } from "./invitations.ts";
+import { encodePassword, verifyPassword } from "./password.ts";
 import { audit } from "./security.ts";
-
-function hash(message: string, nonce: Buffer = randomBytes(16)) {
-  return new Promise<Buffer>((ok, reject) =>
-    argon2(
-      "argon2id",
-      {
-        message,
-        nonce,
-        memory: 19456,
-        passes: 2,
-        parallelism: 1,
-        tagLength: 32,
-      },
-      (e, b) => (e ? reject(e) : ok(b)),
-    ),
-  );
-}
+import { registerSessions } from "./sessions.ts";
 
 export function registerAuth(
   app: FastifyInstance,
   db: postgres.Sql,
-  { current }: Authorization,
+  auth: Authorization,
 ) {
+  const { current } = auth;
   const { origin, setupKey: key } = config;
   app.get("/api/v1/session", async (req, res) => {
     res.header("Cache-Control", "no-store");
@@ -76,12 +61,8 @@ export function registerAuth(
         if (mode === "login") {
           const [u] =
             await tx`select id,password from accounts where email=${email} for share`;
-          const [salt, value] = (
-            u?.password || "00000000000000000000000000000000:"
-          ).split(":");
-          const actual = await hash(password, Buffer.from(salt, "hex"));
-          if (!u || !timingSafeEqual(actual, Buffer.from(value, "hex")))
-            fail(401, "invalidEmailPassword");
+          const valid = await verifyPassword(password, u?.password);
+          if (!u || !valid) fail(401, "invalidEmailPassword");
           id = u.id;
         } else {
           const data = registration.parse(req.body);
@@ -99,11 +80,7 @@ export function registerAuth(
             ({ project, role } = invite);
             await tx`select pg_notify('filo_board',${project}::text)`;
           } else fail(404, "unknownAction");
-          const salt = randomBytes(16);
-          const encoded =
-            salt.toString("hex") +
-            ":" +
-            (await hash(password, salt)).toString("hex");
+          const encoded = await encodePassword(password);
           [{ id }] =
             await tx`insert into accounts(email,name,password,role) values(${email},${data.name},${encoded},${mode === "setup" ? "Owner" : role === "Admin" ? "Admin" : "Member"}) returning id`;
           await audit(
@@ -127,71 +104,6 @@ export function registerAuth(
       return {};
     },
   );
-  app.post("/api/v1/invites", async (req) => {
-    const user = await current(req.cookies.sid);
-    if (!user || !admin(user.role)) fail(403, "administratorRequired");
-    const { project, role } = invitation.parse(req.body);
-    if (role === "Admin" && user.role !== "Owner") fail(403, "ownerRequired");
-    if (!(await db`select 1 from projects where id=${project}`).length)
-      fail(404, "unknownProject");
-    const token = randomBytes(32).toString("hex");
-    await db.begin(async (tx) => {
-      const [invite] =
-        await tx`insert into invites(token,project,role) values(${digest(token)},${project},${role}) returning invite_id`;
-      await audit(tx, user.id, `invite.${role}`, project, invite.invite_id);
-    });
-    return { link: `${origin}/#invite=${token}` };
-  });
-  app.get("/api/v1/sessions", async (req) => {
-    const user = await current(req.cookies.sid);
-    if (!user) fail(401, "signInAgain");
-    return db`select session_id as id,expires::text,token=${digest(req.cookies.sid)} as current from sessions where account=${user.id} and expires>now() order by sessions.expires desc`;
-  });
-  app.post(
-    "/api/v1/sessions",
-    { config: { rateLimit: { max: 15, timeWindow: 60000 } } },
-    async (req, res) => {
-      const user = await current(req.cookies.sid);
-      if (!user) fail(401, "signInAgain");
-      const command = sessionAction.parse(req.body);
-      const logout = await db.begin(async (tx) => {
-        const [account] =
-          await tx`select password from accounts where id=${user.id} for update`;
-        const [active] =
-          await tx`select session_id from sessions where account=${user.id} and token=${digest(req.cookies.sid)} and expires>now()`;
-        if (!active) fail(401, "signInAgain");
-        if (command.action === "password") {
-          const [salt, value] = account.password.split(":");
-          if (
-            !timingSafeEqual(
-              await hash(command.current, Buffer.from(salt, "hex")),
-              Buffer.from(value, "hex"),
-            )
-          )
-            fail(400, "currentPasswordIncorrect");
-          const nonce = randomBytes(16);
-          const encoded =
-            nonce.toString("hex") +
-            ":" +
-            (await hash(command.password, nonce)).toString("hex");
-          await tx`update accounts set password=${encoded} where id=${user.id}`;
-        }
-        if (command.action === "revoke") {
-          const deleted =
-            await tx`delete from sessions where account=${user.id} and session_id=${command.id} returning session_id`;
-          if (!deleted.length) fail(404, "sessionUnavailable");
-        } else await tx`delete from sessions where account=${user.id}`;
-        await audit(tx, user.id, `session.${command.action}`);
-        return command.action !== "revoke" || active.session_id === command.id;
-      });
-      if (logout)
-        res.clearCookie("sid", {
-          path: "/",
-          httpOnly: true,
-          sameSite: "lax",
-          secure: origin.startsWith("https:"),
-        });
-      return { logout };
-    },
-  );
+  registerInvitations(app, db, auth, origin);
+  registerSessions(app, db, auth, origin);
 }

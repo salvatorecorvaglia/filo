@@ -11,15 +11,11 @@ import type { Snapshot, TaskCommand } from "../../packages/contracts/tasks.ts";
 import { priorities, type Task } from "../../packages/contracts/tasks.ts";
 import { canDiscard, Dialog } from "./Dialog.tsx";
 import { ExtraFields } from "./ExtraFields.tsx";
-import { HistoryButtons } from "./HistoryButtons.tsx";
 import { LabelInput } from "./LabelInput.tsx";
-import {
-  activityLabel,
-  localeFor,
-  priorityLabel,
-  stageLabel,
-} from "./labels.ts";
-import { splitLabels } from "./TaskFilters.tsx";
+import { priorityLabel, stageLabel } from "./labels.ts";
+import { availableLabels } from "./tasks/labels.ts";
+import { TaskActivity } from "./tasks/TaskActivity.tsx";
+import { taskFormCommand } from "./tasks/taskForm.ts";
 import type { HistoryPage } from "./useProjectSnapshot.ts";
 export function TaskDrawer({
   draft,
@@ -56,18 +52,12 @@ export function TaskDrawer({
   syncError: string;
   busy: boolean;
 }) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const [base, setBase] = useState(data);
   const stale = !!draft.num && base.revision !== data.revision;
   const editor = stale ? base : data;
   const config = editor.settings;
-  const options = useMemo(
-    () =>
-      [
-        ...new Set(data.tasks.flatMap((task) => splitLabels(task.labels))),
-      ].sort(),
-    [data.tasks],
-  );
+  const options = useMemo(() => availableLabels(data.tasks), [data.tasks]);
   const [dirty, markDirty] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
   const [collapsed, shrink] = useState(quick);
@@ -155,73 +145,18 @@ export function TaskDrawer({
           if (comment && !window.confirm(t("drawer.discardComment"))) return;
           const form = new FormData(e.currentTarget);
           const another = form.has("another");
-          const values = Object.fromEntries(form);
-          const extras = Object.fromEntries(
-            config.fields
-              .filter((f) => !f.archived)
-              .map((f) => [
-                f.id,
-                f.kind === "Multi-select"
-                  ? form.getAll(f.id).map(String)
-                  : String(form.get(f.id) ?? ""),
-              ]),
+          const command = taskFormCommand(
+            form,
+            draft,
+            description,
+            config,
+            editor.revision,
           );
-          const fields = {
-            title: String(values.title),
-            description: String(values.description),
-            status: String(values.status),
-            labels: String(values.labels),
-            priority:
-              priorities.find((p) => p === values.priority) ?? draft.priority,
-            extras,
-            points: values.points ? Number(values.points) : null,
-            assignee: values.assignee ? String(values.assignee) : null,
-            due: values.due ? String(values.due) : null,
-            archived: draft.archived,
-          };
-
-          if (draft.num) {
-            for (const [id, value] of Object.entries(extras)) {
-              const previous =
-                draft.extras[id] ?? (Array.isArray(value) ? [] : "");
-              if (JSON.stringify(previous) === JSON.stringify(value))
-                delete extras[id];
-            }
-            const original = {
-              ...draft,
-              description,
-              points: draft.points ?? null,
-              labels: splitLabels(draft.labels).join(","),
-            };
-            const patch = Object.fromEntries(
-              Object.entries(fields).filter(([key, value]) =>
-                key === "extras"
-                  ? Object.keys(extras).length > 0
-                  : original[key as keyof typeof original] !== value,
-              ),
-            );
-            if (!Object.keys(patch).length) {
-              edit(undefined);
-              return;
-            }
-            if (
-              await send({
-                type: "edit",
-                fields: patch,
-                revision: editor.revision,
-                num: draft.num,
-                version: draft.version,
-              })
-            )
-              edit(undefined);
-            return;
-          }
-          if (await send({ type: "create", fields })) {
-            if (another) {
-              markDirty(false);
-              added((count) => count + 1);
-            } else edit(undefined);
-          }
+          if (command && !(await send(command))) return;
+          if (command?.type === "create" && another) {
+            markDirty(false);
+            added((count) => count + 1);
+          } else edit(undefined);
         }}
       >
         <fieldset disabled={viewer || busy || waiting || stale}>
@@ -382,59 +317,20 @@ export function TaskDrawer({
         </button>
       )}
       {!!draft.num && (
-        <>
-          <h3>{t("drawer.activity")}</h3>
-          {!viewer && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                if (
-                  await send({
-                    type: "comment",
-                    num: draft.num,
-                    text: comment,
-                  })
-                )
-                  setComment("");
-              }}
-            >
-              <textarea
-                value={comment}
-                readOnly={busy}
-                onChange={(e) => setComment(e.target.value)}
-                aria-label={t("drawer.commentAria")}
-                name="text"
-                required
-                maxLength={2000}
-                placeholder={t("drawer.commentPlaceholder")}
-              />
-              <button type="submit" disabled={busy}>
-                {t("drawer.comment")}
-              </button>
-            </form>
-          )}
-          <HistoryButtons
-            data={data}
-            history={history}
-            change={change}
-            pending={pending}
-          />
-          {data.activity
-            .filter((a) => a.num === draft.num)
-            .map((a) => (
-              <div key={a.id} className="event">
-                <b>{a.name}</b>{" "}
-                <small>
-                  {new Date(a.created).toLocaleString(
-                    localeFor(i18n.resolvedLanguage ?? "it"),
-                  )}
-                </small>
-                <div>
-                  {a.kind === "comment" ? a.body : activityLabel(a.body, t)}
-                </div>
-              </div>
-            ))}
-        </>
+        <TaskActivity
+          num={draft.num}
+          {...{
+            viewer,
+            busy,
+            comment,
+            setComment,
+            send,
+            data,
+            history,
+            change,
+            pending,
+          }}
+        />
       )}
     </Dialog>
   );

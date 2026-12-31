@@ -1,16 +1,17 @@
-import { Archive, Plus, Search } from "lucide-react";
-import { lazy, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
-import { PageHeader } from "./PageHeader.tsx";
-import { local, tabStore } from "./storage.ts";
+import { BoardToolbar } from "./board/BoardToolbar.tsx";
+import { useBoardFilters } from "./board/useBoardFilters.ts";
+
+import { local } from "./storage.ts";
 
 const Customize = lazy(() =>
   import("./Customize.tsx").then((m) => ({ default: m.Customize })),
 );
 
-import { pageLabel, sprintStateLabel } from "./labels.ts";
+import { pageLabel } from "./labels.ts";
 
 const Planning = lazy(() =>
   import("./Planning.tsx").then((m) => ({ default: m.Planning })),
@@ -24,13 +25,8 @@ import "./planning.css";
 
 import { Agenda } from "./Agenda.tsx";
 import { BoardGrid } from "./BoardGrid.tsx";
+import { selectTasks } from "./board/filters.ts";
 import { TaskDrawer } from "./TaskDrawer.tsx";
-import {
-  emptyFilters,
-  matches,
-  readFilters,
-  TaskFilters,
-} from "./TaskFilters.tsx";
 import { useProjectSnapshot } from "./useProjectSnapshot.ts";
 
 type Status = Task["status"];
@@ -49,39 +45,15 @@ export function Board({
 }) {
   const { t } = useTranslation();
   const path = `projects/${project.id}`;
-  const storageKey = `layout:${user}:${project.id}`;
-  const [layoutId, choose] = useState(() => local.getItem(storageKey) ?? "");
   const tipKey = `onboard:${user}:${project.id}`;
   const [dismissed, dismiss] = useState(() => !!local.getItem(tipKey));
   const [announcement, announce] = useState("");
 
-  const key = `filters:${user}:${project.id}:${page}`;
-  const viewKey = `my-work:${user}:${project.id}`;
-  const [agenda, setAgenda] = useState(
-    () => mine && local.getItem(viewKey) !== "board",
-  );
-  const [extra, setExtra] = useState(() => readFilters(`${key}:extra`));
-  const activeFilters = Object.values(extra).some(Boolean);
-  useEffect(() => {
-    tabStore.setItem(`${key}:extra`, JSON.stringify(extra));
-  }, [key, extra]);
-  const [sprint, filter] = useState(
-    () => tabStore.getItem(`${key}:sprint`) ?? "",
-  );
-  const searchInput = useRef<HTMLInputElement>(null);
-  const [query, search] = useState(
-    () => tabStore.getItem(`${key}:query`) ?? "",
-  );
-  const [archive, show] = useState(
-    () => tabStore.getItem(`${key}:archive`) === "true",
-  );
-  useEffect(() => {
-    tabStore.setItem(`${key}:sprint`, sprint);
-    tabStore.setItem(`${key}:query`, query);
-    tabStore.setItem(`${key}:archive`, String(archive));
-  }, [key, sprint, query, archive]);
-  const [quick, fast] = useState(false);
-  const [draft, edit] = useState<Task>();
+  const filters = useBoardFilters(user, project.id, page, mine);
+  const { layoutId, agenda, extra, activeFilters, sprint, query, archive } =
+    filters;
+  const [quick, setQuick] = useState(false);
+  const [draft, setDraft] = useState<Task>();
   const viewer = project.role === "Viewer";
 
   const {
@@ -127,24 +99,16 @@ export function Board({
     [data, layout],
   );
   const tasks = useMemo(() => {
-    if (!data) return [];
-    const needle = query.toLowerCase();
-    return data.tasks.filter(
-      (t) =>
-        (!backlog || t.status === "Backlog") &&
-        (!scope || t.sprint === Number(scope)) &&
-        t.archived === archive &&
-        matches(t, extra) &&
-        (!layout ||
-          layout.priority === "All" ||
-          layout.priority === t.priority) &&
-        (!(mine || layout?.mine) || t.assignee === user) &&
-        (!needle ||
-          [t.title, t.labels, t.description, `${data.code}-${t.num}`]
-            .join(" ")
-            .toLowerCase()
-            .includes(needle)),
-    );
+    return selectTasks(data, {
+      query,
+      scope,
+      backlog,
+      archive,
+      layout,
+      mine,
+      user,
+      extra,
+    });
   }, [data, query, scope, backlog, archive, layout, mine, user, extra]);
   const taskIndex = useMemo(
     () => new Map(data?.tasks.map((task) => [task.num, task])),
@@ -159,7 +123,7 @@ export function Board({
       return;
     const full = taskIndex.get(draft.num);
     if (full?.version === draft.version && full.description !== undefined)
-      edit(full);
+      setDraft(full);
   }, [draft, loadedTask, taskIndex]);
   const visible = useMemo(() => new Set(columns.map((c) => c.id)), [columns]);
   const indicator = (
@@ -207,13 +171,13 @@ export function Board({
         />
       </>
     );
-  const config = data.settings;
+
   const add = (
     status: Status,
     template?: Config["templates"][number],
     row = "",
   ) =>
-    edit({
+    setDraft({
       num: 0,
       complete: false,
       extras: {},
@@ -239,14 +203,6 @@ export function Board({
             : null,
       archived: false,
     });
-  const startQuick = () => {
-    fast(true);
-    add(
-      backlog
-        ? "Backlog"
-        : (columns.find((c) => c.id === "Ready")?.id ?? columns[0].id),
-    );
-  };
   const alert = error && <p role="alert">{error}</p>;
   return (
     <div className="board">
@@ -256,192 +212,31 @@ export function Board({
       <span className="sr-only" role="status">
         {announcement}
       </span>
-      <PageHeader
-        title={page === "Board" ? project.name : pageLabel(page, t)}
-        indicator={indicator}
-      >
-        <select
-          className="scope"
-          value={scope}
-          onChange={(e) => filter(e.target.value)}
-          aria-label={t("board.sprintFilter")}
-        >
-          <option value="">{t("board.allSprints")}</option>
-          {data.sprints.map((s) => (
-            <option key={s.id} value={s.id}>
-              {t("board.sprintState", {
-                name: s.name,
-                state: sprintStateLabel(s.state, t),
-              })}
-            </option>
-          ))}
-        </select>
-        <label>
-          <Search />
-          <input
-            ref={searchInput}
-            onKeyDown={(e) => {
-              if (e.key === "Escape" && query) {
-                e.preventDefault();
-                search("");
-              }
-            }}
-            aria-label={t("board.searchAria")}
-            placeholder={t("board.searchPlaceholder")}
-            value={query}
-            onChange={(e) => search(e.target.value)}
-          />
-        </label>
-        <button
-          type="button"
-          aria-pressed={archive}
-          onClick={() => show(!archive)}
-        >
-          <Archive />
-          {archive ? t("board.exitArchive") : t("board.archive")}
-        </button>
-        {!viewer && !archive && !scope && (
-          <button
-            type="button"
-            id="create-task"
-            className="primary"
-            onClick={() =>
-              add(
-                backlog
-                  ? "Backlog"
-                  : columns.some((c) => c.id === "Ready")
-                    ? "Ready"
-                    : columns[0].id,
-              )
-            }
-          >
-            <Plus />
-            {t("board.newTask")}
-          </button>
-        )}
-      </PageHeader>
-      {((page === "Board" && !!config.layouts.length && !archive) ||
-        (!viewer && !archive && !scope && !!config.templates.length)) && (
-        <div className="line" style={{ marginBottom: 14 }}>
-          {page === "Board" && !archive && !!config.layouts.length && (
-            <select
-              className="scope"
-              aria-label={t("board.boardLayout")}
-              value={layout?.id ?? ""}
-              onChange={(e) => {
-                choose(e.target.value);
-                local.setItem(storageKey, e.target.value);
-              }}
-            >
-              <option value="">{t("board.allColumns")}</option>
-              {config.layouts.map((l) => (
-                <option key={l.id} value={l.id}>
-                  {l.name}
-                </option>
-              ))}
-            </select>
-          )}
-          {!viewer && !archive && !scope && !!config.templates.length && (
-            <select
-              className="scope"
-              aria-label={t("board.createFromTemplate")}
-              value=""
-              onChange={(e) => {
-                const t = config.templates.find((x) => x.id === e.target.value);
-                if (t) add(t.status, t);
-              }}
-            >
-              <option value="">{t("board.fromTemplate")}</option>
-              {config.templates.map((t) => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </div>
-      )}
-      {mine && (
-        <fieldset className="work-switch" aria-label={t("agenda.view")}>
-          {(["agenda", "board"] as const).map((view) => (
-            <button
-              key={view}
-              type="button"
-              aria-pressed={agenda === (view === "agenda")}
-              onClick={() => {
-                setAgenda(view === "agenda");
-                local.setItem(viewKey, view);
-              }}
-            >
-              {t(view === "agenda" ? "agenda.title" : "nav.pages.board")}
-            </button>
-          ))}
-        </fieldset>
-      )}
-      <div className="view-tools">
-        <TaskFilters
-          data={data}
-          storage={`${key}:views`}
-          current={{
-            ...extra,
-            query,
-            sprint: scope,
-            archive,
-            layout: layout?.id ?? "",
-          }}
-          mine={mine}
-          backlog={backlog}
-          apply={({
-            person,
-            priority,
-            status,
-            label,
-            query,
-            sprint,
-            archive,
-            layout: next,
-          }) => {
-            setExtra({ person, priority, status, label });
-            search(query);
-            filter(sprint);
-            show(archive);
-            if (page === "Board" && next !== (layout?.id ?? "")) {
-              choose(next);
-              local.setItem(storageKey, next);
-            }
-          }}
-        />
-        {!viewer && !archive && !scope && (
-          <button
-            className="quick-create"
-            type="button"
-            id="quick-create"
-            onClick={startQuick}
-          >
-            {t("ui.quick")} <kbd>Alt + C</kbd>
-          </button>
-        )}
-        {!draft && syncAlert}
-
-        {(activeFilters || query || scope || layout || archive) && (
-          <button
-            type="button"
-            onClick={() => {
-              setExtra(emptyFilters);
-              searchInput.current?.focus();
-              search("");
-              filter("");
-              show(false);
-              if (layout) {
-                choose("");
-                local.removeItem(storageKey);
-              }
-            }}
-          >
-            {t("board.clearFilters")}
-          </button>
-        )}
-      </div>
+      <BoardToolbar
+        {...{
+          page,
+          filters,
+          scope,
+          data,
+          layout,
+          mine,
+          backlog,
+          viewer,
+          indicator,
+          add,
+        }}
+        projectName={project.name}
+        defaultStatus={
+          backlog
+            ? "Backlog"
+            : (columns.find((c) => c.id === "Ready")?.id ?? columns[0].id)
+        }
+        syncAlert={!draft && syncAlert}
+        startQuick={(status) => {
+          setQuick(true);
+          add(status);
+        }}
+      />
       {missingResults && !syncError && (
         <p className="result-notice" role="status">
           {t(archive ? "board.loadingArchive" : "board.searching")}
@@ -511,7 +306,12 @@ export function Board({
         </p>
       )}
       {agenda ? (
-        <Agenda tasks={tasks} columns={columns} code={data.code} open={edit} />
+        <Agenda
+          tasks={tasks}
+          columns={columns}
+          code={data.code}
+          open={setDraft}
+        />
       ) : planning || list || backlog ? (
         <TaskList
           {...props}
@@ -529,7 +329,7 @@ export function Board({
                       : t("board.noTasks")
           }
           tasks={tasks}
-          open={edit}
+          open={setDraft}
           backlog={backlog}
           locked={viewer || archive}
           move={(t, before, status = "Backlog") =>
@@ -555,7 +355,7 @@ export function Board({
             viewer,
             add,
             send,
-            edit,
+            edit: setDraft,
             warn,
             announce,
           }}
@@ -576,8 +376,8 @@ export function Board({
             alert,
             syncAlert,
             edit: (next) => {
-              fast(false);
-              edit(next);
+              setQuick(false);
+              setDraft(next);
             },
             warn,
             loadedTask,

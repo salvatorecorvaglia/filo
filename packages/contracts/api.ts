@@ -72,6 +72,7 @@ export const apiError = z.object({
 export const sessions = z.array(
   z.object({ id: z.uuid(), current: z.boolean(), expires: z.string() }),
 );
+export const projectRole = z.enum(["Lead", "Member", "Viewer"]);
 export const session = z.union([
   z.object({
     org: z.string(),
@@ -85,7 +86,7 @@ export const session = z.union([
       z.object({
         id: z.string(),
         name: z.string(),
-        role: z.enum(["Lead", "Member", "Viewer"]),
+        role: projectRole,
       }),
     ),
     setup: z.undefined().optional(),
@@ -112,7 +113,7 @@ export const registration = z.object({
 
 export const invitation = z.object({
   project: z.uuid(),
-  role: z.enum(["Admin", "Lead", "Member", "Viewer"]),
+  role: z.enum(["Admin", ...projectRole.options]),
 });
 
 export const newProject = z.object({
@@ -126,7 +127,7 @@ export const newProject = z.object({
 
 export const membership = z.object({
   email: z.email().toLowerCase(),
-  role: z.enum(["Lead", "Member", "Viewer"]),
+  role: projectRole,
 });
 
 export const activityPageSize = 50;

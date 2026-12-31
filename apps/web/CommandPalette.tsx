@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "./Dialog.tsx";
-import { pageGroups } from "./Navigation.tsx";
+import { pageTranslationKey, visiblePages } from "./Navigation.tsx";
 
 export function CommandPalette({
   admin,
@@ -16,16 +16,13 @@ export function CommandPalette({
 }) {
   const { t } = useTranslation();
   const [query, search] = useState("");
-  const entries: { label: string; key?: string; run: () => void }[] = pageGroups
-    .flatMap((g) => [...g.pages])
-    .filter(
-      (p) =>
-        (admin || p.title !== "Manage") && (lead || p.title !== "Customize"),
-    )
-    .map((p) => ({
-      label: t(p.key === "manage" ? "ui.manage" : `nav.pages.${p.key}`),
-      run: () => navigate(p.title),
-    }));
+  const entries: { label: string; key?: string; run: () => void }[] =
+    visiblePages(admin, lead)
+      .flatMap((group) => group.pages)
+      .map((p) => ({
+        label: t(pageTranslationKey(p.key)),
+        run: () => navigate(p.title),
+      }));
   entries.push({ label: t("ui.account"), run: () => navigate("Account") });
   const quick = document.getElementById("quick-create");
   if (quick)

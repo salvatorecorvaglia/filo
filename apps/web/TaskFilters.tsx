@@ -1,60 +1,11 @@
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { z } from "zod";
-import {
-  priorities,
-  type Snapshot,
-  type Task,
-} from "../../packages/contracts/tasks.ts";
+import { priorities, type Snapshot } from "../../packages/contracts/tasks.ts";
+import { type Filters, type View, view } from "./board/filters.ts";
 import { priorityLabel, stageLabel } from "./labels.ts";
-import { local, tabStore } from "./storage.ts";
+import { local } from "./storage.ts";
+import { availableLabels } from "./tasks/labels.ts";
 
-const schema = z.object({
-  person: z.string(),
-  priority: z.string(),
-  status: z.string(),
-  label: z.string(),
-});
-const view = schema.extend({
-  name: z.string(),
-  query: z.string(),
-  sprint: z.string(),
-  archive: z.boolean(),
-  layout: z.string(),
-});
-export type View = z.infer<typeof view>;
-export type Filters = z.infer<typeof schema>;
-export const emptyFilters: Filters = {
-  person: "",
-  priority: "",
-  status: "",
-  label: "",
-};
-export function readFilters(key: string) {
-  try {
-    return schema.parse(JSON.parse(tabStore.getItem(key) ?? "null"));
-  } catch {
-    return emptyFilters;
-  }
-}
-export function splitLabels(value: string) {
-  return [
-    ...new Set(
-      value
-        .split(",")
-        .map((item) => item.trim())
-        .filter(Boolean),
-    ),
-  ];
-}
-export function matches(task: Task, f: Filters) {
-  return (
-    (!f.person || (task.assignee ?? "-") === f.person) &&
-    (!f.priority || task.priority === f.priority) &&
-    (!f.status || task.status === f.status) &&
-    (!f.label || splitLabels(task.labels).includes(f.label))
-  );
-}
 type Current = Omit<View, "name">;
 export function TaskFilters({
   data,
@@ -81,13 +32,7 @@ export function TaskFilters({
   });
   const [error, warn] = useState("");
   const [name, setName] = useState("");
-  const labels = useMemo(
-    () =>
-      [
-        ...new Set(data.tasks.flatMap((task) => splitLabels(task.labels))),
-      ].sort(),
-    [data.tasks],
-  );
+  const labels = useMemo(() => availableLabels(data.tasks), [data.tasks]);
   type FilterField = { key: keyof Filters; title: string; options: string[][] };
   const definitions: FilterField[] = [
     {

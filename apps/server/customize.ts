@@ -3,7 +3,6 @@ import { z } from "zod";
 import { calendarDate, settingsCommand } from "../../packages/contracts/api.ts";
 import {
   type Config,
-  core,
   defaults,
   isDecimal,
   options,
@@ -14,6 +13,7 @@ import {
   type ProjectSettings,
   projectPeople,
 } from "./projectQueries.ts";
+import { validateSettings } from "./settingsValidation.ts";
 
 export function configOf(project: ProjectSettings): Config {
   const config: Config = project.settings ?? defaults();
@@ -37,49 +37,7 @@ export async function customize(
   const { revision, settings, migrate } = settingsCommand.parse(input);
   if (revision !== project.revision) fail(409, "settingsChangedReload");
   const old = configOf(project);
-  for (const group of Object.values(settings)) {
-    if (
-      new Set(group.map((x) => x.id)).size !== group.length ||
-      new Set(group.map((x) => x.name.toLowerCase())).size !== group.length
-    )
-      fail(400, "uniqueNames");
-  }
-  const find = (key: string) => settings.columns.find((c) => c.id === key);
-  for (const key of core) {
-    const c = find(key);
-    if (!c || c.complete !== (key === "Done")) fail(400, "builtInRoles");
-    if (["Backlog", "Ready", "Done"].includes(key) && c.limit)
-      fail(400, "wipWorkingStages");
-  }
-  for (const c of settings.columns) {
-    if (c.blocked.some((k) => !find(k))) fail(400, "unknownTransition");
-    const previous = old.columns.find((v) => v.id === c.id);
-    if (previous && previous.complete !== c.complete)
-      fail(400, "newStageForCompletion");
-  }
-  for (const t of settings.templates)
-    if (!find(t.status)) fail(400, "invalidTemplateStatus");
-  for (const view of settings.layouts)
-    if (
-      view.visible.some((k) => !find(k)) ||
-      view.show.some((k) => !settings.fields.some((f) => f.id === k))
-    )
-      fail(400, "invalidBoardLayout");
-  for (const f of old.fields) {
-    const next = settings.fields.find((x) => x.id === f.id);
-    if (
-      !next ||
-      next.kind !== f.kind ||
-      options(f).some((v) => !options(next).includes(v))
-    )
-      fail(400, "preserveFieldTypes");
-  }
-  for (const f of settings.fields)
-    if (f.kind.includes("elect") && !options(f).length)
-      fail(400, "provideChoices", { name: f.name });
-  const doing = find("In progress");
-  const review = find("Review");
-  if (!doing || !review) fail(400, "builtInRoles");
+  const { find, doing, review } = validateSettings(old, settings);
   await tx`update projects set settings=${tx.json(settings)},revision=revision+1,doing=${doing.limit},review=${review.limit} where id=${id}`;
   for (const c of old.columns) {
     if (find(c.id)) continue;

@@ -1,5 +1,8 @@
 import { z } from "zod";
-export const core = ["Backlog", "Ready", "In progress", "Review", "Done"];
+
+const stages = ["Backlog", "Ready", "In progress", "Review", "Done"] as const;
+export const core: readonly string[] = stages;
+export const priorities = ["Low", "Medium", "High", "Urgent"] as const;
 export const kinds = [
   "Text",
   "Number",
@@ -11,10 +14,7 @@ export const kinds = [
 ] as const;
 const id = z.uuid();
 const name = z.string().trim().min(1).max(64);
-const status = z.union([
-  z.enum(["Backlog", "Ready", "In progress", "Review", "Done"]),
-  id,
-]);
+const status = z.union([z.enum(stages), id]);
 const named = z.object({ id, name });
 export const schema = z.object({
   columns: z
@@ -45,7 +45,7 @@ export const schema = z.object({
       named.extend({
         visible: z.array(status).min(1),
         group: z.enum(["None", "Priority", "Assignee"]),
-        priority: z.enum(["All", "Low", "Medium", "High", "Urgent"]),
+        priority: z.enum(["All", ...priorities]),
         mine: z.boolean(),
         compact: z.boolean(),
         show: z.array(id),
@@ -58,7 +58,7 @@ export const schema = z.object({
         title: z.string().max(180),
         description: z.string().max(4000),
         labels: z.string().max(120),
-        priority: z.enum(["Low", "Medium", "High", "Urgent"]),
+        priority: z.enum(priorities),
         status,
       }),
     )
@@ -80,6 +80,9 @@ export function defaults(): Config {
     templates: [],
     layouts: [],
   };
+}
+export function hasChoices(field: Field) {
+  return field.kind === "Select" || field.kind === "Multi-select";
 }
 export const options = (field: Field) =>
   field.options

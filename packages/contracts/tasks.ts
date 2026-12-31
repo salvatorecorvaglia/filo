@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { calendarDate, positiveId } from "./api.ts";
-import { schema } from "./config.ts";
-export const priorities = ["Low", "Medium", "High", "Urgent"] as const;
+import { priorities, schema } from "./config.ts";
+
+export { priorities };
+
 const taskInput = z.object({
   points: z.int().min(0).max(999).nullable().optional(),
   title: z.string().trim().min(1).max(180),

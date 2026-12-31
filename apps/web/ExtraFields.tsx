@@ -1,5 +1,9 @@
 import { useTranslation } from "react-i18next";
-import { isDecimal, options } from "../../packages/contracts/config.ts";
+import {
+  hasChoices,
+  isDecimal,
+  options,
+} from "../../packages/contracts/config.ts";
 import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
 export function ExtraFields({ data, task }: { data: Snapshot; task: Task }) {
   const { t } = useTranslation();
@@ -19,7 +23,7 @@ export function ExtraFields({ data, task }: { data: Snapshot; task: Task }) {
               value="true"
               defaultChecked={value === "true"}
             />
-          ) : f.kind === "Member" || f.kind.includes("elect") ? (
+          ) : f.kind === "Member" || hasChoices(f) ? (
             <select
               {...props}
               multiple={f.kind === "Multi-select"}
