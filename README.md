@@ -1,6 +1,6 @@
 # Filo
 
-**Self-hosted project board**
+**The thread that ties work together**
 
 **Filo** is a self-hosted project board for teams to organize work, plan sprints, and refine tasks together.
 

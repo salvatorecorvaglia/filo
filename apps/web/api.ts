@@ -8,7 +8,7 @@ import { stageLabel } from "./labels.ts";
 const serverErrors = new Map(
   Object.entries(messages).map(([id, text]) => [String(text), id]),
 );
-export function translateServerError(message: string) {
+function translateServerError(message: string) {
   const key = serverErrors.get(message);
   if (key) return i18n.t(`errors.server.${key}`);
   let match = message.match(/^(.+) is at its WIP limit \((\d+)\)\.$/);

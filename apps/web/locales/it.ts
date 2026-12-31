@@ -163,7 +163,6 @@ const it = {
     noProjects: "Nessun progetto.",
     skipToWorkspace: "Vai all'area di lavoro",
     workspace: "Area di lavoro",
-    project: "Progetto",
     currentProject: "Progetto corrente",
     navigation: "Navigazione area di lavoro",
     signOut: "Esci",

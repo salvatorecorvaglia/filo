@@ -24,7 +24,6 @@ export function Dialog({
   dirty = false,
   onDismiss,
   children,
-  header = "toolbar",
 }: {
   label: string;
   title: ReactNode;
@@ -32,7 +31,6 @@ export function Dialog({
   dirty?: boolean;
   onDismiss: () => void;
   children: ReactNode;
-  header?: string;
 }) {
   const { t } = useTranslation();
   const dialog = useRef<HTMLDialogElement>(null);
@@ -63,7 +61,7 @@ export function Dialog({
         close();
       }}
     >
-      <div className={header}>
+      <div className="toolbar">
         {title}
         <button
           type="button"

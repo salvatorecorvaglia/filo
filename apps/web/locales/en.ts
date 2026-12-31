@@ -157,7 +157,6 @@ const en = {
     noProjects: "No projects yet.",
     skipToWorkspace: "Skip to workspace",
     workspace: "Workspace",
-    project: "Project",
     currentProject: "Current project",
     navigation: "Workspace navigation",
     signOut: "Sign out",

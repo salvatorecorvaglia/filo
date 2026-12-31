@@ -13,7 +13,7 @@ export type ProjectRow = ProjectSettings & {
   counter: number;
   revision: number;
 };
-export type WorkflowTask = Pick<
+type WorkflowTask = Pick<
   Task,
   | "num"
   | "version"

@@ -70,7 +70,6 @@ main {
   --primary-hover: #2b2b2b;
   --secondary: #fcfcfc;
   --secondary-hover: #f3f3f3;
-  --soft: #f3f3f3;
   --accent: #4f46e5;
   --accent-soft: #eef2ff;
   --accent-ink: #4338ca;
@@ -116,7 +115,6 @@ main {
   --primary-hover: #ffffff;
   --secondary: #202123;
   --secondary-hover: #27282b;
-  --soft: #202123;
   --accent: #a5b4fc;
   --accent-soft: rgba(99, 102, 241, 0.16);
   --accent-ink: #c7d2fe;

@@ -1,16 +1,13 @@
-import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import type { HistoryPage } from "./useProjectSnapshot.ts";
 
 export function HistoryButtons({
-  children,
   data,
   history,
   change,
   pending,
 }: {
-  children?: ReactNode;
   data: Snapshot;
   history: HistoryPage;
   change: (page: HistoryPage) => void;
@@ -19,7 +16,7 @@ export function HistoryButtons({
   const { t } = useTranslation();
   const events = history.activity ?? [];
   const next = data.nextActivity;
-  if (!events.length && !next && !children) return null;
+  if (!events.length && !next) return null;
   return (
     <div className="line">
       {!!events.length && (
@@ -31,7 +28,6 @@ export function HistoryButtons({
           {t("drawer.newerActivity")}
         </button>
       )}
-      {children}
       {next && (
         <button
           type="button"
