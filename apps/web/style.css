@@ -137,24 +137,6 @@ svg {
   flex-shrink: 0;
 }
 
-strong {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 18px;
-  font-weight: 700;
-  letter-spacing: -0.04em;
-}
-
-strong svg {
-  width: 16px;
-  height: 16px;
-  padding: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-}
-
 h1,
 h2,
 h3 {
@@ -678,15 +660,6 @@ aside nav button svg {
   height: 17px;
 }
 
-section form strong svg {
-  width: 30px;
-  height: 30px;
-  padding: 7px;
-  color: #fff;
-  background: linear-gradient(135deg, #6366f1, #4f46e5);
-  border-radius: 9px;
-}
-
 .banner svg {
   width: 36px;
   height: 36px;
@@ -809,13 +782,6 @@ section form.box {
   box-shadow: none;
 }
 
-section form strong {
-  justify-content: center;
-  width: 100%;
-  margin-bottom: 26px;
-  font-size: 19px;
-}
-
 section form h1 {
   margin: 0 0 24px;
   font-size: 20px;
@@ -860,6 +826,21 @@ aside {
   background: var(--sidebar);
   border-right: 1px solid var(--line-soft);
   scrollbar-width: thin;
+}
+
+.brandLogo {
+  display: block;
+  width: 82px;
+  height: auto;
+}
+
+:where(.dark) .brandLogo {
+  filter: brightness(1.65);
+}
+
+section form .brandLogo {
+  width: 124px;
+  margin: 0 auto 26px;
 }
 
 .brandRow {
@@ -1164,8 +1145,8 @@ article > header {
     padding: 0;
   }
 
-  aside strong {
-    font-size: 16px;
+  .brandRow .brandLogo {
+    width: 66px;
   }
 
   .workspace,

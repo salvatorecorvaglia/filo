@@ -1,29 +1,91 @@
-# Include only the inputs copied by the Dockerfile.
-**
-!package.json
-!pnpm-lock.yaml
-!pnpm-workspace.yaml
-!tsconfig.json
-!apps/
-!apps/**
-!packages/
-packages/**
-!packages/database/
-!packages/contracts/
-!packages/contracts/**
-!packages/database/**
+# Keeps local secrets, data, and VCS history out of the build context so
+# they can't end up baked into cached/pushed builder-stage layers, and keeps
+# the context small.
 
-# Keep local files out of the included source trees.
-**/node_modules
-**/.pnpm-store
-**/dist
-**/.vite
-**/.vite-temp
-**/*.tsbuildinfo
-**/coverage
-**/.env
-**/.env.*
-**/*.dump
-**/*.part
-**/*.log
-**/.DS_Store
+.git/
+.github/
+.agents/
+.codex/
+.aws/
+.kube/
+kubeconfig
+kubeconfig.*
+*.kubeconfig
+.env
+.env.*
+!.env.example
+!.env.*.example
+**/*.env
+
+# Dependencies & build output
+**/node_modules/
+node_modules/
+.pnpm-store/
+.vite/
+*.tsbuildinfo
+/bin/
+/dist/
+/web/dist/
+/web/coverage/
+/web/src/test-fixtures.json
+/web/src/test-fixtures.json.tmp
+/coverage/
+coverage.xml
+*.test
+*.out
+/test-results/
+/playwright-report/
+
+# Desktop artifacts (keep desktop/palette.css: the frontend build copies it)
+desktop/node_modules/
+desktop/dist/
+desktop/resources/
+desktop/test-results/
+desktop/release/
+desktop/runtime/
+desktop/.DS_Store
+
+# Python helpers
+__pycache__/
+*.py[cod]
+.venv/
+
+# Logs
+*.log
+
+# IDE / Editor files
+.idea/
+.vscode/
+.zed/
+*.swp
+*.swo
+*~
+*.sublime-project
+*.sublime-workspace
+
+# OS files
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+.Spotlight-V100
+Trashes
+
+# AI tools & agents
+.openai/
+.chatgpt/
+gpt-config.json
+openai.config.json
+.anthropic/
+.claude/
+claude.config.json
+claude-settings.json
+.gemini/
+.copilot/
+.cursor/
+.windsurf/
+.cline/
+.cagent/
+CLAUDE.md

@@ -1,7 +1,3 @@
-import { Cable } from "lucide-react";
-export const logo = (
-  <strong>
-    <Cable />
-    Filo
-  </strong>
-);
+import wordmark from "../../resources/logo.svg?no-inline";
+
+export const logo = <img className="brandLogo" src={wordmark} alt="Filo" />;

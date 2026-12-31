@@ -7,6 +7,7 @@ FROM deps AS build
 COPY tsconfig.json ./
 COPY packages/contracts ./packages/contracts
 COPY apps ./apps
+COPY resources/*.svg ./resources/
 RUN pnpm build
 FROM deps AS production
 WORKDIR /runtime

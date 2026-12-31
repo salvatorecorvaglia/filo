@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="226" height="88" viewBox="0 0 226 88" role="img" aria-labelledby="title">
+  <title id="title">Filo</title>
+  <g fill="none" stroke="#4f46e5" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M10 73C41 73 19 14 54 14H78"/>
+    <path d="M18 42H80L77 58C72 89 119 68 135 36C151 4 120 1 114 33C108 64 115 83 145 63"/>
+    <path d="M167 36C145 36 137 73 160 73C184 73 190 36 167 36C170 54 192 55 206 42"/>
+  </g>
+  <circle cx="206" cy="42" r="9" fill="#0d9488"/>
+  <circle cx="84" cy="14" r="9" fill="#0d9488"/>
+</svg>
