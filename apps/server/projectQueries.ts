@@ -22,6 +22,7 @@ type WorkflowTask = Pick<
   | "status"
   | "archived"
   | "complete"
+  | "points"
   | "sprint"
   | "labels"
 > & { position: number };
@@ -33,7 +34,7 @@ export async function workflowTask(
 ): Promise<WorkflowTask | undefined> {
   const [task] = await tx<
     WorkflowTask[]
-  >`select num,version,extras,assignee,status,archived,complete,sprint,labels,position from tasks where project=${project} and num=${num}`;
+  >`select num,version,points,extras,assignee,status,archived,complete,sprint,labels,position from tasks where project=${project} and num=${num}`;
   return task;
 }
 
@@ -41,11 +42,11 @@ export function projectPeople(
   tx: Tx,
   project: string,
   purpose: "assignment" | "field",
-  account?: string,
+  account?: string | string[],
 ) {
   return tx<{ id: string; name: string }[]>`select id,name from accounts
 where (role in ('Owner','Admin') or id in (
  select account from memberships where project=${project}
  ${purpose === "assignment" ? tx`and role!='Viewer'` : tx``}
-)) ${account ? tx`and id=${account}` : tx``} order by name`;
+)) ${Array.isArray(account) ? tx`and id=any(${account}::uuid[])` : account ? tx`and id=${account}` : tx``} order by name`;
 }

@@ -296,3 +296,51 @@ test("project access actions require confirmation and refresh the list", async (
     { action: "revoke", id: invite.id },
   ]);
 });
+
+test("planning loads history only on expansion and pages through older updates", async (t) => {
+  const { data } = fixture();
+  data.sprints = [
+    {
+      id: 7,
+      name: "Week",
+      goal: "Launch",
+      starts: "2026-01-01",
+      ends: "2026-01-07",
+      capacity: 5,
+      state: "closed",
+      committed: 4,
+      delivered: 4,
+      latestBurn: 101,
+    },
+  ];
+  const page = await board(t, data);
+  const cursors = [];
+  await page.route("**/projects/A/burn?*", (r) => {
+    const before = new URL(r.request().url()).searchParams.get("before");
+    cursors.push(before);
+    return r.fulfill({
+      json: {
+        entries: [
+          {
+            id: before ? 1 : 101,
+            recorded: "2026-01-01T10:00:00Z",
+            remaining: before ? 4 : 0,
+          },
+        ],
+        before: before ? undefined : 2,
+      },
+    });
+  });
+  await page
+    .locator("aside nav")
+    .getByRole("button", { name: "Planning", exact: true })
+    .click();
+  const summary = page.getByText("Burndown history", { exact: true });
+  await summary.waitFor();
+  assert.deepEqual(cursors, []);
+  await summary.click();
+  await page.getByText("Earlier updates").click();
+  await page.getByText("Later updates").click();
+  await page.getByText("Earlier updates").waitFor();
+  assert.deepEqual(cursors, [null, "2", null]);
+});

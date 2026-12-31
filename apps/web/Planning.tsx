@@ -16,7 +16,7 @@ function groupBySprint<T>(rows: T[], key: (value: T) => number | null) {
   }
   return groups;
 }
-export function Planning(props: Props) {
+export function Planning(props: Props & { path: string }) {
   const { t } = useTranslation();
   const { data, lead, busy, send } = props;
   const [base, setBase] = useState<number>();

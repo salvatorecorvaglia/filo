@@ -126,3 +126,32 @@ test("duplicate records report specific conflicts without exposing constraint na
     assert.deepEqual(result, { id, code: "CONFLICT", message: messages[id] });
   }
 });
+
+test("changed member fields batch lookups and report the unavailable field", async () => {
+  const config = defaults();
+  const first = crypto.randomUUID(),
+    second = crypto.randomUUID(),
+    person = crypto.randomUUID(),
+    missing = crypto.randomUUID();
+  config.fields = [
+    { id: first, name: "Reporter", kind: "Member" },
+    { id: second, name: "Reviewer", kind: "Member" },
+  ];
+  let reads = 0;
+  const tx = ([sql]) => {
+    if (!sql.startsWith("select id,name")) return {};
+    reads++;
+    return [{ id: person }];
+  };
+  const values = { [first]: person.toUpperCase(), [second]: person };
+  assert.deepEqual(await validateValues(tx, "A", config, values), {
+    [first]: person,
+    [second]: person,
+  });
+  assert.equal(reads, 1);
+  await assert.rejects(
+    validateValues(tx, "A", config, { ...values, [second]: missing }),
+    { id: "invalidValueFor", params: { name: "Reviewer" } },
+  );
+  assert.equal(reads, 2);
+});

@@ -110,6 +110,7 @@ export async function validateValues(
   for (const key of Object.keys(input))
     if (!config.fields.some((f) => !f.archived && f.id === key))
       fail(400, "unknownArchivedField");
+  const changedMembers = new Set<string>();
   for (const f of config.fields) {
     if (f.archived) continue;
     const v = input[f.id] ?? values[f.id];
@@ -137,14 +138,27 @@ export async function validateValues(
           if (!options(f).includes(v)) bad();
           break;
         case "Member":
-          if (
-            !z.uuid().safeParse(v).success ||
-            (v !== previous[f.id] &&
-              !(await projectPeople(tx, id, "field", v)).length)
-          )
-            bad();
+          if (!z.uuid().safeParse(v).success) bad();
+          if (v !== previous[f.id]) changedMembers.add(v.toLowerCase());
       }
     values[f.id] = v;
+  }
+  if (changedMembers.size) {
+    const people = await projectPeople(tx, id, "field", [...changedMembers]);
+    const valid = new Set(people.map((person) => person.id));
+    for (const f of config.fields) {
+      const value = values[f.id];
+      if (
+        f.kind === "Member" &&
+        !f.archived &&
+        typeof value === "string" &&
+        value !== previous[f.id]
+      ) {
+        if (!valid.has(value.toLowerCase()))
+          fail(400, "invalidValueFor", { name: f.name });
+        values[f.id] = value.toLowerCase();
+      }
+    }
   }
   return values;
 }

@@ -57,3 +57,88 @@ for (const [name, { ms, bytes, gzip }] of Object.entries({
     `${gzip} gzip bytes`,
   );
 console.log("Payload checks passed");
+
+import { randomUUID } from "node:crypto";
+import { validateValues } from "../apps/server/customize.ts";
+// Exercise the actual query builder and count SQL statements without logging parameters.
+import { snapshot } from "../apps/server/snapshot.ts";
+import { mutateTask } from "../apps/server/tasks.ts";
+import { defaults } from "../packages/contracts/config.ts";
+
+const statements = [];
+const probe = postgres({ debug: (_, sql) => statements.push(sql) });
+try {
+  const [user] = await probe`select id,role from accounts where role='Owner'`;
+  const access = { id: project.id, user, admin: true, lead: true };
+  statements.length = 0;
+  const start = performance.now();
+  const page = await snapshot(probe, access, { view: "board", compact: "1" });
+  const reads = statements.filter((s) => /^select/i.test(s.trim())).length;
+  console.log(
+    "Compact snapshot",
+    reads,
+    "SELECTs",
+    Math.round(performance.now() - start),
+    "ms",
+    Buffer.byteLength(JSON.stringify(page)),
+    "bytes",
+  );
+  assert.equal(reads, 4);
+  assert.equal(page.tasks[0].comments, 20);
+  const config = defaults(),
+    values = {};
+  for (let i = 0; i < 60; i++) {
+    const id = randomUUID();
+    config.fields.push({
+      id,
+      name: `Person ${i}`,
+      kind: "Member",
+      required: false,
+      archived: false,
+      options: "",
+    });
+    values[id] = user.id;
+  }
+  statements.length = 0;
+  await validateValues(probe, project.id, config, values);
+  assert.equal(statements.length, 1);
+  statements.length = 0;
+  await validateValues(probe, project.id, config, {}, values);
+  assert.equal(statements.length, 0);
+  const [sprint] =
+    await probe`insert into sprints(project,name,goal,starts,ends,capacity,state) values(${project.id},'Test','History',current_date,current_date,100,'active') returning id`;
+  await probe`insert into burn(sprint,remaining) select ${sprint.id},n from generate_series(1,1000)n`;
+  const planning = await measure("?view=planning&compact=1");
+  const lazy = await measure("?view=planning&compact=1&history=lazy");
+  assert.equal(planning.data.burn.length, 1000);
+  assert.equal(lazy.data.burn.length, 0);
+  assert.ok(lazy.bytes < planning.bytes);
+  console.log("Planning bytes, full vs lazy", planning.bytes, lazy.bytes);
+  const history = async (before = "") => {
+    const r = await fetch(`${url}/burn?sprint=${sprint.id}${before}`, {
+      headers: { cookie: `sid=${sid}` },
+    });
+    assert.equal(r.status, 200);
+    return r.json();
+  };
+  const latest = await history();
+  assert.equal(latest.entries.length, 100);
+  assert.equal(latest.entries.at(-1).id, lazy.data.sprints[0].latestBurn);
+  const older = await history(`&before=${latest.before}`);
+  assert.equal(older.entries.at(-1).id, latest.entries[0].id - 1);
+  await probe`update tasks set sprint=${sprint.id},points=1 where project=${project.id} and num=1`;
+  statements.length = 0;
+  await mutateTask(probe, access, {
+    type: "comment",
+    num: 1,
+    text: "New comment",
+  });
+  assert.ok(!statements.some((sql) => sql.includes("insert into burn")));
+  assert.equal(
+    (await snapshot(probe, access, { view: "board", compact: "1" })).tasks[0]
+      .comments,
+    21,
+  );
+} finally {
+  await probe.end();
+}

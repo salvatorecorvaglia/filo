@@ -19,11 +19,13 @@ export function snapshot(
     archives,
     descriptions,
     detail,
+    history,
     beforeActivity,
   } = snapshotQuery.parse(query);
   const lean = !!compact && !!view;
   const single = lean && !!detail && !!task;
   const interactive = view === "board" || view === "planning";
+  const lazy = view === "planning" && history === "lazy";
   const metrics = !view || view === "planning";
   return db.begin("isolation level repeatable read", async (tx) => {
     const [project] = await tx<
@@ -36,21 +38,16 @@ export function snapshot(
       view && !task
         ? []
         : await tx`select a.id,num,name,created::text,kind,body from activity a join accounts u on actor=u.id where project=${id} ${task ? tx`and num=${task}` : tx``} ${lean && beforeActivity ? tx`and a.id<${beforeActivity}` : tx``} order by a.id desc ${lean ? tx`limit ${activityPageSize + 1}` : tx``}`;
-    const comments =
-      interactive && !single
-        ? await tx`select num,count(*)::int total from activity where project=${id} and kind='comment' group by num`
-        : [];
-    const counts = new Map(comments.map((c) => [c.num, c.total]));
     const scope = single
       ? tx`and num=${task}`
       : archives
         ? tx``
         : tx`and (not archived or num=${task ?? null})`;
     const tasks = lean
-      ? await tx`select num,title,status,priority,assignee,labels,version,archived,sprint,points,extras,complete,to_char(due,'YYYY-MM-DD') as due_text
+      ? await tx`select comment_count as comments,num,title,status,priority,assignee,labels,version,archived,sprint,points,extras,complete,to_char(due,'YYYY-MM-DD') as due_text
  ${descriptions || single ? tx`,description` : task ? tx`,case when num=${task} then description end as description` : tx``}
  from tasks where project=${id} ${scope} order by position,num`
-      : await tx`select project,num,title,description,status,priority,assignee,labels,version,position,archived,sprint,points,started_at::text,done_at::text,extras,complete,to_char(due,'YYYY-MM-DD') as due_text from tasks t where project=${id} order by position,num`;
+      : await tx`select comment_count as comments,project,num,title,description,status,priority,assignee,labels,version,position,archived,sprint,points,started_at::text,done_at::text,extras,complete,to_char(due,'YYYY-MM-DD') as due_text from tasks t where project=${id} order by position,num`;
 
     const page = {
       tasks: tasks.map((t) => ({
@@ -59,7 +56,7 @@ export function snapshot(
           ? { due_text: undefined, description: t.description ?? undefined }
           : {}),
         due: t.due_text,
-        comments: single ? undefined : (counts.get(t.num) ?? 0),
+        comments: single ? undefined : interactive ? t.comments : 0,
       })),
       activity: lean ? activity.slice(0, activityPageSize) : activity,
       nextActivity:
@@ -74,10 +71,11 @@ export function snapshot(
       ...page,
       settings,
       sprints:
-        await tx`select id,name,goal,starts::text,ends::text,capacity,state,committed,delivered from sprints where project=${id} order by starts,id`,
-      burn: !metrics
-        ? []
-        : await tx`select sprint,recorded::text,remaining from burn join sprints s on s.id=sprint where s.project=${id} order by burn.id`,
+        await tx`select id,name,goal,starts::text,ends::text,capacity,state,committed,delivered ${lazy ? tx`,(select b.id from burn b where b.sprint=s.id order by b.id desc limit 1) as "latestBurn"` : tx``} from sprints s where project=${id} order by starts,id`,
+      burn:
+        lazy || !metrics
+          ? []
+          : await tx`select sprint,recorded::text,remaining from burn join sprints s on s.id=sprint where s.project=${id} order by burn.id`,
       flow: !metrics
         ? { throughput: 0, hours: null }
         : (

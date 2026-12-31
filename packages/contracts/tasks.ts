@@ -62,6 +62,7 @@ export const projectSnapshot = z.object({
       ends: z.string(),
       capacity: z.int(),
       state: z.enum(["planned", "active", "closed"]),
+      latestBurn: z.int().nullable().optional(),
       committed: z.int().nullable(),
       delivered: z.int().nullable(),
     }),

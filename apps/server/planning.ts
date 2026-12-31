@@ -21,20 +21,25 @@ export async function plan(
 ) {
   const id = project.id;
   const a = planningCommand.parse(input);
-  const sprints =
-    await tx`select * from sprints where project=${id} and state!='closed'`;
-  const active = sprints.find((s) => s.state === "active");
+  if (a.type === "limits") {
+    if (a.revision !== project.revision) fail(409, "settingsChangedReload");
+    await tx`update projects set revision=revision+1,doing=${a.doing},review=${a.review} where id=${id}`;
+    return;
+  }
   if (a.type === "plan") {
     if (a.ends < a.starts) fail(409, "endAfterStart");
     const { type, ...values } = a;
     await tx`insert into sprints ${tx({ ...values, project: id })}`;
-  } else if (a.type === "limits") {
-    if (a.revision !== project.revision) fail(409, "settingsChangedReload");
-    await tx`update projects set revision=revision+1,doing=${a.doing},review=${a.review} where id=${id}`;
-  } else if (a.type === "start") {
+    return;
+  }
+  const sprints =
+    await tx`select * from sprints where project=${id} and state!='closed'`;
+  const active = sprints.find((s) => s.state === "active");
+  if (a.type === "start") {
     if (active || !sprints.some((s) => s.id === a.sprint))
       fail(409, "onePlannedSprint");
     await tx`update sprints set state='active', committed=(select coalesce(sum(points),0) from tasks where sprint=${a.sprint} and not archived) where id=${a.sprint}`;
+    await recordBurn(tx, id);
   } else {
     const destination = sprints.find((s) => s.id === a.to);
     if (
@@ -51,7 +56,7 @@ export async function plan(
     } else {
       const requested = a.items.map((i) => i.num);
       moving =
-        await tx`select num,version,status,extras,archived,complete from unnest(${requested}::int[]) with ordinality as x(n,ord) join tasks on num=x.n and project=${id} order by x.ord`;
+        await tx`select num,version,status,extras,archived,complete,sprint,points from unnest(${requested}::int[]) with ordinality as x(n,ord) join tasks on num=x.n and project=${id} order by x.ord`;
       if (
         new Set(requested).size !== requested.length ||
         moving.length !== requested.length ||
@@ -84,6 +89,14 @@ export async function plan(
  position=case when ${!destination || a.type === "close"} or status='Backlog' then offsets.base+items.ord else position end,
  status=items.stage
  from items,offsets where project=${id} and num=items.n`;
+      if (
+        a.type === "assign" &&
+        active &&
+        moving.some(
+          (t) => t.points && (t.sprint === active.id) !== (a.to === active.id),
+        )
+      )
+        await recordBurn(tx, id);
       const body = destination
         ? `assigned to ${destination.name}`
         : "returned to backlog";

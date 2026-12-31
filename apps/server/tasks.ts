@@ -43,6 +43,7 @@ export function mutateTask(
       );
       if (!person) fail(400, "invalidAssignee");
     }
+    let burnChanged = false;
     let body: string;
     if (command.type === "comment") body = command.text;
     else {
@@ -66,6 +67,15 @@ export function mutateTask(
         archived,
         command.type === "move" ? {} : command.fields.extras,
       );
+      if (old?.sprint) {
+        const points =
+          command.type === "edit" && command.fields.points !== undefined
+            ? command.fields.points
+            : old.points;
+        const previous = old.archived || old.complete ? 0 : (old.points ?? 0);
+        const next = archived || column.complete ? 0 : (points ?? 0);
+        burnChanged = previous !== next;
+      }
       if (
         old?.sprint &&
         !archived &&
@@ -136,7 +146,7 @@ export function mutateTask(
     }
     await tx`insert into activity(project,num,actor,kind,body) values(${id},${num},${user.id},${command.type},${body})`;
     await tx`select pg_notify('filo_board',${id})`;
-    await recordBurn(tx, id);
+    if (burnChanged) await recordBurn(tx, id);
     return { num };
   });
 }

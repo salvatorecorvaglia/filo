@@ -501,7 +501,7 @@ export function Board({
       {!draft && alert}
       {planning && (
         <>
-          <Planning {...props} />
+          <Planning {...props} path={path} />
           <h2 className="planning-work">{t("planning.work")}</h2>
         </>
       )}

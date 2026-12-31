@@ -131,6 +131,7 @@ export const membership = z.object({
 
 export const activityPageSize = 50;
 export const snapshotQuery = z.object({
+  history: z.literal("lazy").optional(),
   compact: z.literal("1").optional(),
   detail: z.literal("1").optional(),
   archives: z.literal("1").optional(),
@@ -172,3 +173,14 @@ export const accessChange = z.discriminatedUnion("action", [
 ]);
 export type AccessList = z.infer<typeof projectAccessList>;
 export type AccessChange = z.infer<typeof accessChange>;
+
+export const burnQuery = z.object({
+  sprint: z.coerce.number().pipe(positiveId),
+  before: z.coerce.number().pipe(positiveId).optional(),
+});
+export const burnPage = z.object({
+  entries: z.array(
+    z.object({ id: positiveId, remaining: z.int(), recorded: z.string() }),
+  ),
+  before: positiveId.optional(),
+});

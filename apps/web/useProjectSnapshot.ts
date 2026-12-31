@@ -65,6 +65,7 @@ export function useProjectSnapshot(
       const pageRequest = history.current;
       const requestedOptions = options.current;
       const params = new URLSearchParams({ view, compact: "1" });
+      if (view === "planning") params.set("history", "lazy");
       if (task) params.set("detail", "1");
       else {
         if (requestedOptions.archives) params.set("archives", "1");
@@ -247,6 +248,12 @@ export function useProjectSnapshot(
       };
       // The server sends a refresh on every connection, including reconnects.
       client.onmessage = () => {
+        if (initial) {
+          clearTimeout(initial);
+          initial = 0;
+          void refresh();
+          return;
+        }
         if (!pending)
           pending = window.setTimeout(() => {
             pending = 0;
@@ -268,7 +275,12 @@ export function useProjectSnapshot(
       retry = 0;
       start();
     }
-    void refresh();
+    // Subscribe before reading so the server handshake doubles as the first
+    // refresh. Fall back to HTTP when the socket is slow or unavailable.
+    let initial = window.setTimeout(() => {
+      initial = 0;
+      void refresh();
+    }, 12);
     start();
     window.addEventListener("focus", refresh);
     window.addEventListener("online", online);
@@ -278,7 +290,7 @@ export function useProjectSnapshot(
       mounted.current = false;
       request.current?.controller.abort();
       request.current = null;
-      for (const timer of [retry, pending, stable, deadline])
+      for (const timer of [initial, retry, pending, stable, deadline])
         clearTimeout(timer);
       if (socket) {
         socket.onopen = socket.onmessage = socket.onclose = null;

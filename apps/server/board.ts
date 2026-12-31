@@ -1,11 +1,15 @@
 import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
-import { membership, newProject } from "../../packages/contracts/api.ts";
+import {
+  burnQuery,
+  membership,
+  newProject,
+} from "../../packages/contracts/api.ts";
 import { type Authorization, admin, checkWriter } from "./access.ts";
 import { customize } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { registerManagement } from "./manage.ts";
-import { plan, recordBurn } from "./planning.ts";
+import { plan } from "./planning.ts";
 import type { ProjectRow } from "./projectQueries.ts";
 import { registerRealtime } from "./realtime.ts";
 import { audit } from "./security.ts";
@@ -33,6 +37,14 @@ export async function registerBoard(
       };
     },
   );
+  app.get(`${route}/burn`, async (req) => {
+    const { id } = await access(req.params, req);
+    const { sprint, before } = burnQuery.parse(req.query);
+    const rows =
+      await db`select b.id,b.recorded::text,b.remaining from burn b join sprints s on s.id=b.sprint where s.project=${id} and b.sprint=${sprint} ${before ? db`and b.id<${before}` : db``} order by b.id desc limit 101`;
+    const entries = rows.slice(0, 100).reverse();
+    return { entries, before: rows.length > 100 ? entries[0].id : undefined };
+  });
   app.post("/api/v1/projects", async (req) => {
     const user = await current(req);
     if (!user || !admin(user.role)) fail(403, "administratorRequired");
@@ -74,7 +86,7 @@ export async function registerBoard(
         if (endpoint === "settings")
           await customize(tx, id, user.id, project, req.body);
         else await plan(tx, project, user.id, req.body);
-        await recordBurn(tx, id);
+
         await tx`select pg_notify('filo_board',${id})`;
         return { ok: true };
       });
