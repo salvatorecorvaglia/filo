@@ -30,7 +30,7 @@ docker compose up -d --build
 
 The Fastify factory in `apps/server/app.ts` registers routes without binding a port or starting the worker. The process entry point owns migrations, background tasks and shutdown. Use `app.inject` for route tests and close the app after each fixture.
 
-Define request and response schemas in `packages/contracts` and derive TypeScript types from them. Keep deployment policy and database access on the server. Preserve v1 response fields, including nullable values and role-specific omissions. API errors expose a stable `code` and a human-readable `message`. Run `pnpm test:coverage` for loaded TypeScript modules in the contracts, server and web packages, then `pnpm test:baseline` for the isolated PostgreSQL suite.
+Define request and response schemas in `packages/contracts` and derive TypeScript types from them. Keep deployment policy and database access on the server. Preserve v1 response fields, including nullable values and role-specific omissions. API errors expose a stable `code` and a human-readable `message`. Run `pnpm test:coverage` for loaded TypeScript modules in the contracts, server and web directories, then `pnpm test:baseline` for the isolated PostgreSQL suite.
 
 ## Making changes
 
