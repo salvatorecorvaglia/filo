@@ -24,6 +24,12 @@ import "./planning.css";
 import { Agenda } from "./Agenda.tsx";
 import { BoardGrid } from "./BoardGrid.tsx";
 import { TaskDrawer } from "./TaskDrawer.tsx";
+import {
+  emptyFilters,
+  matches,
+  readFilters,
+  TaskFilters,
+} from "./TaskFilters.tsx";
 import { useProjectSnapshot } from "./useProjectSnapshot.ts";
 
 type Status = Task["status"];
@@ -46,6 +52,8 @@ export function Board({
   const [layoutId, choose] = useState(
     () => localStorage.getItem(storageKey) ?? "",
   );
+  const tipKey = `onboard:${user}:${project.id}`;
+  const [dismissed, dismiss] = useState(() => !!localStorage.getItem(tipKey));
   const [announcement, announce] = useState("");
 
   const key = `filters:${user}:${project.id}:${page}`;
@@ -53,6 +61,11 @@ export function Board({
   const [agenda, setAgenda] = useState(
     () => mine && localStorage.getItem(viewKey) !== "board",
   );
+  const [extra, setExtra] = useState(() => readFilters(`${key}:extra`));
+  const activeFilters = Object.values(extra).some(Boolean);
+  useEffect(() => {
+    sessionStorage.setItem(`${key}:extra`, JSON.stringify(extra));
+  }, [key, extra]);
   const [sprint, filter] = useState(
     () => sessionStorage.getItem(`${key}:sprint`) ?? "",
   );
@@ -68,6 +81,7 @@ export function Board({
     sessionStorage.setItem(`${key}:query`, query);
     sessionStorage.setItem(`${key}:archive`, String(archive));
   }, [key, sprint, query, archive]);
+  const [quick, fast] = useState(false);
   const [draft, edit] = useState<Task>();
   const viewer = project.role === "Viewer";
 
@@ -120,6 +134,7 @@ export function Board({
         (!backlog || t.status === "Backlog") &&
         (!scope || t.sprint === Number(scope)) &&
         t.archived === archive &&
+        matches(t, extra) &&
         (!layout ||
           layout.priority === "All" ||
           layout.priority === t.priority) &&
@@ -130,7 +145,7 @@ export function Board({
             .toLowerCase()
             .includes(needle)),
     );
-  }, [data, query, scope, backlog, archive, layout, mine, user]);
+  }, [data, query, scope, backlog, archive, layout, mine, user, extra]);
   const taskIndex = useMemo(
     () => new Map(data?.tasks.map((task) => [task.num, task])),
     [data],
@@ -224,6 +239,14 @@ export function Board({
             : null,
       archived: false,
     });
+  const startQuick = () => {
+    fast(true);
+    add(
+      backlog
+        ? "Backlog"
+        : (columns.find((c) => c.id === "Ready")?.id ?? columns[0].id),
+    );
+  };
   const alert = error && <p role="alert">{error}</p>;
   return (
     <div className="board">
@@ -280,6 +303,7 @@ export function Board({
         {!viewer && !archive && !scope && (
           <button
             type="button"
+            id="create-task"
             className="primary"
             onClick={() =>
               add(
@@ -354,25 +378,70 @@ export function Board({
           ))}
         </fieldset>
       )}
-      {!draft && syncAlert}
-
-      {(query || scope || layout || archive) && (
-        <button
-          type="button"
-          onClick={() => {
-            searchInput.current?.focus();
-            search("");
-            filter("");
-            show(false);
-            if (layout) {
-              choose("");
-              localStorage.removeItem(storageKey);
+      <div className="view-tools">
+        <TaskFilters
+          data={data}
+          storage={`${key}:views`}
+          current={{
+            ...extra,
+            query,
+            sprint: scope,
+            archive,
+            layout: layout?.id ?? "",
+          }}
+          mine={mine}
+          backlog={backlog}
+          apply={({
+            person,
+            priority,
+            status,
+            label,
+            query,
+            sprint,
+            archive,
+            layout: next,
+          }) => {
+            setExtra({ person, priority, status, label });
+            search(query);
+            filter(sprint);
+            show(archive);
+            if (page === "Board" && next !== (layout?.id ?? "")) {
+              choose(next);
+              localStorage.setItem(storageKey, next);
             }
           }}
-        >
-          {t("board.clearFilters")}
-        </button>
-      )}
+        />
+        {!viewer && !archive && !scope && (
+          <button
+            className="quick-create"
+            type="button"
+            id="quick-create"
+            onClick={startQuick}
+          >
+            {t("ui.quick")} <kbd>Alt + C</kbd>
+          </button>
+        )}
+        {!draft && syncAlert}
+
+        {(activeFilters || query || scope || layout || archive) && (
+          <button
+            type="button"
+            onClick={() => {
+              setExtra(emptyFilters);
+              searchInput.current?.focus();
+              search("");
+              filter("");
+              show(false);
+              if (layout) {
+                choose("");
+                localStorage.removeItem(storageKey);
+              }
+            }}
+          >
+            {t("board.clearFilters")}
+          </button>
+        )}
+      </div>
       {missingResults && !syncError && (
         <p className="result-notice" role="status">
           {t(archive ? "board.loadingArchive" : "board.searching")}
@@ -383,10 +452,16 @@ export function Board({
         !planning &&
         !list &&
         !backlog &&
-        (mine || viewer || archive || query || scope || layout) &&
+        (activeFilters ||
+          mine ||
+          viewer ||
+          archive ||
+          query ||
+          scope ||
+          layout) &&
         !tasks.some((t) => visible.has(t.status)) && (
           <p className="result-notice" role="status">
-            {query || scope || layout
+            {activeFilters || query || scope || layout
               ? t("board.noMatch")
               : archive
                 ? t("board.noArchived")
@@ -395,12 +470,45 @@ export function Board({
                   : t("board.noTasks")}
           </p>
         )}
+      {page === "Board" &&
+        !dismissed &&
+        !viewer &&
+        !archive &&
+        !data.tasks.length &&
+        !query &&
+        !scope &&
+        !activeFilters &&
+        !syncError && (
+          <div className="welcome-tip">
+            <div>
+              <b>{t("ui.first")}</b>
+              <p>
+                {t("ui.intro")} <span>{t("ui.tip")}</span>
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-label={t("ui.closeTip")}
+              onClick={() => {
+                localStorage.setItem(tipKey, "1");
+                dismiss(true);
+              }}
+            >
+              ×
+            </button>
+          </div>
+        )}
       {!draft && alert}
       {planning && (
         <>
           <Planning {...props} />
           <h2 className="planning-work">{t("planning.work")}</h2>
         </>
+      )}
+      {(list || backlog) && !archive && (
+        <p className="view-hint">
+          {t(list ? "ui.list" : viewer ? "ui.backlogRead" : "ui.backlog")}
+        </p>
       )}
       {agenda ? (
         <Agenda tasks={tasks} columns={columns} code={data.code} open={edit} />
@@ -410,7 +518,7 @@ export function Board({
           emptyMessage={
             missingResults || syncError
               ? undefined
-              : query || scope
+              : activeFilters || query || scope
                 ? t("list.noMatching")
                 : archive
                   ? t("board.noArchived")
@@ -455,6 +563,7 @@ export function Board({
       )}
       {draft && (
         <TaskDrawer
+          quick={quick}
           {...{
             draft,
             data,
@@ -466,7 +575,10 @@ export function Board({
             send,
             alert,
             syncAlert,
-            edit,
+            edit: (next) => {
+              fast(false);
+              edit(next);
+            },
             warn,
             loadedTask,
             syncError,

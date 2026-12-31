@@ -56,6 +56,8 @@ export function BoardGrid({
 }) {
   const { t: tr } = useTranslation();
   const config = data.settings;
+  const [folded, fold] = useState<string[]>([]);
+  const expanded = columns.filter((c) => !folded.includes(c.id));
   const [moving, drag] = useState<Task>();
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 4 } }),
@@ -111,7 +113,17 @@ export function BoardGrid({
       <div
         className={`lanes ${layout?.compact ? "compact" : ""}`}
         data-large={tasks.length >= 250 || undefined}
-        style={{ "--columns": columns.length } as CSSProperties}
+        style={
+          {
+            gridTemplateColumns: columns
+              .map((c) =>
+                folded.includes(c.id)
+                  ? "48px"
+                  : "var(--lane-size, minmax(180px, 1fr))",
+              )
+              .join(" "),
+          } as CSSProperties
+        }
       >
         {rows.map((row) => (
           <Fragment key={row}>
@@ -132,6 +144,14 @@ export function BoardGrid({
               return (
                 <Lane
                   key={status}
+                  folded={folded.includes(status)}
+                  toggle={() =>
+                    fold((old) =>
+                      old.includes(status)
+                        ? old.filter((id) => id !== status)
+                        : [...old, status],
+                    )
+                  }
                   stage={stage}
                   row={row}
                   status={status}
@@ -166,7 +186,7 @@ export function BoardGrid({
                                 ? 1
                                 : 0;
                           const destination =
-                            columns[columns.indexOf(stage) + delta];
+                            expanded[expanded.indexOf(stage) + delta];
                           if (
                             !destination ||
                             (key === "ArrowUp" && !index) ||

@@ -1,4 +1,4 @@
-import { LogOut, Moon, Sun } from "lucide-react";
+import { ChevronUp, LogOut, Moon, PanelLeft, Search, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
@@ -16,9 +16,11 @@ import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { pageLabel } from "./labels.ts";
 import "@fontsource-variable/inter";
 import "./style.css";
+import "./controls.css";
 
 import { AuthForm } from "./AuthForm.tsx";
 import { logo } from "./Brand.tsx";
+import { CommandPalette } from "./CommandPalette.tsx";
 import { Navigation } from "./Navigation.tsx";
 
 const Overview = lazy(() =>
@@ -79,6 +81,9 @@ function App() {
   );
   const user = session?.user;
   const [page, navigate] = useState("Board");
+  const [collapsed, fold] = useState(() => localStorage.sidebar === "compact");
+  const [commands, palette] = useState(false);
+  const [profile, menu] = useState(false);
   const [dirty, markDirty] = useState(false);
   const [preferredProject, selectProject] = useState(
     () => sessionStorage.project ?? localStorage.project,
@@ -89,6 +94,45 @@ function App() {
   useEffect(() => {
     if (project) sessionStorage.project = project.id;
   }, [project]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        !user ||
+        !project ||
+        e.isComposing ||
+        document.querySelector("dialog[open]")
+      )
+        return;
+      if (e.key === "Escape") menu(false);
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        palette(true);
+        return;
+      }
+      if (
+        e.ctrlKey ||
+        e.metaKey ||
+        !e.altKey ||
+        (e.target instanceof HTMLElement &&
+          e.target.closest("input,textarea,select,[contenteditable]"))
+      )
+        return;
+      if (e.code === "Slash") {
+        const search =
+          document.querySelector<HTMLInputElement>(".toolbar input");
+        if (search) {
+          e.preventDefault();
+          search.focus();
+        }
+      }
+      if (e.code === "KeyC" && !e.repeat) {
+        e.preventDefault();
+        document.getElementById("quick-create")?.click();
+      }
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [user, project]);
   async function submit(action: string, data = {}) {
     if (busy) return;
     wait(true);
@@ -108,6 +152,7 @@ function App() {
   }
   const alert = error && <p role="alert">{error}</p>;
   function openPage(title: string) {
+    menu(false);
     if (page !== title && canDiscard(dirty)) {
       markDirty(false);
       navigate(title);
@@ -134,7 +179,7 @@ function App() {
       ) : !project || !Board ? (
         <section>{alert || t("auth.noProjects")}</section>
       ) : (
-        <div className="shell">
+        <div className="shell" data-compact={collapsed}>
           <a className="skip" href="#workspace">
             {t("auth.skipToWorkspace")}
           </a>
@@ -173,42 +218,84 @@ function App() {
                 ))}
               </select>
             </label>
+            <button
+              type="button"
+              className="command-launch"
+              title={t("ui.commands")}
+              aria-keyshortcuts="Control+k Meta+k"
+              onClick={() => palette(true)}
+            >
+              <Search />
+              <span>{t("ui.commands")}</span>
+              <kbd>⌘ K</kbd>
+            </button>
             <Navigation
+              admin={user.role !== "Member"}
               page={page}
               lead={project.role === "Lead"}
               onNavigate={openPage}
             />
             <div className="sidebarFooter">
-              <div className="userChip">
-                <span className="avatar" aria-hidden="true">
-                  {initials}
-                </span>
-                <div>
+              {profile && (
+                <div className="profile-options">
+                  <button type="button" onClick={() => openPage("Account")}>
+                    {t("ui.account")}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      menu(false);
+                      if (canDiscard(dirty)) void submit("auth/logout");
+                    }}
+                    disabled={busy}
+                  >
+                    <LogOut />
+                    {t("auth.signOut")}
+                  </button>
+                </div>
+              )}
+              <button
+                className="userChip"
+                type="button"
+                aria-expanded={profile}
+                onClick={() => menu(!profile)}
+              >
+                <span className="avatar">{initials}</span>
+                <span className="profile-text">
                   <b>{user.name}</b>
                   <small>{user.email}</small>
-                </div>
-              </div>
+                </span>
+                <span className="sr-only">{t("ui.profile")}</span>
+                <ChevronUp />
+              </button>
               <div className="sidebarActions">
                 <LanguageSwitch />
                 {theme}
-                <button
-                  type="button"
-                  className="logout"
-                  disabled={busy}
-                  onClick={() => {
-                    if (canDiscard(dirty)) {
-                      void submit("auth/logout");
-                    }
-                  }}
-                >
-                  <LogOut />
-                  {t("auth.signOut")}
-                </button>
               </div>
             </div>
           </aside>
           <article tabIndex={-1} id="workspace">
+            {commands && (
+              <CommandPalette
+                admin={user.role !== "Member"}
+                lead={project.role === "Lead"}
+                close={() => palette(false)}
+                navigate={openPage}
+              />
+            )}
             <header>
+              <button
+                type="button"
+                className="sidebar-toggle"
+                aria-label={t(collapsed ? "ui.expand" : "ui.collapse")}
+                onClick={() => {
+                  localStorage.sidebar = collapsed ? "full" : "compact";
+                  fold(!collapsed);
+                  menu(false);
+                }}
+              >
+                <PanelLeft />
+              </button>
               <nav className="breadcrumbs" aria-label={t("nav.breadcrumbs")}>
                 <button
                   className="breadcrumb-link"
@@ -218,7 +305,7 @@ function App() {
                 >
                   {session.org}
                 </button>
-                {page !== "Overview" && (
+                {!["Overview", "Account"].includes(page) && (
                   <>
                     <span aria-hidden="true">/</span>
                     {page === "Board" ? (
@@ -236,7 +323,13 @@ function App() {
                   </>
                 )}
                 <span aria-hidden="true">/</span>
-                <span aria-current="page">{pageLabel(page, t)}</span>
+                <span aria-current="page">
+                  {page === "Account"
+                    ? t("ui.account")
+                    : page === "Manage"
+                      ? t("ui.manage")
+                      : pageLabel(page, t)}
+                </span>
               </nav>
             </header>
             <Suspense
@@ -246,7 +339,7 @@ function App() {
                 </div>
               }
             >
-              {page !== "Overview" ? (
+              {!["Overview", "Account", "Manage"].includes(page) ? (
                 <Board
                   onDirtyChange={markDirty}
                   key={`${project.id}:${page}`}
@@ -257,6 +350,7 @@ function App() {
                 />
               ) : (
                 <Overview
+                  page={page}
                   openPage={openPage}
                   user={user}
                   project={project}

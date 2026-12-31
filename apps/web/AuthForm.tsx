@@ -1,6 +1,8 @@
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, Eye, EyeOff } from "lucide-react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { logo } from "./Brand.tsx";
+import { IconButton } from "./Controls.tsx";
 export function AuthForm({
   busy,
   submit,
@@ -13,6 +15,7 @@ export function AuthForm({
   setup: boolean;
 }) {
   const { t } = useTranslation();
+  const [visible, reveal] = useState(false);
   const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
   const mode = setup ? "setup" : invite ? "join" : "login";
   return (
@@ -74,18 +77,36 @@ export function AuthForm({
         )}
         <label>
           {t("auth.email")}
-          <input name="email" type="email" required />
+          <input name="email" autoComplete="username" type="email" required />
         </label>
-        <label>
-          {t("auth.password")}
+        <label htmlFor="password">{t("auth.password")}</label>
+        <div className="password-field">
           <input
+            id="password"
             name="password"
-            type="password"
-            minLength={12}
-            placeholder={t("auth.passwordPlaceholder")}
+            type={visible ? "text" : "password"}
+            autoComplete={
+              mode === "login" ? "current-password" : "new-password"
+            }
+            minLength={mode === "login" ? undefined : 12}
+            placeholder={t(
+              mode === "login" ? "ui.password" : "auth.passwordPlaceholder",
+            )}
             required
           />
-        </label>
+          <IconButton
+            label={t(visible ? "ui.hide" : "ui.show")}
+            onClick={() => reveal(!visible)}
+          >
+            {visible ? <EyeOff /> : <Eye />}
+          </IconButton>
+        </div>
+        {mode === "login" && (
+          <details className="login-help">
+            <summary>{t("ui.help")}</summary>
+            <p>{t("ui.recovery")}</p>
+          </details>
+        )}
         {alert}
         <button type="submit" disabled={busy}>
           {mode === "setup"

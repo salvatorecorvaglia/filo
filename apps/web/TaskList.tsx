@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import { assignmentLimit } from "../../packages/contracts/api.ts";
 import { allowed } from "../../packages/contracts/config.ts";
 import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
-import { stageLabel } from "./labels.ts";
+import { localeFor, priorityLabel, stageLabel } from "./labels.ts";
 import type { PlanningProps as Props } from "./planningTypes.ts";
 
 type ListActions = {
@@ -197,7 +197,7 @@ const TaskRow = memo(function TaskRow({
   atLimit: boolean;
   toggle: (task: Task, on: boolean) => void;
 }) {
-  const { t: tr } = useTranslation();
+  const { t: tr, i18n } = useTranslation();
   const { positions, ordered, people, sprints, stages, options } = index;
   const i = positions.get(t.num) ?? -1;
   return (
@@ -240,6 +240,23 @@ const TaskRow = memo(function TaskRow({
         {(t.assignee ? people.get(t.assignee) : undefined) ??
           tr("list.unassigned")}
       </small>
+      {backlog ? (
+        <small>#{i + 1}</small>
+      ) : (
+        <small>
+          {priorityLabel(t.priority, tr)}{" "}
+          {t.due && (
+            <time dateTime={t.due}>
+              {" "}
+              ·{" "}
+              {new Date(t.due).toLocaleDateString(
+                localeFor(i18n.resolvedLanguage ?? "it"),
+                { timeZone: "UTC" },
+              )}
+            </time>
+          )}
+        </small>
+      )}
       {backlog && !locked && (
         <div className="line">
           <button

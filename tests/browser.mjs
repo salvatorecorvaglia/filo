@@ -42,7 +42,7 @@ async function login() {
     }))
       await page.locator(`[name=${name}]`).fill(value);
   }
-  await page.locator("form button").click();
+  await page.locator("form button[type=submit]").click();
   await page.getByText("● Live").waitFor();
   return page;
 }
@@ -109,7 +109,7 @@ try {
   const toggleTheme = () => p.getByLabel("Toggle theme").click();
   const views = {
     Board: ".lanes",
-    "My work": ".agenda",
+    "My work": ".work-switch",
     Planning: ".planner",
     Backlog: ".tasklist",
     List: ".tasklist",
@@ -144,7 +144,8 @@ try {
   await nav("Board");
   await p.getByText(title).first().waitFor();
   await p.setViewportSize({ width: 1366, height: 850 });
-  await p.locator("aside .logout").click();
+  await p.locator("aside .userChip").click();
+  await p.getByRole("button", { name: "Sign out" }).click();
   await p.getByText("Welcome back").waitFor();
   await scan("Login");
   assert.deepEqual(errors, []);

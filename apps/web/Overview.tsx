@@ -144,6 +144,7 @@ function InviteForm({
   );
 }
 export function Overview({
+  page,
   openPage,
   user,
   project,
@@ -152,6 +153,7 @@ export function Overview({
   warn,
   alert,
 }: {
+  page: string;
   openPage: (page: string) => void;
   user: NonNullable<Session["user"]>;
   project: NonNullable<Session["projects"]>[number];
@@ -164,83 +166,92 @@ export function Overview({
   return (
     <div className="content">
       <p>{t("overview.eyebrow")}</p>
-      <h1>{t("overview.welcome", { name: user.name.split(" ")[0] })}</h1>
-      <div className="banner">
-        <Columns3 />
-        <h2>{project.name}</h2>
-        {t("overview.projectWorkspace", {
-          role: roleLabel(project.role, t),
-        })}
-      </div>
-      <ProjectDashboard
-        key={project.id}
-        project={project.id}
-        user={user.id}
-        openPage={openPage}
-      />
-      <h2 className="account-heading">{t("overview.account")}</h2>
-      <div className="box">
-        <h3>
-          <LockKeyhole />
-          {t("overview.yourAccess")}
-        </h3>
-        {user.email} · {roleLabel(user.role, t)}
-      </div>
-      <Sessions />
-      {user.role !== "Member" && (
-        <h2 className="account-heading">{t("overview.manage")}</h2>
+      {page === "Overview" && (
+        <>
+          <h1>{t("overview.welcome", { name: user.name.split(" ")[0] })}</h1>
+          <div className="banner">
+            <Columns3 />
+            <h2>{project.name}</h2>
+            {t("overview.projectWorkspace", {
+              role: roleLabel(project.role, t),
+            })}
+          </div>
+          <ProjectDashboard
+            key={project.id}
+            project={project.id}
+            user={user.id}
+            openPage={openPage}
+          />
+        </>
       )}
-      {user.role !== "Member" && (
-        <InviteForm
-          key={project.id}
-          project={project}
-          owner={user.role === "Owner"}
-        />
+      {page === "Account" && (
+        <>
+          <h1>{t("overview.account")}</h1>
+          <div className="box">
+            <h3>
+              <LockKeyhole />
+              {t("overview.yourAccess")}
+            </h3>
+            {user.email} · {roleLabel(user.role, t)}
+          </div>
+          <Sessions />
+        </>
       )}
-      {user.role !== "Member" && (
-        <MemberForm key={project.id} project={project} />
-      )}
-      {user.role !== "Member" && (
-        <form
-          className="box"
-          onSubmit={async (e) => {
-            e.preventDefault();
-            if (busy) return;
-            wait(true);
-            try {
-              sessionStorage.project = localStorage.project =
-                projectCreated.parse(
-                  await api(
-                    "projects",
-                    Object.fromEntries(new FormData(e.currentTarget)),
-                  ),
-                ).id;
-              location.reload();
-            } catch (err) {
-              warn(errorMessage(err));
-            } finally {
-              wait(false);
-            }
-          }}
-        >
-          <h3>{t("overview.newProject")}</h3>
-          <label>
-            {t("overview.projectName")}
-            <input name="name" required />
-          </label>
-          <label>
-            {t("overview.taskPrefix")}
-            <input
-              name="code"
-              placeholder="ENG"
-              pattern="[a-zA-Z][a-zA-Z0-9]{1,7}"
-              required
-            />
-          </label>
-          <button disabled={busy} type="submit">
-            {t("overview.createProject")}
-          </button>
-        </form>
+      {page === "Manage" && user.role !== "Member" && (
+        <>
+          <h1>
+            {t("overview.manage")} · {project.name}
+          </h1>
+
+          <InviteForm
+            key={project.id}
+            project={project}
+            owner={user.role === "Owner"}
+          />
+
+          <MemberForm key={project.id} project={project} />
+
+          <form
+            className="box"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              if (busy) return;
+              wait(true);
+              try {
+                sessionStorage.project = localStorage.project =
+                  projectCreated.parse(
+                    await api(
+                      "projects",
+                      Object.fromEntries(new FormData(e.currentTarget)),
+                    ),
+                  ).id;
+                location.reload();
+              } catch (err) {
+                warn(errorMessage(err));
+              } finally {
+                wait(false);
+              }
+            }}
+          >
+            <h3>{t("overview.newProject")}</h3>
+            <label>
+              {t("overview.projectName")}
+              <input name="name" required />
+            </label>
+            <label>
+              {t("overview.taskPrefix")}
+              <input
+                name="code"
+                placeholder="ENG"
+                pattern="[a-zA-Z][a-zA-Z0-9]{1,7}"
+                required
+              />
+            </label>
+            <button disabled={busy} type="submit">
+              {t("overview.createProject")}
+            </button>
+          </form>
+        </>
       )}
       {alert}
     </div>

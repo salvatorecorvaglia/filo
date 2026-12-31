@@ -193,12 +193,12 @@ try {
     data.settings = route.request().postDataJSON().settings;
     data.revision++;
     await route.fulfill({ json: { ok: true } });
-    await a.locator(".custom fieldset:enabled").waitFor();
+    await a.locator(".custom > fieldset:enabled").waitFor();
     assert.equal(await names.count(), count);
     assert.equal(await names.first().inputValue(), "Updated");
   });
   await test("invitation shows its grant and clears on navigation", async () => {
-    await nav("Overview").click();
+    await nav("Manage workspace").click();
     const link = "http://filo.test/#invite=fixture";
     await a.route("**/invites", (route) => route.fulfill({ json: { link } }), {
       times: 1,
@@ -211,11 +211,11 @@ try {
     assert.equal(await result.inputValue(), link);
     assert.match(await result.locator("..").innerText(), /Project A.*Admin/);
     await nav("Board").click();
-    await nav("Overview").click();
+    await nav("Manage workspace").click();
     assert.equal(await result.count(), 0);
   });
   await test("BUG-05 delayed membership feedback stays in its project", async () => {
-    await nav("Overview").click();
+    await nav("Manage workspace").click();
     const form = a
       .locator("form")
       .filter({ hasText: "Add an existing teammate" });
@@ -232,7 +232,7 @@ try {
     const done = a.waitForResponse("**/projects/A/members");
     await route.fulfill({ json: { ok: true } });
     await done;
-    await nav("Overview").click();
+    await nav("Manage workspace").click();
     await form.waitFor();
     assert.equal(await form.getByText(/Added to/).count(), 0);
     await a.getByLabel("Current project").selectOption("A");

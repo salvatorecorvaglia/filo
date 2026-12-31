@@ -8,7 +8,7 @@
 .summaries {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   align-items: start;
   margin-bottom: 16px;
 }
@@ -20,7 +20,7 @@
   overflow-wrap: anywhere;
   background: var(--panel);
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-sm);
 }
 
@@ -42,14 +42,14 @@
 
 .line small {
   margin-left: auto;
-  font-size: 12px;
+  font-size: var(--font-small);
   color: var(--hint);
 }
 
 .summary {
   display: grid;
   gap: 10px;
-  font-size: 13px;
+  font-size: var(--font-control);
 }
 
 .summary > div {
@@ -92,7 +92,7 @@ summary:hover {
 }
 
 .planner .settings summary {
-  font-size: 13px;
+  font-size: var(--font-control);
 }
 
 .planner progress {
@@ -132,7 +132,7 @@ summary:hover {
 }
 
 .planner details > div {
-  font-size: 12px;
+  font-size: var(--font-small);
   color: var(--hint);
 }
 
@@ -140,7 +140,7 @@ summary:hover {
   padding: 4px 14px 8px;
   background: var(--panel);
   border: 1px solid var(--line-soft);
-  border-radius: 12px;
+  border-radius: var(--radius-panel);
   box-shadow: var(--shadow-sm);
 }
 
@@ -163,7 +163,7 @@ summary:hover {
 }
 
 .tasklist form b {
-  font-size: 13px;
+  font-size: var(--font-control);
   font-weight: 600;
 }
 
@@ -178,7 +178,7 @@ summary:hover {
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
 }
 
 .tasklist form button {
@@ -189,10 +189,10 @@ summary:hover {
 .taskrow {
   display: flex;
   flex-wrap: wrap;
-  gap: 12px;
+  gap: var(--space-3);
   align-items: center;
   padding: 10px 2px;
-  font-size: 13px;
+  font-size: var(--font-control);
   border-top: 1px solid var(--line-soft);
 }
 
@@ -216,7 +216,7 @@ summary:hover {
 .taskrow > small {
   width: 125px;
   overflow-wrap: anywhere;
-  font-size: 12px;
+  font-size: var(--font-small);
   color: var(--hint);
 }
 
@@ -235,7 +235,7 @@ summary:hover {
   height: 30px;
   padding: 4px 26px 4px 8px;
   margin: 0 4px 0 0;
-  font-size: 12px;
+  font-size: var(--font-small);
 }
 
 @supports (appearance: base-select) {

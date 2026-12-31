@@ -42,7 +42,7 @@ dialog > .toolbar {
 
 .toolbar small {
   margin-right: auto;
-  font-size: 12px;
+  font-size: var(--font-small);
   font-weight: 500;
   color: var(--success);
 }
@@ -60,20 +60,20 @@ dialog form label {
 
 .toolbar label input {
   width: 190px;
-  height: 36px;
+  height: var(--control-size);
   padding: 7px 10px 7px 32px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-control);
 }
 
 .board select.scope,
 .toolbar select.scope {
   width: auto;
   max-width: 210px;
-  height: 36px;
+  height: var(--control-size);
   padding: 6px 30px 6px 10px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-control);
 }
 
 @supports (appearance: base-select) {
@@ -90,7 +90,7 @@ dialog form > textarea + button {
 .board button {
   width: auto;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--font-control);
 }
 
 .laneTitle button {
@@ -112,7 +112,7 @@ dialog > .toolbar button {
   color: var(--hint);
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
 }
 
 dialog form > .row {
@@ -136,7 +136,7 @@ dialog form > .row {
 .lanes {
   display: grid;
   grid-template-columns: repeat(var(--columns, 5), minmax(200px, 1fr));
-  gap: 12px;
+  gap: var(--space-3);
   align-items: stretch;
   min-height: calc(100dvh - 200px);
   padding-bottom: 6px;
@@ -166,11 +166,11 @@ dialog form > .row {
 .laneTitle {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-2);
   min-height: 38px;
   padding: 4px 6px 10px;
   overflow-wrap: anywhere;
-  font-size: 13px;
+  font-size: var(--font-control);
   font-weight: 600;
   color: var(--ink);
 }
@@ -195,12 +195,12 @@ dialog form > .row {
   width: 100%;
   padding: 8px 8px;
   margin: 2px 0 0;
-  font-size: 13px;
+  font-size: var(--font-control);
   font-weight: 500;
   color: var(--hint);
   background: transparent;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius-control);
   gap: 6px;
 }
 
@@ -269,7 +269,7 @@ dialog form > .row {
 .details b {
   display: block;
   margin: 3px 0 0;
-  font-size: 13px;
+  font-size: var(--font-control);
   font-weight: 500;
   line-height: 1.45;
   letter-spacing: 0;
@@ -338,7 +338,7 @@ dialog form > .row {
 
 .meta {
   display: flex;
-  gap: 8px;
+  gap: var(--space-2);
   align-items: center;
   margin-top: 10px;
   font-size: 11px;
@@ -396,7 +396,7 @@ dialog form > .row {
 
 .floating {
   padding: 10px 12px;
-  font-size: 13px;
+  font-size: var(--font-control);
   background: var(--panel);
   border: 1px solid var(--line);
   border-radius: 8px;
@@ -433,7 +433,7 @@ dialog::backdrop {
 dialog > .toolbar b,
 dialog > .toolbar h2 {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--font-body);
   font-weight: 600;
   letter-spacing: -0.01em;
 }
@@ -446,7 +446,7 @@ dialog form > .row button {
 
 .board > .toolbar button,
 .board > .line button {
-  height: 36px;
+  height: var(--control-size);
   padding: 0 12px;
 }
 
@@ -507,12 +507,6 @@ dialog > .toolbar button:hover:enabled {
   color: var(--ink-soft);
 }
 
-@media (min-width: 761px) {
-  .shell aside {
-    width: 252px;
-  }
-}
-
 @media (max-width: 760px) {
   .board {
     padding: 0 14px 20px;
@@ -536,7 +530,7 @@ dialog > .toolbar button:hover:enabled {
   }
 
   .lanes {
-    grid-template-columns: repeat(var(--columns, 5), 82vw);
+    --lane-size: 82vw;
     min-height: 0;
   }
 
@@ -544,7 +538,7 @@ dialog > .toolbar button:hover:enabled {
     width: calc(100% - 20px);
     max-height: 92vh;
     padding: 0 16px 18px;
-    border-radius: 12px;
+    border-radius: var(--radius-panel);
   }
 }
 
@@ -558,7 +552,7 @@ dialog > .toolbar button:hover:enabled {
 .result-notice[role="status"] {
   margin: 0 0 12px;
   color: var(--hint);
-  font-size: 14px;
+  font-size: var(--font-body);
   line-height: 1.5;
 }
 

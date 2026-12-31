@@ -1,6 +1,7 @@
 import { X } from "lucide-react";
 import { type ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
+import { IconButton } from "./Controls.tsx";
 import i18n from "./i18n.ts";
 
 export function useUnsavedChanges(dirty: boolean) {
@@ -63,14 +64,13 @@ export function Dialog({
     >
       <div className="toolbar">
         {title}
-        <button
-          type="button"
-          aria-label={t("dialog.close")}
+        <IconButton
+          label={t("dialog.close")}
           aria-disabled={busy}
           onClick={close}
         >
           <X />
-        </button>
+        </IconButton>
       </div>
       {children}
     </dialog>

@@ -13,6 +13,7 @@
     "test:regression": "node --test tests/regression.mjs tests/realtime.mjs",
     "test:baseline": "sh tests/baseline.sh",
     "test:scale": "node tests/board-scale.mjs && node tests/visual.mjs",
+    "test:interface": "node tests/interface.mjs",
     "test:browser": "node tests/browser.mjs",
     "format": "biome format --write .",
     "lint": "biome lint .",

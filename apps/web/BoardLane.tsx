@@ -1,15 +1,18 @@
 import { useDraggable, useDroppable } from "@dnd-kit/core";
-import { GripVertical, Plus } from "lucide-react";
+import { ChevronLeft, ChevronRight, GripVertical, Plus } from "lucide-react";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
+import { IconButton } from "./Controls.tsx";
 import { stageLabel } from "./labels.ts";
 
 type Status = Task["status"];
 export function Lane({
   status,
   stage,
+  folded,
+  toggle,
   row,
   children,
   count,
@@ -17,6 +20,8 @@ export function Lane({
 }: {
   status: Status;
   row: string;
+  folded: boolean;
+  toggle: () => void;
   stage: Config["columns"][number];
   children: ReactNode;
   count: ReactNode;
@@ -24,29 +29,37 @@ export function Lane({
 }) {
   const { t } = useTranslation();
   const { setNodeRef, isOver } = useDroppable({
+    disabled: folded,
     id: `${row}:${status}`,
     data: { status, row },
   });
   const stageName = stageLabel(stage, t);
   return (
-    <div ref={setNodeRef} className={`lane ${isOver ? "over" : ""}`}>
+    <div
+      ref={setNodeRef}
+      data-folded={folded}
+      className={`lane ${isOver ? "over" : ""}`}
+    >
       <div className="laneTitle">
         <i style={{ background: stage.color }} />
         {stageName}
         <small>{count}</small>
-        {add && (
-          <button
-            type="button"
-            aria-label={t("grid.addTo", { stage: stageName })}
-            onClick={add}
-          >
-            <Plus />
-          </button>
-        )}
+        <IconButton
+          aria-expanded={!folded}
+          label={t(folded ? "ui.unfold" : "ui.fold", { name: stageName })}
+          onClick={toggle}
+        >
+          {folded ? <ChevronRight /> : <ChevronLeft />}
+        </IconButton>
       </div>
-      {children}
-      {add && (
-        <button type="button" className="quick" onClick={add}>
+      {!folded && children}
+      {!folded && add && (
+        <button
+          type="button"
+          className="quick"
+          onClick={add}
+          aria-label={t("grid.addTo", { stage: stageName })}
+        >
           <Plus /> {t("grid.addTask")}
         </button>
       )}

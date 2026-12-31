@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsCommand } from "../../packages/contracts/api.ts";
@@ -6,6 +6,7 @@ import { type Config, core } from "../../packages/contracts/config.ts";
 import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
 import { ColumnEditor } from "./ColumnEditor.tsx";
+import { ColorPicker } from "./Controls.tsx";
 import { addItem, removeItem } from "./configEdits.ts";
 import { canDiscard, useUnsavedChanges } from "./Dialog.tsx";
 import { FieldEditor } from "./FieldEditor.tsx";
@@ -35,6 +36,8 @@ export function Customize({
   refresh: () => Promise<void>;
 }) {
   const { t: tr } = useTranslation();
+  const [dragged, drag] = useState<number>();
+  const [target, hover] = useState<number>();
   const [base, reset] = useState(data);
   const [draft, set] = useState(data.settings);
   const [tab, go] = useState<keyof Config>("columns");
@@ -176,21 +179,75 @@ export function Customize({
           const c = columns[i],
             f = fields[i];
           return (
-            <div className="entry" key={item.id}>
+            <fieldset
+              aria-label={item.name}
+              className="entry"
+              key={item.id}
+              data-target={target === i}
+              onDragOver={(e) => {
+                if (
+                  tab === "columns" &&
+                  dragged !== undefined &&
+                  !busy &&
+                  !saved
+                ) {
+                  e.preventDefault();
+                  hover(i);
+                }
+              }}
+              onDrop={(e) => {
+                e.preventDefault();
+                if (
+                  !busy &&
+                  !saved &&
+                  tab === "columns" &&
+                  dragged !== undefined &&
+                  dragged !== i
+                )
+                  update((n) => {
+                    n.columns.splice(i, 0, ...n.columns.splice(dragged, 1));
+                  });
+                drag(undefined);
+                hover(undefined);
+              }}
+            >
               <div className="line">
                 {tab === "columns" && (
-                  <input
-                    aria-label={tr("customize.color")}
-                    type="color"
-                    value={c.color}
-                    onChange={(e) =>
-                      update((n) => (n.columns[i].color = e.target.value))
-                    }
-                  />
+                  <>
+                    <button
+                      type="button"
+                      className="stage-grip"
+                      draggable={!busy && !saved}
+                      title={tr("ui.reorder", { name: stageLabel(c, tr) })}
+                      aria-label={tr("ui.reorder", { name: stageLabel(c, tr) })}
+                      onDragStart={(e) => {
+                        e.dataTransfer.setData("text/plain", c.name);
+                        drag(i);
+                      }}
+                      onDragEnd={() => {
+                        drag(undefined);
+                        hover(undefined);
+                      }}
+                      onClick={() =>
+                        document.getElementById(`stage-${i}`)?.focus()
+                      }
+                    >
+                      <GripVertical />
+                    </button>
+                    <ColorPicker
+                      value={c.color}
+                      change={(color) =>
+                        update((n) => {
+                          n.columns[i].color = color;
+                        })
+                      }
+                    />
+                  </>
                 )}
                 <input
+                  id={`stage-${i}`}
                   aria-label={tr("customize.name")}
-                  value={item.name}
+                  value={tab === "columns" ? stageLabel(c, tr) : item.name}
                   maxLength={64}
                   onChange={(e) =>
                     update((n) => (n[tab][i].name = e.target.value))
@@ -263,7 +320,7 @@ export function Customize({
               {tab === "templates" && (
                 <TemplateEditor draft={draft} i={i} update={update} />
               )}{" "}
-            </div>
+            </fieldset>
           );
         })}
       </fieldset>

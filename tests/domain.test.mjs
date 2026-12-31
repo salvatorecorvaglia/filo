@@ -62,3 +62,14 @@ test("both locales cover every domain error and its parameters", () => {
     }
   }
 });
+
+test("Italian and English expose the same UI strings and interpolation parameters", () => {
+  function parameters(value) {
+    if (typeof value === "string")
+      return (value.match(/\{\{[^}]+\}\}/g) ?? []).sort();
+    return Object.fromEntries(
+      Object.entries(value).map(([key, item]) => [key, parameters(item)]),
+    );
+  }
+  assert.deepEqual(parameters(it), parameters(en));
+});

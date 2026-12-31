@@ -1,4 +1,5 @@
 import {
+  Building2,
   CalendarDays,
   Columns3,
   Layers,
@@ -10,7 +11,7 @@ import {
 import { Fragment } from "react";
 import { useTranslation } from "react-i18next";
 
-const pageGroups = [
+export const pageGroups = [
   {
     label: "nav.workspace",
     pages: [{ title: "Overview", key: "overview", icon: LayoutGrid }],
@@ -27,16 +28,21 @@ const pageGroups = [
   },
   {
     label: "nav.configure",
-    pages: [{ title: "Customize", key: "customize", icon: Settings2 }],
+    pages: [
+      { title: "Customize", key: "customize", icon: Settings2 },
+      { title: "Manage", key: "manage", icon: Building2 },
+    ],
   },
 ] as const;
 export function Navigation({
   page,
   lead,
+  admin,
   onNavigate,
 }: {
   page: string;
   lead: boolean;
+  admin: boolean;
   onNavigate: (title: string) => void;
 }) {
   const { t } = useTranslation();
@@ -44,7 +50,8 @@ export function Navigation({
     <nav aria-label={t("auth.navigation")}>
       {pageGroups.map((group) => {
         const pages = group.pages.filter(
-          ({ title }) => title !== "Customize" || lead,
+          ({ title }) =>
+            (title !== "Customize" || lead) && (title !== "Manage" || admin),
         );
         if (!pages.length) return null;
         return (
@@ -54,11 +61,14 @@ export function Navigation({
               <button
                 type="button"
                 key={title}
+                title={t(key === "manage" ? "ui.manage" : `nav.pages.${key}`)}
                 aria-current={page === title}
                 onClick={() => onNavigate(title)}
               >
                 <Icon />
-                {t(`nav.pages.${key}`)}
+                <span>
+                  {t(key === "manage" ? "ui.manage" : `nav.pages.${key}`)}
+                </span>
               </button>
             ))}
           </Fragment>

@@ -25,6 +25,7 @@ jobs:
       - run: pnpm test:coverage
       - run: pnpm exec playwright install --with-deps chromium firefox webkit
       - run: pnpm test:regression
+      - run: pnpm test:interface
       - run: pnpm test:scale
       - name: API, security, concurrency and payload budgets
         run: pnpm test:baseline
