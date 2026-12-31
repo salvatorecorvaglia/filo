@@ -5,7 +5,6 @@ import { chromium } from "playwright";
 import { validateValues } from "../apps/server/customize.ts";
 import { boardPage, fixture } from "./fixture.mjs";
 
-// Run separately until these known failures are fixed, then move into CI.
 let browser;
 before(async () => {
   browser = await chromium.launch();
@@ -46,6 +45,7 @@ test("numeric custom fields survive an unrelated edit", async (t) => {
     .locator("button[type=submit]")
     .click();
   const changes = (await post).postDataJSON().fields;
+  assert.deepEqual(changes, { title: "Updated" });
   const saved = await validateValues(
     null,
     "A",
@@ -66,6 +66,7 @@ test("quick create reveals required fields introduced during editing", async (t)
   const input = page.locator(`dialog input[name="${field.id}"]`);
   await input.waitFor({ state: "attached" });
   assert.ok(await input.isVisible());
+  assert.ok(await input.evaluate((el) => el === document.activeElement));
   assert.equal(
     await page.locator("dialog input[name=title]").inputValue(),
     "Draft",
@@ -124,4 +125,33 @@ test("Compose initializes the configured database", () => {
     ),
   );
   assert.equal(config.services.db.environment.POSTGRES_DB, "filo_sample");
+});
+
+test("failed sign out is visible on the board", async (t) => {
+  const page = await board(t, fixture().data);
+  await page.route("**/auth/logout", (r) =>
+    r.fulfill({ status: 503, json: { message: "Logout unavailable" } }),
+  );
+  await page.locator(".userChip").click();
+  await page.getByText("Sign out", { exact: true }).click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Logout unavailable" })
+    .waitFor();
+});
+test("board remains usable without browser storage", async (t) => {
+  const page = await board(t, fixture().data);
+  await page.addInitScript(() => {
+    for (const name of ["localStorage", "sessionStorage"])
+      Object.defineProperty(window, name, {
+        get() {
+          throw new DOMException("Blocked", "SecurityError");
+        },
+      });
+  });
+  await page.reload();
+  await page.locator(".details").waitFor();
+  await page.locator("aside .theme").click();
+  await page.locator(".projectPicker select").selectOption("B");
+  await page.getByRole("heading", { name: "Project B" }).waitFor();
 });

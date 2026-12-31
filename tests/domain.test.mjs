@@ -73,3 +73,56 @@ test("Italian and English expose the same UI strings and interpolation parameter
   }
   assert.deepEqual(parameters(it), parameters(en));
 });
+
+import { validateValues } from "../apps/server/customize.ts";
+
+test("numeric custom fields accept finite decimal input and preserve omitted legacy values", async () => {
+  const id = crypto.randomUUID();
+  const config = defaults();
+  config.fields.push({
+    id,
+    name: "Estimate",
+    kind: "Number",
+    required: false,
+    archived: false,
+    options: "",
+  });
+  const validate = (value) =>
+    validateValues(null, "A", config, value, { [id]: "0x10" });
+  for (const n of ["-1.25", ".5", "2e+3", "0"])
+    assert.equal((await validate({ [id]: n }))[id], n);
+  for (const n of ["0x10", "+2", "1.", "1e400", " 2 "])
+    await assert.rejects(validate({ [id]: n }), { statusCode: 400 });
+  assert.deepEqual(await validate({}), { [id]: "0x10" });
+  assert.deepEqual(await validate({ [id]: "" }), {});
+});
+test("duplicate records report specific conflicts without exposing constraint names", () => {
+  let handle;
+  registerErrors({
+    setErrorHandler(handler) {
+      handle = handler;
+    },
+  });
+  for (const [constraint_name, id] of Object.entries({
+    accounts_email_key: "emailTaken",
+    projects_name_key: "projectNameTaken",
+    projects_code_key: "projectCodeTaken",
+    organization_pkey: "workspaceExists",
+    other: "alreadyRegistered",
+  })) {
+    const result = handle(
+      { code: "23505", constraint_name },
+      {},
+      {
+        code(status) {
+          assert.equal(status, 409);
+          return this;
+        },
+        send(v) {
+          return v;
+        },
+      },
+    );
+    assert.deepEqual(result, { id, code: "CONFLICT", message: messages[id] });
+  }
+});

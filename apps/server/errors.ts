@@ -6,6 +6,12 @@ import {
   messages,
 } from "../../packages/contracts/errors.ts";
 
+const conflicts = new Map<string, ErrorId>([
+  ["accounts_email_key", "emailTaken"],
+  ["projects_name_key", "projectNameTaken"],
+  ["projects_code_key", "projectCodeTaken"],
+  ["organization_pkey", "workspaceExists"],
+]);
 const codes: Record<number, string> = {
   400: "INVALID_INPUT",
   401: "UNAUTHENTICATED",
@@ -47,17 +53,21 @@ export function registerErrors(app: FastifyInstance) {
         .code(400)
         .send({ code: "INVALID_INPUT", message: e.issues[0].message });
     const failure = e as {
+      constraint_name?: string;
       code?: string;
       statusCode?: number;
       message?: string;
       name?: string;
     };
-    if (failure.code === "23505")
+    if (failure.code === "23505") {
+      const id =
+        conflicts.get(failure.constraint_name ?? "") ?? "alreadyRegistered";
       return res.code(409).send({
         code: "CONFLICT",
-        id: "alreadyRegistered",
-        message: messages.alreadyRegistered,
+        id,
+        message: messages[id],
       });
+    }
     if (!failure.statusCode)
       req.log.error(
         { code: failure.code, type: failure.name },

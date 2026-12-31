@@ -12,11 +12,13 @@ services:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
+      POSTGRES_DB: ${PGDATABASE:-postgres}
       POSTGRES_PASSWORD: ${DB_PASSWORD:?Run sh scripts/init.sh first}
     volumes:
       - data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "pg_isready", "-U", "postgres"]
+      test:
+        ["CMD", "pg_isready", "-U", "postgres", "-d", "${PGDATABASE:-postgres}"]
       interval: 2s
       retries: 30
   migrate:

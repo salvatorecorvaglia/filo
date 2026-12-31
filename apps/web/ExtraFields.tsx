@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next";
-import { options } from "../../packages/contracts/config.ts";
+import { isDecimal, options } from "../../packages/contracts/config.ts";
 import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
 export function ExtraFields({ data, task }: { data: Snapshot; task: Task }) {
   const { t } = useTranslation();
@@ -39,7 +39,13 @@ export function ExtraFields({ data, task }: { data: Snapshot; task: Task }) {
           ) : (
             <input
               {...props}
-              type={f.kind.toLowerCase()}
+              type={
+                f.kind === "Number" &&
+                typeof value === "string" &&
+                !isDecimal(value)
+                  ? "text"
+                  : f.kind.toLowerCase()
+              }
               step="any"
               defaultValue={value ?? ""}
             />

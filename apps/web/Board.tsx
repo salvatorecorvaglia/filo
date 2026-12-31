@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
 import { PageHeader } from "./PageHeader.tsx";
+import { local, tabStore } from "./storage.ts";
 
 const Customize = lazy(() =>
   import("./Customize.tsx").then((m) => ({ default: m.Customize })),
@@ -49,37 +50,35 @@ export function Board({
   const { t } = useTranslation();
   const path = `projects/${project.id}`;
   const storageKey = `layout:${user}:${project.id}`;
-  const [layoutId, choose] = useState(
-    () => localStorage.getItem(storageKey) ?? "",
-  );
+  const [layoutId, choose] = useState(() => local.getItem(storageKey) ?? "");
   const tipKey = `onboard:${user}:${project.id}`;
-  const [dismissed, dismiss] = useState(() => !!localStorage.getItem(tipKey));
+  const [dismissed, dismiss] = useState(() => !!local.getItem(tipKey));
   const [announcement, announce] = useState("");
 
   const key = `filters:${user}:${project.id}:${page}`;
   const viewKey = `my-work:${user}:${project.id}`;
   const [agenda, setAgenda] = useState(
-    () => mine && localStorage.getItem(viewKey) !== "board",
+    () => mine && local.getItem(viewKey) !== "board",
   );
   const [extra, setExtra] = useState(() => readFilters(`${key}:extra`));
   const activeFilters = Object.values(extra).some(Boolean);
   useEffect(() => {
-    sessionStorage.setItem(`${key}:extra`, JSON.stringify(extra));
+    tabStore.setItem(`${key}:extra`, JSON.stringify(extra));
   }, [key, extra]);
   const [sprint, filter] = useState(
-    () => sessionStorage.getItem(`${key}:sprint`) ?? "",
+    () => tabStore.getItem(`${key}:sprint`) ?? "",
   );
   const searchInput = useRef<HTMLInputElement>(null);
   const [query, search] = useState(
-    () => sessionStorage.getItem(`${key}:query`) ?? "",
+    () => tabStore.getItem(`${key}:query`) ?? "",
   );
   const [archive, show] = useState(
-    () => sessionStorage.getItem(`${key}:archive`) === "true",
+    () => tabStore.getItem(`${key}:archive`) === "true",
   );
   useEffect(() => {
-    sessionStorage.setItem(`${key}:sprint`, sprint);
-    sessionStorage.setItem(`${key}:query`, query);
-    sessionStorage.setItem(`${key}:archive`, String(archive));
+    tabStore.setItem(`${key}:sprint`, sprint);
+    tabStore.setItem(`${key}:query`, query);
+    tabStore.setItem(`${key}:archive`, String(archive));
   }, [key, sprint, query, archive]);
   const [quick, fast] = useState(false);
   const [draft, edit] = useState<Task>();
@@ -330,7 +329,7 @@ export function Board({
               value={layout?.id ?? ""}
               onChange={(e) => {
                 choose(e.target.value);
-                localStorage.setItem(storageKey, e.target.value);
+                local.setItem(storageKey, e.target.value);
               }}
             >
               <option value="">{t("board.allColumns")}</option>
@@ -370,7 +369,7 @@ export function Board({
               aria-pressed={agenda === (view === "agenda")}
               onClick={() => {
                 setAgenda(view === "agenda");
-                localStorage.setItem(viewKey, view);
+                local.setItem(viewKey, view);
               }}
             >
               {t(view === "agenda" ? "agenda.title" : "nav.pages.board")}
@@ -407,7 +406,7 @@ export function Board({
             show(archive);
             if (page === "Board" && next !== (layout?.id ?? "")) {
               choose(next);
-              localStorage.setItem(storageKey, next);
+              local.setItem(storageKey, next);
             }
           }}
         />
@@ -434,7 +433,7 @@ export function Board({
               show(false);
               if (layout) {
                 choose("");
-                localStorage.removeItem(storageKey);
+                local.removeItem(storageKey);
               }
             }}
           >
@@ -490,7 +489,7 @@ export function Board({
               type="button"
               aria-label={t("ui.closeTip")}
               onClick={() => {
-                localStorage.setItem(tipKey, "1");
+                local.setItem(tipKey, "1");
                 dismiss(true);
               }}
             >

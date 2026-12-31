@@ -8,9 +8,9 @@ import {
   session as sessionSchema,
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
-
 import { canDiscard } from "./Dialog.tsx";
 import { avatarInitials } from "./labels.ts";
+import { local, rememberProject, tabStore } from "./storage.ts";
 import "./i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { pageLabel } from "./labels.ts";
@@ -28,9 +28,8 @@ const Overview = lazy(() =>
 );
 
 function storedTheme() {
-  return localStorage.theme === "dark" || localStorage.theme === "light"
-    ? localStorage.theme
-    : undefined;
+  const theme = local.getItem("theme");
+  return theme === "dark" || theme === "light" ? theme : undefined;
 }
 function systemDark() {
   return window.matchMedia("(prefers-color-scheme: dark)").matches;
@@ -72,7 +71,7 @@ function App() {
       className="theme"
       aria-label={t("auth.toggleTheme")}
       onClick={() => {
-        localStorage.theme = dark ? "light" : "dark";
+        local.setItem("theme", dark ? "light" : "dark");
         toggle(!dark);
       }}
     >
@@ -81,18 +80,20 @@ function App() {
   );
   const user = session?.user;
   const [page, navigate] = useState("Board");
-  const [collapsed, fold] = useState(() => localStorage.sidebar === "compact");
+  const [collapsed, fold] = useState(
+    () => local.getItem("sidebar") === "compact",
+  );
   const [commands, palette] = useState(false);
   const [profile, menu] = useState(false);
   const [dirty, markDirty] = useState(false);
   const [preferredProject, selectProject] = useState(
-    () => sessionStorage.project ?? localStorage.project,
+    () => tabStore.getItem("project") ?? local.getItem("project"),
   );
   const project =
     session?.projects?.find((p: { id: string }) => p.id === preferredProject) ??
     session?.projects?.[0];
   useEffect(() => {
-    if (project) sessionStorage.project = project.id;
+    if (project) tabStore.setItem("project", project.id);
   }, [project]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
@@ -205,8 +206,7 @@ function App() {
                   markDirty(false);
                   warn("");
 
-                  sessionStorage.project = localStorage.project =
-                    e.target.value;
+                  rememberProject(e.target.value);
                   selectProject(e.target.value);
                   navigate("Board");
                 }}
@@ -275,6 +275,7 @@ function App() {
             </div>
           </aside>
           <article tabIndex={-1} id="workspace">
+            {alert}
             {commands && (
               <CommandPalette
                 admin={user.role !== "Member"}
@@ -289,7 +290,7 @@ function App() {
                 className="sidebar-toggle"
                 aria-label={t(collapsed ? "ui.expand" : "ui.collapse")}
                 onClick={() => {
-                  localStorage.sidebar = collapsed ? "full" : "compact";
+                  local.setItem("sidebar", collapsed ? "full" : "compact");
                   fold(!collapsed);
                   menu(false);
                 }}
@@ -357,7 +358,6 @@ function App() {
                   busy={busy}
                   wait={wait}
                   warn={warn}
-                  alert={alert}
                 />
               )}
             </Suspense>

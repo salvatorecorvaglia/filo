@@ -65,15 +65,26 @@ export function TaskDrawer({
       ].sort(),
     [data.tasks],
   );
-  const [compact, shrink] = useState(
-    quick && !config.fields.some((f) => !f.archived && f.required),
-  );
-  const [created, added] = useState(0);
+  const [dirty, markDirty] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
+  const [collapsed, shrink] = useState(quick);
+  const compact =
+    collapsed && !config.fields.some((f) => !f.archived && f.required);
+  useLayoutEffect(() => {
+    if (collapsed && !compact) {
+      shrink(false);
+      if (dirty)
+        titleInput.current?.form
+          ?.querySelector<HTMLElement>("[required]:invalid")
+          ?.focus();
+    }
+  }, [compact, collapsed, dirty]);
+  const [created, added] = useState(0);
+
   useLayoutEffect(() => {
     if (created) titleInput.current?.focus();
   }, [created]);
-  const [dirty, markDirty] = useState(false);
+
   const [comment, setComment] = useState("");
   const latest = taskIndex.get(draft.num);
   const description =
@@ -147,19 +158,44 @@ export function TaskDrawer({
             due: values.due ? String(values.due) : null,
             archived: draft.archived,
           };
-          if (
-            await send(
-              draft.num
-                ? {
-                    type: "edit",
-                    fields,
-                    num: draft.num,
-                    version: draft.version,
-                  }
-                : { type: "create", fields },
+
+          if (draft.num) {
+            for (const [id, value] of Object.entries(extras)) {
+              const previous =
+                draft.extras[id] ?? (Array.isArray(value) ? [] : "");
+              if (JSON.stringify(previous) === JSON.stringify(value))
+                delete extras[id];
+            }
+            const original = {
+              ...draft,
+              description,
+              points: draft.points ?? null,
+              labels: splitLabels(draft.labels).join(","),
+            };
+            const patch = Object.fromEntries(
+              Object.entries(fields).filter(([key, value]) =>
+                key === "extras"
+                  ? Object.keys(extras).length > 0
+                  : original[key as keyof typeof original] !== value,
+              ),
+            );
+            if (!Object.keys(patch).length) {
+              edit(undefined);
+              return;
+            }
+            if (
+              await send({
+                type: "edit",
+                fields: patch,
+                num: draft.num,
+                version: draft.version,
+              })
             )
-          ) {
-            if (another && !draft.num) {
+              edit(undefined);
+            return;
+          }
+          if (await send({ type: "create", fields })) {
+            if (another) {
               markDirty(false);
               added((count) => count + 1);
             } else edit(undefined);
@@ -371,7 +407,9 @@ export function TaskDrawer({
                     localeFor(i18n.resolvedLanguage ?? "it"),
                   )}
                 </small>
-                <div>{activityLabel(a.body, t)}</div>
+                <div>
+                  {a.kind === "comment" ? a.body : activityLabel(a.body, t)}
+                </div>
               </div>
             ))}
         </>

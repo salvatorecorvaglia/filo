@@ -12,6 +12,10 @@ const en = {
     server: {
       replacementRequired:
         "Choose a replacement with matching completion behavior for {{name}}",
+      emailTaken: "This email is already registered.",
+      projectNameTaken: "This project name is already in use.",
+      projectCodeTaken: "This project prefix is already in use.",
+      workspaceExists: "This workspace is already configured.",
       alreadyRegistered: "Already registered or configured.",
       serverError: "Server error",
       signInAgain: "Sign in again",

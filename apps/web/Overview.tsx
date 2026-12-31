@@ -10,6 +10,7 @@ import { api, errorMessage } from "./api.ts";
 import { roleLabel } from "./labels.ts";
 import { ProjectDashboard } from "./ProjectDashboard.tsx";
 import { Sessions } from "./Sessions.tsx";
+import { rememberProject } from "./storage.ts";
 
 function MemberForm({ project }: { project: { id: string; name: string } }) {
   const { t } = useTranslation();
@@ -151,7 +152,6 @@ export function Overview({
   busy,
   wait,
   warn,
-  alert,
 }: {
   page: string;
   openPage: (page: string) => void;
@@ -160,7 +160,6 @@ export function Overview({
   busy: boolean;
   wait: (value: boolean) => void;
   warn: (error: string) => void;
-  alert: React.ReactNode;
 }) {
   const { t } = useTranslation();
   return (
@@ -218,13 +217,14 @@ export function Overview({
               if (busy) return;
               wait(true);
               try {
-                sessionStorage.project = localStorage.project =
+                rememberProject(
                   projectCreated.parse(
                     await api(
                       "projects",
                       Object.fromEntries(new FormData(e.currentTarget)),
                     ),
-                  ).id;
+                  ).id,
+                );
                 location.reload();
               } catch (err) {
                 warn(errorMessage(err));
@@ -253,7 +253,6 @@ export function Overview({
           </form>
         </>
       )}
-      {alert}
     </div>
   );
 }

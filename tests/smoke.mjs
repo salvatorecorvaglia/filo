@@ -55,6 +55,15 @@ await call(path, create, 403);
 const viewerCookie = cookie;
 await call("auth/login", owner);
 const second = await call("projects", { name: "Second", code: "SEC" });
+assert.equal(
+  (await call("projects", { name: "Second", code: "DUP" }, 409)).id,
+  "projectNameTaken",
+);
+assert.equal(
+  (await call("projects", { name: "Another", code: "SEC" }, 409)).id,
+  "projectCodeTaken",
+);
+
 const socket = new WebSocket(`ws://localhost:3000/api/v1/${path}/live`, {
   origin,
   headers: { cookie: viewerCookie },

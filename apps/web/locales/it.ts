@@ -12,6 +12,10 @@ const it = {
     server: {
       replacementRequired:
         "Scegli una colonna sostitutiva con lo stesso stato di completamento per {{name}}",
+      emailTaken: "Questa email è già registrata.",
+      projectNameTaken: "Questo nome di progetto è già in uso.",
+      projectCodeTaken: "Questo prefisso di progetto è già in uso.",
+      workspaceExists: "Questo spazio di lavoro è già configurato.",
       alreadyRegistered: "Già registrato o configurato.",
       serverError: "Errore del server",
       signInAgain: "Accedi di nuovo",

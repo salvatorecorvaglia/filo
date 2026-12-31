@@ -7,6 +7,7 @@ import {
   type Task,
 } from "../../packages/contracts/tasks.ts";
 import { priorityLabel, stageLabel } from "./labels.ts";
+import { local, tabStore } from "./storage.ts";
 
 const schema = z.object({
   person: z.string(),
@@ -31,7 +32,7 @@ export const emptyFilters: Filters = {
 };
 export function readFilters(key: string) {
   try {
-    return schema.parse(JSON.parse(sessionStorage.getItem(key) ?? "null"));
+    return schema.parse(JSON.parse(tabStore.getItem(key) ?? "null"));
   } catch {
     return emptyFilters;
   }
@@ -73,9 +74,7 @@ export function TaskFilters({
   const { t } = useTranslation();
   const [views, setViews] = useState<View[]>(() => {
     try {
-      return view
-        .array()
-        .parse(JSON.parse(localStorage.getItem(storage) ?? "[]"));
+      return view.array().parse(JSON.parse(local.getItem(storage) ?? "[]"));
     } catch {
       return [];
     }
@@ -115,14 +114,10 @@ export function TaskFilters({
     (f) => !(mine && f.key === "person") && !(backlog && f.key === "status"),
   );
   function save(next: View[]) {
-    try {
-      localStorage.setItem(storage, JSON.stringify(next));
-      setViews(next);
-      setName("");
-      warn("");
-    } catch {
-      warn(t("ui.storage"));
-    }
+    const persisted = local.setItem(storage, JSON.stringify(next));
+    setViews(next);
+    setName("");
+    warn(persisted ? "" : t("ui.storage"));
   }
   function load(v: View) {
     if (

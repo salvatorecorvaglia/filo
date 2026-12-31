@@ -1,6 +1,10 @@
 // The message remains available to v1 clients that do not localize by ID.
 export const messages = {
   planningLeadRequired: "Project lead required",
+  emailTaken: "This email is already registered.",
+  projectNameTaken: "This project name is already in use.",
+  projectCodeTaken: "This project prefix is already in use.",
+  workspaceExists: "This workspace is already configured.",
   alreadyRegistered: "Already registered or configured.",
   serverError: "Server error",
   signInAgain: "Sign in again",

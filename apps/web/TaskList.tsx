@@ -241,7 +241,7 @@ const TaskRow = memo(function TaskRow({
           tr("list.unassigned")}
       </small>
       {backlog ? (
-        <small>#{i + 1}</small>
+        <small>{i >= 0 ? `#${i + 1}` : null}</small>
       ) : (
         <small>
           {priorityLabel(t.priority, tr)}{" "}

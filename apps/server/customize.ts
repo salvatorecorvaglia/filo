@@ -5,6 +5,7 @@ import {
   type Config,
   core,
   defaults,
+  isDecimal,
   options,
 } from "../../packages/contracts/config.ts";
 import { fail } from "./errors.ts";
@@ -127,7 +128,7 @@ export async function validateValues(
           if (!calendarDate.safeParse(v).success) bad();
           break;
         case "Number":
-          if (!Number.isFinite(Number(v))) bad();
+          if (Object.hasOwn(input, f.id) && !isDecimal(v)) bad();
           break;
         case "Checkbox":
           if (v !== "true") bad();

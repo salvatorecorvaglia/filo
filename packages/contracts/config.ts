@@ -92,3 +92,11 @@ export function allowed(config: Config, from: string, to: string) {
     !config.columns.find((c) => c.id === from)?.blocked.includes(to)
   );
 }
+
+// Match the decimal syntax supported by HTML number inputs.
+export function isDecimal(value: string) {
+  return (
+    /^-?(?:\d+(?:\.\d+)?|\.\d+)(?:[eE][+-]?\d+)?$/.test(value) &&
+    Number.isFinite(Number(value))
+  );
+}

@@ -22,6 +22,8 @@ The initialization script creates `.env` and fills in missing secrets. Compose s
 
 If startup fails, check `docker compose logs migrate app`. You can also check readiness with `curl -fsS http://localhost:3000/ready`.
 
+Set `PGDATABASE` before the first startup to use a custom database name. Changing it later does not create or rename a database on an existing volume.
+
 ## Local development
 
 ```sh

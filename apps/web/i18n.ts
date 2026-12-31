@@ -2,14 +2,14 @@ import i18n from "i18next";
 import { initReactI18next } from "react-i18next";
 import en from "./locales/en.ts";
 import it from "./locales/it.ts";
+import { local } from "./storage.ts";
 
 type Language = "it" | "en";
 const defaultLanguage: Language = "it";
 export const supportedLanguages: Language[] = ["it", "en"];
 
 function storedLanguage(): Language {
-  if (typeof localStorage === "undefined") return defaultLanguage;
-  const stored = localStorage.getItem("language");
+  const stored = local.getItem("language");
   return stored === "en" || stored === "it" ? stored : defaultLanguage;
 }
 
@@ -26,8 +26,7 @@ if (!i18n.isInitialized) {
     returnNull: false,
   });
   i18n.on("languageChanged", (lng) => {
-    if (typeof localStorage !== "undefined")
-      localStorage.setItem("language", lng);
+    local.setItem("language", lng);
     if (typeof document !== "undefined") document.documentElement.lang = lng;
   });
   if (typeof document !== "undefined")
