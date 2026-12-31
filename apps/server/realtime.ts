@@ -44,7 +44,16 @@ export async function registerRealtime(
       const group = listeners.get(id) ?? new Set();
       listeners.set(id, group);
       const send = () => {
-        if (socket.readyState === 1) socket.send("refresh");
+        if (socket.readyState !== 1) return;
+        if (socket.bufferedAmount >= 65536) {
+          req.log.warn(
+            { bufferedBytes: socket.bufferedAmount },
+            "Closing slow board connection",
+          );
+          socket.terminate();
+          return;
+        }
+        socket.send("refresh");
       };
       let alive = true;
       socket.on("pong", () => {
@@ -53,7 +62,7 @@ export async function registerRealtime(
       socket.on("message", () => socket.close(1008));
       socket.on("error", () => socket.terminate());
       group.add(send);
-      send();
+      req.log.debug({ connections: group.size }, "Board connection opened");
       const timer = setInterval(async () => {
         try {
           if (!alive) {
@@ -62,16 +71,21 @@ export async function registerRealtime(
           }
           alive = false;
           await access(req.params, req.cookies.sid);
-          socket.ping();
+          if (socket.readyState === 1) socket.ping();
         } catch {
           socket.close();
         }
       }, 30000);
-      socket.on("close", () => {
+      socket.once("close", (code) => {
         clearInterval(timer);
         group.delete(send);
         if (!group.size) listeners.delete(id);
+        req.log.debug(
+          { code, connections: group.size },
+          "Board connection closed",
+        );
       });
+      send();
     },
   );
 }

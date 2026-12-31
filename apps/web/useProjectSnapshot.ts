@@ -1,10 +1,16 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   projectSnapshot,
   type Snapshot,
 } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
 export type HistoryPage = { agent: string; cursors: string[] };
+type Flight = {
+  url: string;
+  controller: AbortController;
+  queued?: Promise<boolean>;
+  finish?: (value: boolean | Promise<boolean>) => void;
+};
 export function useProjectSnapshot(
   path: string,
   page: string,
@@ -18,20 +24,23 @@ export function useProjectSnapshot(
   const lastPage = useRef(history.current);
   const [data, set] = useState<Snapshot>();
   const [error, warn] = useState("");
-  const [live, connect] = useState(false);
+  const [connection, connect] = useState<
+    "connecting" | "disconnected" | "live"
+  >("connecting");
+  const [updating, update] = useState(false);
+  const [stale, markStale] = useState(false);
+  const epoch = useRef(0);
   const [busy, wait] = useState(false);
   const selected = useRef<number>(0);
-  selected.current = taskNum ?? 0;
-  const request = useRef<AbortController | null>(null);
+
+  const request = useRef<Flight | null>(null);
   const mounted = useRef(true);
   const [syncError, setSyncError] = useState("");
   const [loadedTask, setLoadedTask] = useState(0);
-  const saved = useRef(false);
+  const saved = useRef(0);
   async function refresh() {
     if (!mounted.current) return false;
-    request.current?.abort();
-    const controller = new AbortController();
-    request.current = controller;
+
     const task = selected.current;
     const pageRequest = history.current;
     const params = new URLSearchParams({ view });
@@ -39,9 +48,24 @@ export function useProjectSnapshot(
     if (pageRequest.agent) params.set("runAgent", pageRequest.agent);
     const cursor = pageRequest.cursors.at(-1);
     if (cursor) params.set("beforeRun", cursor);
+    const url = `${path}?${params}`;
+    const active = request.current;
+    if (active?.url === url) {
+      active.queued ??= new Promise<boolean>((resolve) => {
+        active.finish = resolve;
+      });
+      return active.queued;
+    }
+    active?.controller.abort();
+    const controller = new AbortController();
+    const flight: Flight = { url, controller };
+    request.current = flight;
+    const generation = epoch.current;
+    const saving = saved.current;
+    update(true);
     try {
       const snapshot = await api(
-        `${path}?${params}`,
+        url,
         undefined,
         AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
       );
@@ -52,7 +76,8 @@ export function useProjectSnapshot(
       setPending(false);
       setLoadedTask(task);
       setSyncError("");
-      saved.current = false;
+      if (epoch.current === generation) markStale(false);
+      if (saved.current === saving) saved.current = 0;
       return true;
     } catch (e) {
       if (!controller.signal.aborted) {
@@ -62,61 +87,113 @@ export function useProjectSnapshot(
       }
       return false;
     } finally {
-      if (request.current === controller) request.current = null;
+      if (request.current === flight) {
+        request.current = null;
+        if (flight.finish) flight.finish(refresh());
+        else update(false);
+      } else flight.finish?.(false);
     }
   }
-  useEffect(() => {
-    if (taskNum) void refresh();
-    else {
-      setLoadedTask(0);
-      if (request.current && !selected.current) void refresh();
-    }
+  useLayoutEffect(() => {
+    selected.current = taskNum ?? 0;
+    setLoadedTask(0);
+    if (taskNum || request.current) void refresh();
   }, [taskNum]);
   useEffect(() => {
     mounted.current = true;
-    let pending = 0;
-    let stopped = false,
-      timer: number,
-      socket: WebSocket;
-    function start() {
-      socket = new WebSocket(
-        (location.protocol === "https:" ? "wss://" : "ws://") +
-          location.host +
-          "/api/v1/" +
-          path +
-          "/live",
+    let stopped = false;
+    let failures = 0;
+    let retry = 0,
+      pending = 0,
+      stable = 0,
+      deadline = 0;
+    let socket: WebSocket | undefined;
+    function disconnect() {
+      if (stopped || retry) return;
+      epoch.current++;
+      connect("disconnected");
+      clearTimeout(stable);
+      clearTimeout(deadline);
+      clearTimeout(pending);
+      pending = 0;
+      const delay = Math.min(30000, 1000 * 2 ** Math.min(failures++, 5));
+      retry = window.setTimeout(
+        () => {
+          retry = 0;
+          if (!navigator.onLine) return;
+          start();
+        },
+        delay * (0.5 + Math.random() * 0.5),
       );
-      socket.onopen = () => connect(true);
-      socket.onmessage = () => {
-        if (!pending && !stopped)
+    }
+    function start() {
+      if (stopped || socket) return;
+      if (!navigator.onLine) {
+        connect("disconnected");
+        return;
+      }
+      const url = new URL(`/api/v1/${path}/live`, location.href);
+      url.protocol = location.protocol === "https:" ? "wss:" : "ws:";
+      const client = new WebSocket(url);
+      socket = client;
+      deadline = window.setTimeout(() => client.close(), 15000);
+      client.onopen = () => {
+        clearTimeout(deadline);
+        if (failures) {
+          epoch.current++;
+          markStale(true);
+        }
+        connect("live");
+        stable = window.setTimeout(() => {
+          failures = 0;
+        }, 10000);
+      };
+      // The server sends a refresh on every connection, including reconnects.
+      client.onmessage = () => {
+        if (!pending)
           pending = window.setTimeout(() => {
             pending = 0;
             void refresh();
           }, 100);
       };
-      socket.onclose = () => {
-        connect(false);
-        if (!stopped) {
-          void refresh();
-          timer = window.setTimeout(start, 5000);
-        }
+      client.onclose = () => {
+        socket = undefined;
+        if (failures) void refresh();
+        disconnect();
       };
+    }
+    function offline() {
+      socket?.close();
+      disconnect();
+    }
+    function online() {
+      clearTimeout(retry);
+      retry = 0;
+      start();
     }
     void refresh();
     start();
     window.addEventListener("focus", refresh);
+    window.addEventListener("online", online);
+    window.addEventListener("offline", offline);
     return () => {
       stopped = true;
       mounted.current = false;
-      request.current?.abort();
-      clearTimeout(timer);
-      clearTimeout(pending);
-      socket.close();
+      request.current?.controller.abort();
+      request.current = null;
+      for (const timer of [retry, pending, stable, deadline])
+        clearTimeout(timer);
+      if (socket) {
+        socket.onopen = socket.onmessage = socket.onclose = null;
+        socket.close();
+      }
       window.removeEventListener("focus", refresh);
+      window.removeEventListener("online", online);
+      window.removeEventListener("offline", offline);
     };
-  }, [path]);
+  }, [path, view]);
   async function afterSave() {
-    saved.current = true;
+    saved.current++;
     await refresh();
   }
   async function send(payload: object, planning = false) {
@@ -146,11 +223,19 @@ export function useProjectSnapshot(
     data,
     error,
     warn,
-    live,
+    status:
+      connection !== "live"
+        ? connection
+        : syncError || stale
+          ? "stale"
+          : updating
+            ? "syncing"
+            : "live",
     busy,
     syncError,
+    reviewReady: !syncError && !stale && connection !== "disconnected",
     loadedTask,
-    saved: saved.current,
+    saved: !!saved.current,
     refresh,
     afterSave,
     send,

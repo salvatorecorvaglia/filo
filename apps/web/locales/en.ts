@@ -283,6 +283,10 @@ const en = {
     moveHelp:
       "Left and right move between columns. Up and down change order. Enter opens the task.",
     live: "● Live",
+    syncing: "Syncing…",
+    stale: "Data may be stale",
+    disconnected: "Disconnected · reconnecting…",
+
     connecting: "Connecting…",
     sprintFilter: "Sprint filter",
     allSprints: "All sprints",

@@ -6,7 +6,7 @@
     "build": "tsc && vite build apps/web",
     "start": "node apps/server/main.ts",
     "test:coverage": "node --experimental-test-coverage --test-coverage-include='packages/contracts/*.ts' --test-coverage-include='apps/server/*.ts' --test-coverage-include='apps/web/*.ts' --test tests/*.test.mjs",
-    "test:regression": "node --test tests/regression.mjs",
+    "test:regression": "node --test tests/regression.mjs tests/realtime.mjs",
     "test:baseline": "sh tests/baseline.sh",
     "test:scale": "node tests/board-scale.mjs",
     "test:browser": "node tests/browser.mjs",

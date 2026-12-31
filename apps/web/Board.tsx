@@ -58,18 +58,24 @@ export function Board({
     data,
     error,
     warn,
-    live,
+    status,
     busy,
     history,
     historyPending,
     changeHistory,
     syncError,
+    reviewReady,
     loadedTask,
     saved,
     refresh,
     afterSave,
     send,
   } = useProjectSnapshot(path, page, draft?.num);
+  const indicator = (
+    <small className="sync-state" data-state={status}>
+      {t(`board.${status}`)}
+    </small>
+  );
   const syncAlert = syncError && (
     <div role="alert">
       {saved ? `${t("board.savedOutdated")} ` : ""}
@@ -82,6 +88,7 @@ export function Board({
   if (!data)
     return (
       <div className="content">
+        {indicator}
         {syncAlert || (
           <span role="status">
             {t("board.loading", { page: pageLabel(page, t) })}
@@ -106,11 +113,12 @@ export function Board({
     lead: props.lead,
     path,
     refresh: afterSave,
-    reviewReady: !syncError,
+    reviewReady,
   };
   if (page === "Agents")
     return (
       <>
+        {indicator}
         {syncAlert}
         <Team
           {...agentProps}
@@ -123,6 +131,7 @@ export function Board({
   if (page === "Customize" && props.lead)
     return (
       <>
+        {indicator}
         {syncAlert}
         <Customize
           onDirtyChange={onDirtyChange}
@@ -199,7 +208,7 @@ export function Board({
       </span>
       <div className="toolbar">
         <h1>{page === "Board" ? project.name : pageLabel(page, t)}</h1>
-        <small>{live ? t("board.live") : t("board.connecting")}</small>
+        {indicator}
         <select
           className="scope"
           value={scope}

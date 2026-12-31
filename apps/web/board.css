@@ -541,3 +541,10 @@ dialog > .toolbar button:hover:enabled {
     border-radius: 12px;
   }
 }
+
+.sync-state:not([data-state="live"]) {
+  color: var(--hint);
+}
+.sync-state:is([data-state="stale"], [data-state="disconnected"]) {
+  color: var(--warn);
+}

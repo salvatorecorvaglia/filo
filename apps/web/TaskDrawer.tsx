@@ -234,7 +234,7 @@ export function TaskDrawer({
           {latest && (
             <AgentWork
               {...agentProps}
-              reviewReady={!syncError && loadedTask === draft.num}
+              reviewReady={agentProps.reviewReady && loadedTask === draft.num}
               task={latest}
             />
           )}

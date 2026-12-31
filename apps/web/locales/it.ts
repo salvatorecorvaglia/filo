@@ -294,6 +294,10 @@ const it = {
     moveHelp:
       "Sinistra e destra spostano tra le colonne. Su e giù cambiano l'ordine. Invio apre l'attività.",
     live: "● Live",
+    syncing: "Sincronizzazione…",
+    stale: "Dati non aggiornati",
+    disconnected: "Disconnesso · riconnessione…",
+
     connecting: "Connessione…",
     sprintFilter: "Filtro sprint",
     allSprints: "Tutti gli sprint",
