@@ -1,8 +1,8 @@
 # Filo
 
-Filo is a self-hosted project board for teams that plan work in sprints. Track tasks on a shared board, customize workflow transitions and work-in-progress limits, and discuss changes in task comments. The interface is available in English and Italian.
+**When humans and agents build together**
 
-Optional agents can refine tasks, draft Given/When/Then scenarios, and propose sprint plans for human review. You can use the board and plan sprints without connecting a model provider.
+**Filo** is a self-hosted project board where people and AI agents plan sprints and refine tasks together. An agent can turn a rough idea into subtasks, draft Given/When/Then scenarios, or propose a sprint plan. Your team reviews the proposals and decides what goes on the board.
 
 ## Quick start
 

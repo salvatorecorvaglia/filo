@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "description": "When humans and agents build together",
   "packageManager": "pnpm@12.31.0",
   "scripts": {
     "build": "tsc && vite build apps/web",
