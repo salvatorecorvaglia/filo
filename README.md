@@ -22,6 +22,17 @@ The initialization script creates `.env` and fills in missing secrets. Compose s
 
 If startup fails, check `docker compose logs migrate app`. You can also check readiness with `curl -fsS http://localhost:3000/ready`.
 
+## Local development
+
+With Node.js 24, pnpm 12, Docker Compose v2 and OpenSSL installed, run:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and follow the setup steps above. Vite reloads the frontend and proxies API and WebSocket requests to Fastify. The development database has its own persistent volume. See [development setup](CONTRIBUTING.md#development-setup) for ports and shutdown.
+
 ## Connect a model provider
 
 In **Agents**, enter an OpenAI-compatible base URL, a model name, and an API key if required. Filo appends `/chat/completions` to the base URL. Select **Save provider**, then **Test saved connection**.

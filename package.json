@@ -6,6 +6,7 @@
   "description": "When humans and agents build together",
   "packageManager": "pnpm@12.31.0",
   "scripts": {
+    "dev": "node scripts/dev.mjs",
     "build": "tsc && vite build apps/web",
     "start": "node apps/server/main.ts",
     "test:coverage": "node --experimental-test-coverage --test-coverage-include='packages/contracts/*.ts' --test-coverage-include='apps/server/*.ts' --test-coverage-include='apps/web/*.ts' --test tests/*.test.mjs",

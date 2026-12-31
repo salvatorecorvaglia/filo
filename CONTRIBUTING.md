@@ -6,6 +6,17 @@ Thanks for helping improve Filo. This guide covers local setup, the checks we ex
 
 ```sh
 pnpm install --frozen-lockfile
+pnpm dev
+```
+
+Use Node.js 24, pnpm 12 and a running Docker engine with Compose v2. The command initializes `.env` with OpenSSL, starts PostgreSQL on 127.0.0.1:55432 in the separate `filo-dev` project, waits for readiness and applies migrations. Restart the command after changing SQL migrations or `.env`.
+
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Development overrides `PUBLIC_URL` to match this origin. Vite serves the frontend with hot reload and proxies `/api/` (including WebSockets), `/health`, `/live` and `/ready` to Fastify on 127.0.0.1:3001. Node restarts Fastify when imported server files change.
+
+Ctrl+C stops both Node servers. To stop PostgreSQL while keeping your data, run:
+
+```sh
+docker compose -p filo-dev -f compose.dev.yaml down
 ```
 
 For a full containerized stack, follow the [quick start](README.md#quick-start):
