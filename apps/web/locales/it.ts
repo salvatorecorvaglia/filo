@@ -10,6 +10,8 @@ const it = {
     unexpectedResponse: "Risposta imprevista dal server.",
     requestFailed: "Richiesta non riuscita",
     server: {
+      replacementRequired:
+        "Scegli una colonna sostitutiva con lo stesso stato di completamento per {{name}}",
       providerChanged:
         "Configurazione modificata. Reimposta la bozza prima di salvare.",
       agentChanged: "Agente modificato. Riapri prima di salvare.",
@@ -77,6 +79,7 @@ const it = {
       saveProviderFirst: "Salva prima un fornitore.",
       providerTestFailed:
         "Test del fornitore non riuscito. Controlla URL, modello e credenziali.",
+      planningLeadRequired: "Accesso responsabile di progetto richiesto.",
       projectLeadRequired: "Accesso responsabile di progetto richiesto.",
       finishOrCancelRuns: "Termina o annulla prima le esecuzioni attive.",
       chooseReplaceOrRemove: "Scegli tra sostituzione e rimozione.",

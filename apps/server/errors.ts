@@ -1,5 +1,10 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
+import {
+  type ErrorId,
+  type ErrorParams,
+  messages,
+} from "../../packages/contracts/errors.ts";
 
 const codes: Record<number, string> = {
   400: "INVALID_INPUT",
@@ -10,14 +15,31 @@ const codes: Record<number, string> = {
   429: "RATE_LIMITED",
   502: "PROVIDER_ERROR",
 };
-export function fail(statusCode: number, message: string): never {
-  throw Object.assign(new Error(message), { statusCode });
+class DomainError extends Error {
+  readonly statusCode: number;
+  readonly id: ErrorId;
+  readonly params?: ErrorParams;
+  constructor(statusCode: number, id: ErrorId, params?: ErrorParams) {
+    super(
+      messages[id].replace(/{{(name|limit)}}/g, (_, key: keyof ErrorParams) =>
+        String(params?.[key]),
+      ),
+    );
+    this.statusCode = statusCode;
+    this.id = id;
+    this.params = params;
+  }
 }
-export function conflict(message: string, statusCode = 409): never {
-  return fail(statusCode, message);
-}
-export function reject(message: string, statusCode = 400): never {
-  return fail(statusCode, message);
+export function fail<K extends ErrorId>(
+  status: number,
+  id: K,
+  ...args: (typeof messages)[K] extends `${string}{{limit}}${string}`
+    ? [params: Required<ErrorParams>]
+    : (typeof messages)[K] extends `${string}{{name}}${string}`
+      ? [params: ErrorParams]
+      : []
+): never {
+  throw new DomainError(status, id, args[0]);
 }
 export function registerErrors(app: FastifyInstance) {
   app.setErrorHandler((e, req, res) => {
@@ -34,7 +56,8 @@ export function registerErrors(app: FastifyInstance) {
     if (failure.code === "23505")
       return res.code(409).send({
         code: "CONFLICT",
-        message: "Already registered or configured.",
+        id: "alreadyRegistered",
+        message: messages.alreadyRegistered,
       });
     if (!failure.statusCode)
       req.log.error(
@@ -42,10 +65,11 @@ export function registerErrors(app: FastifyInstance) {
         "Request failed",
       );
     const status = failure.statusCode || 500;
-    res.code(status).send({
+    return res.code(status).send({
       code:
         codes[status] ?? (status >= 500 ? "INTERNAL_ERROR" : "REQUEST_ERROR"),
-      message: failure.statusCode ? failure.message : "Server error",
+      ...(e instanceof DomainError ? { id: e.id, params: e.params } : {}),
+      message: failure.statusCode ? failure.message : messages.serverError,
     });
   });
 }

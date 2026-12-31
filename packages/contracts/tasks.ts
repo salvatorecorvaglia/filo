@@ -124,3 +124,18 @@ export const taskCommand = z.discriminatedUnion("type", [
     text: z.string().trim().min(1).max(2000),
   }),
 ]);
+
+export type TaskCommand = z.input<typeof taskCommand>;
+export function agentReady(task: {
+  status: string;
+  assignee: string | null;
+  labels: string;
+}) {
+  return (
+    task.status === "Ready" &&
+    !task.assignee &&
+    task.labels
+      .split(",")
+      .some((label) => label.trim().toLowerCase() === "agent-ready")
+  );
+}

@@ -9,7 +9,7 @@ import { authorization, digest } from "./access.ts";
 import { registerAuth } from "./auth.ts";
 import { registerBoard } from "./board.ts";
 import { config } from "./config.ts";
-import { fail as error, registerErrors } from "./errors.ts";
+import { fail, registerErrors } from "./errors.ts";
 import { externalAPI } from "./external.ts";
 import { schemaCurrent, version } from "./migrations.ts";
 
@@ -92,7 +92,7 @@ export async function buildApp(db: postgres.Sql) {
         req.routeOptions.url !== "/api/v1/agent/work") ||
         !req.headers["content-type"]?.startsWith("application/json"))
     )
-      error(403, "Invalid origin or content type");
+      fail(403, "invalidOriginContentType");
   });
   app.get("/live", { config: { rateLimit: false } }, async () => ({
     ok: true,

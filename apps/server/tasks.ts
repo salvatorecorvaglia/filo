@@ -4,6 +4,11 @@ import type { ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { recordBurn } from "./planning.ts";
+import {
+  type ProjectRow,
+  projectPeople,
+  workflowTask,
+} from "./projectQueries.ts";
 import { assigned } from "./runs.ts";
 import { checkTransition } from "./workflow.ts";
 export function mutateTask(
@@ -11,37 +16,48 @@ export function mutateTask(
   { id, user }: ProjectAccess,
   body: unknown,
 ) {
-  const a = taskCommand.parse(body);
+  const command = taskCommand.parse(body);
   return db.begin(async (tx) => {
-    const [project] =
-      await tx`select id,counter,settings,doing,review from projects where id=${id} for update`;
-    if (!project) fail(404, "Project not found");
-    const num = a.type === "create" ? project.counter + 1 : a.num;
-    const [old] =
-      await tx`select * from tasks where project=${id} and num=${num}`;
-    if (a.type !== "create" && !old) fail(404, "Task not found");
-    if ("version" in a && a.version !== old.version)
-      fail(409, "Task changed. Reopen it to see the latest version.");
-    if ("fields" in a && a.fields.assignee) {
-      const [person] =
-        await tx`select id from accounts where id=${a.fields.assignee} and (role in ('Owner','Admin') or id in(select account from memberships where project=${id} and role!='Viewer'))`;
-      if (!person) fail(400, "Invalid assignee");
+    const [project] = await tx<
+      ProjectRow[]
+    >`select id,counter,revision,settings,doing,review from projects where id=${id} for update`;
+    if (!project) fail(404, "projectNotFound");
+    const num = command.type === "create" ? project.counter + 1 : command.num;
+    const old =
+      command.type === "create" ? undefined : await workflowTask(tx, id, num);
+    if (!old && command.type !== "create") fail(404, "taskNotFound");
+    if ("version" in command && command.version !== old?.version)
+      fail(409, "taskChangedReopen");
+    if ("fields" in command && command.fields.assignee) {
+      const [person] = await projectPeople(
+        tx,
+        id,
+        "assignment",
+        command.fields.assignee,
+      );
+      if (!person) fail(400, "invalidAssignee");
       if (
-        old?.assignee !== a.fields.assignee &&
+        old?.assignee !== command.fields.assignee &&
         (
-          await tx`select 1 from agents where id=${a.fields.assignee} and (not enabled or mode='Planning')`
+          await tx`select 1 from agents where id=${command.fields.assignee} and (not enabled or mode='Planning')`
         ).length
       )
-        fail(400, "Agent unavailable for task assignment.");
+        fail(400, "agentUnavailableAssignment");
     }
     let body: string;
-    if (a.type === "comment") body = a.text;
+    if (command.type === "comment") body = command.text;
     else {
       const status =
-        a.type === "move" ? a.status : (a.fields.status ?? old.status);
+        command.type === "move"
+          ? command.status
+          : (command.fields.status ?? old?.status);
       const config = configOf(project);
       const archived =
-        a.type === "move" ? old.archived : (a.fields.archived ?? old.archived);
+        command.type === "move"
+          ? old?.archived
+          : (command.fields.archived ?? old?.archived);
+      if (status === undefined || archived === undefined)
+        fail(404, "taskNotFound");
       const { column, extras } = await checkTransition(
         tx,
         id,
@@ -49,7 +65,7 @@ export function mutateTask(
         old,
         status,
         archived,
-        a.type === "move" ? {} : a.fields.extras,
+        command.type === "move" ? {} : command.fields.extras,
       );
       if (
         old?.sprint &&
@@ -61,54 +77,54 @@ export function mutateTask(
       ) {
         await tx`update tasks set sprint=null where project=${id} and num=${num}`;
       }
-      if (a.type === "create") {
+      if (command.type === "create") {
         await tx`update projects set counter=${num} where id=${id}`;
-        await tx`insert into tasks ${tx({ ...a.fields, extras: tx.json(extras), project: id, num, position: 0 })}`;
+        await tx`insert into tasks ${tx({ ...command.fields, extras: tx.json(extras), project: id, num, position: 0 })}`;
         body = "created this task";
       } else {
         const data =
-          a.type === "move"
+          command.type === "move"
             ? { status }
-            : { ...a.fields, extras: tx.json(extras) };
+            : { ...command.fields, extras: tx.json(extras) };
         await tx`update tasks set ${tx(data)},version=version+1 where project=${id} and num=${num}`;
         body =
-          status !== old.status
+          status !== old?.status
             ? "moved from " +
-              config.columns.find((c) => c.id === old.status)?.name +
+              config.columns.find((c) => c.id === old?.status)?.name +
               " to " +
               column.name
-            : a.type === "move"
+            : command.type === "move"
               ? "reordered this task"
-              : old.archived !== archived
-                ? a.fields.archived
+              : old?.archived !== archived
+                ? command.fields.archived
                   ? "archived this task"
                   : "restored this task"
                 : "updated this task";
       }
-      if (a.type !== "edit" || old.status !== status) {
+      if (command.type !== "edit" || old?.status !== status) {
         const rows =
           await tx`select num from tasks where project=${id} and status=${status} and num!=${num} order by position,num`;
         const order = rows.map((r) => r.num);
         const index =
-          a.type === "move" && a.before !== null
-            ? order.indexOf(a.before)
+          command.type === "move" && command.before !== null
+            ? order.indexOf(command.before)
             : order.length;
-        if (index < 0) fail(409, "Destination changed. Try again.");
+        if (index < 0) fail(409, "destinationChanged");
         order.splice(index, 0, num);
         await tx`update tasks set position=x.pos from unnest(${order}::int[]) with ordinality as x(n,pos) where project=${id} and num=x.n and position!=x.pos`;
       }
     }
-    await tx`insert into activity(project,num,actor,kind,body) values(${id},${num},${user.id},${a.type},${body})`;
+    await tx`insert into activity(project,num,actor,kind,body) values(${id},${num},${user.id},${command.type},${body})`;
     await tx`select pg_notify('filo_board',${id})`;
     await recordBurn(tx, id);
-    if (a.type !== "move")
+    if (command.type !== "move")
       await assigned(
         tx,
         project,
         num,
         user.id,
-        old?.assignee,
-        a.type === "comment" ? a.text : undefined,
+        old?.assignee ?? undefined,
+        command.type === "comment" ? command.text : undefined,
       );
     return { num };
   });

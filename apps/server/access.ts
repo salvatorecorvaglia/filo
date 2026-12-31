@@ -21,7 +21,7 @@ export function authorization(db: postgres.Sql) {
   }
   async function access(params: unknown, token?: string, write = false) {
     const user = await current(token);
-    if (!user) fail(401, "Sign in again");
+    if (!user) fail(401, "signInAgain");
     const { id } = z.object({ id: z.uuid() }).parse(params);
     const administrator = admin(user.role);
     let lead = administrator;
@@ -29,7 +29,7 @@ export function authorization(db: postgres.Sql) {
       const [member] =
         await db`select role from memberships where project=${id} and account=${user.id}`;
       if (!member || (write && member.role === "Viewer"))
-        fail(403, "Access denied");
+        fail(403, "accessDenied");
       lead = member.role === "Lead";
     }
     return { id, user, admin: administrator, lead };

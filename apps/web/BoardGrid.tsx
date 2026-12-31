@@ -24,9 +24,18 @@ import {
 } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
-import type { Snapshot, Task } from "../../packages/contracts/tasks.ts";
+import type {
+  Snapshot,
+  Task,
+  TaskCommand,
+} from "../../packages/contracts/tasks.ts";
 import { activeTotals, indexLanes } from "./boardIndex.ts";
-import { priorityLabel, runStateLabel, stageLabel } from "./labels.ts";
+import {
+  avatarInitials,
+  priorityLabel,
+  runStateLabel,
+  stageLabel,
+} from "./labels.ts";
 
 type Status = Task["status"];
 
@@ -162,7 +171,7 @@ export function BoardGrid({
     template?: Config["templates"][number],
     row?: string,
   ) => void;
-  send: (payload: object) => Promise<boolean>;
+  send: (payload: TaskCommand) => Promise<boolean>;
   edit: (t: Task) => void;
   warn: (message: string) => void;
   announce: (message: string) => void;
@@ -177,27 +186,31 @@ export function BoardGrid({
     () => indexLanes(tasks, columns, layout?.group),
     [tasks, columns, layout?.group],
   );
-  const { statuses, totals, people, sprints, agents } = useMemo(() => {
-    const statuses = new Map<number, Snapshot["runs"][number]>();
-    const versions = new Map(data.tasks.map((t) => [t.num, t.version]));
-    for (const r of data.runs)
-      if (
-        r.num &&
-        !statuses.has(r.num) &&
-        (r.state === "working" ||
-          r.state === "queued" ||
-          (r.state === "review" && versions.get(r.num) === r.version))
-      )
-        statuses.set(r.num, r);
+  const { statuses, totals, people, fieldPeople, sprints, agents } =
+    useMemo(() => {
+      const statuses = new Map<number, Snapshot["runs"][number]>();
+      const versions = new Map(data.tasks.map((t) => [t.num, t.version]));
+      for (const r of data.runs)
+        if (
+          r.num &&
+          !statuses.has(r.num) &&
+          (r.state === "working" ||
+            r.state === "queued" ||
+            (r.state === "review" && versions.get(r.num) === r.version))
+        )
+          statuses.set(r.num, r);
 
-    return {
-      statuses,
-      totals: activeTotals(data.tasks),
-      people: new Map(data.people.map((p) => [p.id, p])),
-      sprints: new Map(data.sprints.map((s) => [s.id, s.name])),
-      agents: new Map(data.agents.map((a) => [a.id, a.name])),
-    };
-  }, [data]);
+      return {
+        statuses,
+        totals: activeTotals(data.tasks),
+        fieldPeople: new Map(
+          (data.fieldPeople ?? data.people).map((p) => [p.id, p]),
+        ),
+        people: new Map(data.people.map((p) => [p.id, p])),
+        sprints: new Map(data.sprints.map((s) => [s.id, s.name])),
+        agents: new Map(data.agents.map((a) => [a.id, a.name])),
+      };
+    }, [data]);
   const fields = config.fields.filter(
     (f) => !f.archived && layout?.show.includes(f.id),
   );
@@ -356,7 +369,8 @@ export function BoardGrid({
                               <small>
                                 {f.name} ·{" "}
                                 {f.kind === "Member"
-                                  ? people.get(String(t.extras[f.id]))?.name
+                                  ? fieldPeople.get(String(t.extras[f.id]))
+                                      ?.name
                                   : [t.extras[f.id]].flat().join(", ")}
                               </small>
                             </div>
@@ -366,6 +380,7 @@ export function BoardGrid({
                           .split(",")
                           .filter(Boolean)
                           .map((tag, i) => (
+                            // biome-ignore lint/suspicious/noArrayIndexKey: Labels may repeat and render as stateless text.
                             <em key={i}>{tag.trim()}</em>
                           ))}
                         <span className="meta">
@@ -394,12 +409,7 @@ export function BoardGrid({
                             title={person?.name || tr("enums.unassigned")}
                           >
                             {person ? (
-                              person.name
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")
-                                .slice(0, 2)
-                                .toUpperCase()
+                              avatarInitials(person.name)
                             ) : (
                               <UserRound />
                             )}

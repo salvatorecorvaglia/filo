@@ -1,4 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import type { PlanningCommand } from "../../packages/contracts/api.ts";
+import type { TaskCommand } from "../../packages/contracts/tasks.ts";
 import {
   projectSnapshot,
   type Snapshot,
@@ -38,67 +46,70 @@ export function useProjectSnapshot(
   const [syncError, setSyncError] = useState("");
   const [loadedTask, setLoadedTask] = useState(0);
   const saved = useRef(0);
-  async function refresh() {
-    if (!mounted.current) return false;
+  const refresh = useCallback(
+    async function refresh(): Promise<boolean> {
+      if (!mounted.current) return false;
 
-    const task = selected.current;
-    const pageRequest = history.current;
-    const params = new URLSearchParams({ view });
-    if (task) params.set("task", String(task));
-    if (pageRequest.agent) params.set("runAgent", pageRequest.agent);
-    const cursor = pageRequest.cursors.at(-1);
-    if (cursor) params.set("beforeRun", cursor);
-    const url = `${path}?${params}`;
-    const active = request.current;
-    if (active?.url === url) {
-      active.queued ??= new Promise<boolean>((resolve) => {
-        active.finish = resolve;
-      });
-      return active.queued;
-    }
-    active?.controller.abort();
-    const controller = new AbortController();
-    const flight: Flight = { url, controller };
-    request.current = flight;
-    const generation = epoch.current;
-    const saving = saved.current;
-    update(true);
-    try {
-      const snapshot = await api(
-        url,
-        undefined,
-        AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
-      );
-      if (controller.signal.aborted) return false;
-      set(projectSnapshot.parse(snapshot));
-      lastPage.current = pageRequest;
-      setDisplayed(pageRequest);
-      setPending(false);
-      setLoadedTask(task);
-      setSyncError("");
-      if (epoch.current === generation) markStale(false);
-      if (saved.current === saving) saved.current = 0;
-      return true;
-    } catch (e) {
-      if (!controller.signal.aborted) {
-        setSyncError(errorMessage(e));
-        history.current = lastPage.current;
-        setPending(false);
+      const task = selected.current;
+      const pageRequest = history.current;
+      const params = new URLSearchParams({ view });
+      if (task) params.set("task", String(task));
+      if (pageRequest.agent) params.set("runAgent", pageRequest.agent);
+      const cursor = pageRequest.cursors.at(-1);
+      if (cursor) params.set("beforeRun", cursor);
+      const url = `${path}?${params}`;
+      const active = request.current;
+      if (active?.url === url) {
+        active.queued ??= new Promise<boolean>((resolve) => {
+          active.finish = resolve;
+        });
+        return active.queued;
       }
-      return false;
-    } finally {
-      if (request.current === flight) {
-        request.current = null;
-        if (flight.finish) flight.finish(refresh());
-        else update(false);
-      } else flight.finish?.(false);
-    }
-  }
+      active?.controller.abort();
+      const controller = new AbortController();
+      const flight: Flight = { url, controller };
+      request.current = flight;
+      const generation = epoch.current;
+      const saving = saved.current;
+      update(true);
+      try {
+        const snapshot = await api(
+          url,
+          undefined,
+          AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
+        );
+        if (controller.signal.aborted) return false;
+        set(projectSnapshot.parse(snapshot));
+        lastPage.current = pageRequest;
+        setDisplayed(pageRequest);
+        setPending(false);
+        setLoadedTask(task);
+        setSyncError("");
+        if (epoch.current === generation) markStale(false);
+        if (saved.current === saving) saved.current = 0;
+        return true;
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          setSyncError(errorMessage(e));
+          history.current = lastPage.current;
+          setPending(false);
+        }
+        return false;
+      } finally {
+        if (request.current === flight) {
+          request.current = null;
+          if (flight.finish) flight.finish(refresh());
+          else update(false);
+        } else flight.finish?.(false);
+      }
+    },
+    [path, view],
+  );
   useLayoutEffect(() => {
     selected.current = taskNum ?? 0;
     setLoadedTask(0);
     if (taskNum || request.current) void refresh();
-  }, [taskNum]);
+  }, [taskNum, refresh]);
   useEffect(() => {
     mounted.current = true;
     let stopped = false;
@@ -191,16 +202,19 @@ export function useProjectSnapshot(
       window.removeEventListener("online", online);
       window.removeEventListener("offline", offline);
     };
-  }, [path, view]);
+  }, [path, refresh]);
   async function afterSave() {
     saved.current++;
     await refresh();
   }
-  async function send(payload: object, planning = false) {
+  async function mutate(
+    payload: TaskCommand | PlanningCommand,
+    endpoint: string,
+  ) {
     wait(true);
     warn("");
     try {
-      await api(path + (planning ? "/planning" : ""), payload);
+      await api(endpoint, payload);
       await afterSave();
       return true;
     } catch (e) {
@@ -238,6 +252,8 @@ export function useProjectSnapshot(
     saved: !!saved.current,
     refresh,
     afterSave,
-    send,
+    send: (command: TaskCommand) => mutate(command, path),
+    sendPlanning: (command: PlanningCommand) =>
+      mutate(command, `${path}/planning`),
   };
 }

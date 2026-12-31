@@ -1,6 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { allowed } from "../../packages/contracts/config.ts";
+import type { TaskCommand } from "../../packages/contracts/tasks.ts";
 import { priorities, type Task } from "../../packages/contracts/tasks.ts";
 import { AgentWork } from "./AgentWork.tsx";
 import { canDiscard, Dialog } from "./Dialog.tsx";
@@ -26,7 +27,7 @@ export function TaskDrawer({
 }: {
   draft: Task;
   agentProps: AgentProps;
-  send: (payload: object) => Promise<boolean>;
+  send: (payload: TaskCommand) => Promise<boolean>;
   alert: ReactNode;
   syncAlert: ReactNode;
   edit: (t?: Task) => void;
@@ -65,25 +66,34 @@ export function TaskDrawer({
               .map((f) => [
                 f.id,
                 f.kind === "Multi-select"
-                  ? form.getAll(f.id)
-                  : (form.get(f.id) ?? ""),
+                  ? form.getAll(f.id).map(String)
+                  : String(form.get(f.id) ?? ""),
               ]),
           );
           const fields = {
-            ...values,
+            title: String(values.title),
+            description: String(values.description),
+            status: String(values.status),
+            labels: String(values.labels),
+            priority:
+              priorities.find((p) => p === values.priority) ?? draft.priority,
             extras,
             points: values.points ? Number(values.points) : null,
-            assignee: values.assignee || null,
-            due: values.due || null,
+            assignee: values.assignee ? String(values.assignee) : null,
+            due: values.due ? String(values.due) : null,
             archived: draft.archived,
           };
           if (
-            await send({
-              type: draft.num ? "edit" : "create",
-              fields,
-              num: draft.num,
-              version: draft.version,
-            })
+            await send(
+              draft.num
+                ? {
+                    type: "edit",
+                    fields,
+                    num: draft.num,
+                    version: draft.version,
+                  }
+                : { type: "create", fields },
+            )
           )
             edit(undefined);
         }}

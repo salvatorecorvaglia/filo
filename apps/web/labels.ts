@@ -89,3 +89,12 @@ export const activityLabel = (body: string, t: TFunction) => {
     });
   return body;
 };
+
+export function avatarInitials(name: string) {
+  return name
+    .split(" ")
+    .map((part) => part[0])
+    .join("")
+    .slice(0, 2)
+    .toUpperCase();
+}

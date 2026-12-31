@@ -122,7 +122,12 @@ export const sessionAction = z.discriminatedUnion("action", [
     password: credentials.shape.password,
   }),
 ]);
-export const apiError = z.object({ code: z.string(), message: z.string() });
+export const apiError = z.object({
+  code: z.string(),
+  message: z.string(),
+  id: z.string().optional(),
+  params: z.object({ name: z.string(), limit: z.int().optional() }).optional(),
+});
 
 export const workList = z.object({
   project: z.uuid(),
@@ -214,3 +219,8 @@ export const snapshotQuery = z.object({
   view: z.enum(["board", "planning", "agents"]).optional(),
   task: z.coerce.number().int().positive().max(2147483647).optional(),
 });
+
+export type PlanningCommand = z.input<typeof planningCommand>;
+export type AgentCommand = z.input<typeof agentRequest>;
+export type SettingsCommand = z.input<typeof settingsCommand>;
+export type SessionCommand = z.input<typeof sessionAction>;

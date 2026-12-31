@@ -70,3 +70,12 @@ export function removeItem(next: Config, tab: keyof Config, id: string) {
   if (tab === "fields")
     for (const l of next.layouts) l.show = l.show.filter((v) => v !== id);
 }
+
+export type EditorProps = {
+  draft: Config;
+  i: number;
+  update: (change: (next: Config) => void) => void;
+};
+export function toggle(ids: string[], id: string) {
+  return ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
+}

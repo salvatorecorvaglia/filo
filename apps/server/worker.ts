@@ -1,6 +1,7 @@
 import type postgres from "postgres";
 import { z } from "zod";
-import { conflict as fail } from "./errors.ts";
+import { fail } from "./errors.ts";
+import { agentReadyPredicate } from "./projectQueries.ts";
 import { chat, retryable } from "./provider.ts";
 import { lock, notify, queue, submit, taskAt } from "./runs.ts";
 
@@ -25,20 +26,20 @@ async function execute(
     if (r.sprint) {
       const [sprint] =
         await db`select name,goal,capacity from sprints where project=${r.project} and id=${r.sprint} and state!='closed'`;
-      if (!sprint) fail("Sprint unavailable.");
+      if (!sprint) fail(409, "sprintUnavailable");
       context.sprint = sprint;
       context.current =
         await db`select num,title,points,status from tasks where sprint=${r.sprint} and not archived order by position limit 100`;
       candidates =
         await db`select num,title,points,priority,version from tasks where project=${r.project} and sprint is null and not archived and not complete and status in ('Backlog','Ready') order by position,num limit 100`;
-      if (!candidates.length) fail("No eligible sprint candidates.");
+      if (!candidates.length) fail(409, "noEligibleSprintCandidates");
       context.candidates = candidates;
       shape =
         '{"summary":"rationale, capacity and blockers","items":[1,2]} Use only task numbers from candidates.';
     } else {
       const [task] =
         await db`select title,description,priority,labels,points from tasks where project=${r.project} and num=${r.num} and version=${r.version} and not complete and not archived`;
-      if (!task) fail("Task changed before execution.");
+      if (!task) fail(409, "taskChangedBeforeExecution");
       context.task = task;
       context.comments =
         await db`select body from activity where project=${r.project} and num=${r.num} and kind='comment' order by id desc limit 4`;
@@ -124,7 +125,7 @@ export async function startWorker(db: postgres.Sql) {
           return { ...r, retries: next.retries };
         }
         const [candidate] =
-          await tx`select a.*,t.num,t.version,t.position from agents a join providers p on p.project=a.project join tasks t on t.project=a.project where a.enabled and a.mode in ('BDD','Refinement') and trigger_mode='Ready queue' and not t.archived and t.status='Ready' and (select doing=0 or doing>(select count(*) from tasks w where w.project=t.project and w.status='In progress' and not archived) from projects where id=t.project) and t.assignee is null and lower(t.labels)~'(^|,)[[:space:]]*agent-ready[[:space:]]*(,|$)' and not exists(select 1 from runs r where r.project=a.project and ((r.num=t.num and r.state='review' and r.version=t.version) or ((r.num=t.num or r.agent=a.id) and r.state in ('queued','working')))) ${cursor ? tx`and (t.position,t.num,t.project) > (${cursor.position},${cursor.num},${cursor.project}::uuid)` : tx``} order by t.position,t.num,t.project,a.id limit 1`;
+          await tx`select a.*,t.num,t.version,t.position from agents a join providers p on p.project=a.project join tasks t on t.project=a.project where a.enabled and a.mode in ('BDD','Refinement') and trigger_mode='Ready queue' and not t.archived and (select doing=0 or doing>(select count(*) from tasks w where w.project=t.project and w.status='In progress' and not archived) from projects where id=t.project) and ${agentReadyPredicate(tx)} and not exists(select 1 from runs r where r.project=a.project and ((r.num=t.num and r.state='review' and r.version=t.version) or ((r.num=t.num or r.agent=a.id) and r.state in ('queued','working')))) ${cursor ? tx`and (t.position,t.num,t.project) > (${cursor.position},${cursor.num},${cursor.project}::uuid)` : tx``} order by t.position,t.num,t.project,a.id limit 1`;
         // Resume after an invalid card on the next poll. Wrap at the end.
         cursor = undefined;
         if (candidate) {

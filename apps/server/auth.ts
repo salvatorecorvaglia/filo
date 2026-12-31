@@ -10,11 +10,11 @@ import {
 } from "../../packages/contracts/api.ts";
 import { type Authorization, admin, digest } from "./access.ts";
 import { config } from "./config.ts";
-import { fail as error } from "./errors.ts";
+import { fail } from "./errors.ts";
 import { audit } from "./security.ts";
 
 function hash(message: string, nonce: Buffer = randomBytes(16)) {
-  return new Promise<Buffer>((ok, fail) =>
+  return new Promise<Buffer>((ok, reject) =>
     argon2(
       "argon2id",
       {
@@ -25,7 +25,7 @@ function hash(message: string, nonce: Buffer = randomBytes(16)) {
         parallelism: 1,
         tagLength: 32,
       },
-      (e, b) => (e ? fail(e) : ok(b)),
+      (e, b) => (e ? reject(e) : ok(b)),
     ),
   );
 }
@@ -68,8 +68,7 @@ export function registerAuth(
       const { email, password } = credentials.parse(req.body);
       if (mode === "login") {
         const limit = await loginBudget(req);
-        if (!limit.isAllowed && limit.isExceeded)
-          error(429, "Too many sign-in attempts. Try again later.");
+        if (!limit.isAllowed && limit.isExceeded) fail(429, "tooManySignIn");
       }
       const token = randomBytes(32).toString("hex");
       await db.begin(async (tx) => {
@@ -82,13 +81,13 @@ export function registerAuth(
           ).split(":");
           const actual = await hash(password, Buffer.from(salt, "hex"));
           if (!u || !timingSafeEqual(actual, Buffer.from(value, "hex")))
-            error(401, "Invalid email or password");
+            fail(401, "invalidEmailPassword");
           id = u.id;
         } else {
           const data = registration.parse(req.body);
           let project: string, role: string;
           if (mode === "setup") {
-            if (!key || data.key !== key) error(403, "Invalid setup key");
+            if (!key || data.key !== key) fail(403, "invalidSetupKey");
             await tx`insert into organization values(1,${name.parse(data.org)})`;
             [{ id: project }] =
               await tx`insert into projects(name) values(${name.parse(data.project)}) returning id`;
@@ -96,10 +95,10 @@ export function registerAuth(
           } else if (mode === "join") {
             const [invite] =
               await tx`delete from invites where token=${digest(data.key)} and expires>now() returning *`;
-            if (!invite) error(403, "Invalid or expired invitation");
+            if (!invite) fail(403, "invalidInvitation");
             ({ project, role } = invite);
             await tx`select pg_notify('filo_board',${project}::text)`;
-          } else error(404, "Unknown action");
+          } else fail(404, "unknownAction");
           const salt = randomBytes(16);
           const encoded =
             salt.toString("hex") +
@@ -130,12 +129,11 @@ export function registerAuth(
   );
   app.post("/api/v1/invites", async (req) => {
     const user = await current(req.cookies.sid);
-    if (!user || !admin(user.role)) error(403, "Administrator access required");
+    if (!user || !admin(user.role)) fail(403, "administratorRequired");
     const { project, role } = invitation.parse(req.body);
-    if (role === "Admin" && user.role !== "Owner")
-      error(403, "Owner access required");
+    if (role === "Admin" && user.role !== "Owner") fail(403, "ownerRequired");
     if (!(await db`select 1 from projects where id=${project}`).length)
-      error(404, "Unknown project");
+      fail(404, "unknownProject");
     const token = randomBytes(32).toString("hex");
     await db.begin(async (tx) => {
       await tx`insert into invites(token,project,role) values(${digest(token)},${project},${role})`;
@@ -145,7 +143,7 @@ export function registerAuth(
   });
   app.get("/api/v1/sessions", async (req) => {
     const user = await current(req.cookies.sid);
-    if (!user) error(401, "Sign in again");
+    if (!user) fail(401, "signInAgain");
     return db`select session_id as id,expires::text,token=${digest(req.cookies.sid)} as current from sessions where account=${user.id} and expires>now() order by sessions.expires desc`;
   });
   app.post(
@@ -153,14 +151,14 @@ export function registerAuth(
     { config: { rateLimit: { max: 15, timeWindow: 60000 } } },
     async (req, res) => {
       const user = await current(req.cookies.sid);
-      if (!user) error(401, "Sign in again");
+      if (!user) fail(401, "signInAgain");
       const command = sessionAction.parse(req.body);
       const logout = await db.begin(async (tx) => {
         const [account] =
           await tx`select password from accounts where id=${user.id} for update`;
         const [active] =
           await tx`select session_id from sessions where account=${user.id} and token=${digest(req.cookies.sid)} and expires>now()`;
-        if (!active) error(401, "Sign in again");
+        if (!active) fail(401, "signInAgain");
         if (command.action === "password") {
           const [salt, value] = account.password.split(":");
           if (
@@ -169,7 +167,7 @@ export function registerAuth(
               Buffer.from(value, "hex"),
             )
           )
-            error(400, "Current password is incorrect.");
+            fail(400, "currentPasswordIncorrect");
           const nonce = randomBytes(16);
           const encoded =
             nonce.toString("hex") +
@@ -180,7 +178,7 @@ export function registerAuth(
         if (command.action === "revoke") {
           const deleted =
             await tx`delete from sessions where account=${user.id} and session_id=${command.id} returning session_id`;
-          if (!deleted.length) error(404, "Session unavailable.");
+          if (!deleted.length) fail(404, "sessionUnavailable");
         } else await tx`delete from sessions where account=${user.id}`;
         await audit(tx, user.id, `session.${command.action}`);
         return command.action !== "revoke" || active.session_id === command.id;

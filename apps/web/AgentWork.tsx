@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Run } from "../../packages/contracts/agents.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
+import { agentReady } from "../../packages/contracts/tasks.ts";
 import { translateServerError } from "./api.ts";
 import { localeFor, modeLabel, runStateLabel } from "./labels.ts";
 import { active, type Props, useAgentActions } from "./useAgentActions.tsx";
@@ -53,13 +54,13 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
       selected?.some(
         (i) => data.tasks.find((v) => v.num === i.num)?.version !== i.version,
       );
-  const action = (action: string) =>
+  const action = (action: "approve" | "complete" | "cancel" | "reject") =>
     act({
       action,
       run: r.id,
       version:
         t && (action === "approve" || action === "complete")
-          ? r.version
+          ? (r.version ?? undefined)
           : undefined,
       createChildren: createChildren && !needsValues,
       selection: action === "approve" ? selected?.map((i) => i.num) : undefined,
@@ -128,6 +129,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
               )}
               <ul>
                 {output.subtasks.map((v, i) => (
+                  // biome-ignore lint/suspicious/noArrayIndexKey: Proposal titles may repeat and their order is immutable.
                   <li key={i}>{v}</li>
                 ))}
               </ul>
@@ -235,7 +237,7 @@ export function AgentWork({ task, ...props }: Props & { task?: Task }) {
           onSubmit={(e) => {
             e.preventDefault();
             const values = new FormData(e.currentTarget);
-            const agent = values.get("agent");
+            const agent = String(values.get("agent"));
             void act(
               task
                 ? {
@@ -271,17 +273,12 @@ export function AgentWork({ task, ...props }: Props & { task?: Task }) {
                 ))}
             </select>
           )}
-          {task &&
-            !task.assignee &&
-            task.status === "Ready" &&
-            task.labels
-              .split(",")
-              .some((l) => l.trim().toLowerCase() === "agent-ready") && (
-              <label>
-                <input type="checkbox" name="claim" />
-                {t("agentWork.claimTask")}
-              </label>
-            )}
+          {task && agentReady(task) && (
+            <label>
+              <input type="checkbox" name="claim" />
+              {t("agentWork.claimTask")}
+            </label>
+          )}
           <button
             type="submit"
             disabled={busy || data.paused || (!!task && runs.some(active))}

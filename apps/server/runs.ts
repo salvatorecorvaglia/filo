@@ -1,9 +1,15 @@
 import type postgres from "postgres";
 import type { z } from "zod";
 import { result, suggestion } from "../../packages/contracts/agents.ts";
+import { agentReady } from "../../packages/contracts/tasks.ts";
 import { configOf, validateValues } from "./customize.ts";
-import { conflict as fail } from "./errors.ts";
+import { fail } from "./errors.ts";
 import { plan, recordBurn } from "./planning.ts";
+import {
+  type ProjectRow,
+  type WorkflowTask,
+  workflowTask,
+} from "./projectQueries.ts";
 import { checkTransition } from "./workflow.ts";
 
 type Tx = postgres.TransactionSql;
@@ -13,13 +19,15 @@ export async function notify(tx: Tx, id: string) {
   await tx`select pg_notify('filo_board',${id})`;
 }
 export async function lock(tx: Tx, id: string) {
-  const [p] = await tx`select * from projects where id=${id} for update`;
-  if (!p) fail("Project unavailable", 404);
+  const [p] = await tx<
+    ProjectRow[]
+  >`select * from projects where id=${id} for update`;
+  if (!p) fail(404, "projectUnavailable");
   return p;
 }
 export async function available(tx: Tx) {
   if ((await tx`select paused from organization for share`)[0].paused)
-    fail("All agents are paused.");
+    fail(409, "allAgentsPaused");
 }
 export async function activity(
   tx: Tx,
@@ -30,26 +38,21 @@ export async function activity(
 ) {
   await tx`insert into activity(project,num,actor,kind,body) values(${id},${num},${actor},'agent',${body})`;
 }
-function eligible(task: Row) {
-  return (
-    task.status === "Ready" &&
-    !task.assignee &&
-    task.labels
-      .split(",")
-      .some((s: string) => s.trim().toLowerCase() === "agent-ready")
-  );
-}
-export async function taskAt(tx: Tx, p: Row, num: number, version: number) {
-  const [t] =
-    await tx`select * from tasks where project=${p.id} and num=${num}`;
+export async function taskAt(
+  tx: Tx,
+  p: ProjectRow,
+  num: number,
+  version: number,
+) {
+  const t = await workflowTask(tx, p.id, num);
   if (!t || t.archived || t.complete || t.version !== version)
-    fail("Task changed or unavailable. Refresh before retrying.");
+    fail(409, "taskChangedUnavailable");
   return t;
 }
 async function transition(
   tx: Tx,
-  p: Row,
-  t: Row,
+  p: ProjectRow,
+  t: WorkflowTask,
   status: string,
   actor: string,
   claim = false,
@@ -58,8 +61,9 @@ async function transition(
   const { column } = await checkTransition(tx, p.id, config, t, status, false);
   const [lane] =
     await tx`select coalesce(max(position),0)+1 pos from tasks where project=${p.id} and status=${status} and not archived`;
-  const [next] =
-    await tx`update tasks set status=${status},assignee=${claim ? actor : t.assignee},position=${t.status === status ? t.position : lane.pos},version=version+1 where project=${p.id} and num=${t.num} returning *`;
+  const [next] = await tx<
+    WorkflowTask[]
+  >`update tasks set status=${status},assignee=${claim ? actor : t.assignee},position=${t.status === status ? t.position : lane.pos},version=version+1 where project=${p.id} and num=${t.num} returning *`;
   await activity(
     tx,
     p.id,
@@ -72,47 +76,47 @@ async function transition(
 }
 export async function queue(
   tx: Tx,
-  p: Row,
+  p: ProjectRow,
   agent: Row,
   user: string,
-  task?: Row,
+  task?: WorkflowTask,
   sprint?: number,
   claim = false,
 ) {
   await available(tx);
-  if (!agent?.enabled) fail("Agent disabled.");
+  if (!agent?.enabled) fail(409, "agentDisabled");
   if ((agent.mode === "Planning") !== !!sprint)
-    fail("Select a compatible agent.");
+    fail(409, "selectCompatibleAgent");
   if (
     agent.mode !== "External" &&
     !(await tx`select 1 from providers where project=${p.id}`).length
   )
-    fail("Configure a model provider first.");
+    fail(409, "configureProviderFirst");
   if (
     sprint &&
     !(
       await tx`select 1 from sprints where project=${p.id} and id=${sprint} and state!='closed'`
     ).length
   )
-    fail("Sprint unavailable.");
+    fail(409, "sprintUnavailable");
   if (task) {
     if (
       (
         await tx`select 1 from runs where project=${p.id} and num=${task.num} and state in ('queued','working')`
       ).length
     )
-      fail("Task already has an active run.");
-    if (task.complete || task.archived) fail("Task unavailable.");
+      fail(409, "runActive");
+    if (task.complete || task.archived) fail(409, "taskUnavailable");
     if (
       agent.mode === "External" &&
       (
         await tx`select 1 from runs where project=${p.id} and num=${task.num} and version=${task.version} and state='review'`
       ).length
     )
-      fail("Awaiting human review.");
+      fail(409, "awaitingHumanReview");
 
-    if (claim && task.assignee !== agent.id && !eligible(task))
-      fail("Only assigned or agent-ready work can be claimed.", 403);
+    if (claim && task.assignee !== agent.id && !agentReady(task))
+      fail(403, "onlyAssignedAgentReady");
     if (claim || task.assignee === agent.id)
       task = await transition(tx, p, task, "In progress", agent.id, true);
   }
@@ -123,15 +127,14 @@ export async function queue(
 }
 export async function assigned(
   tx: Tx,
-  p: Row,
+  p: ProjectRow,
   num: number,
   actor: string,
   previous?: string,
   comment?: string,
 ) {
-  const [t] =
-    await tx`select * from tasks where project=${p.id} and num=${num}`;
-  if (t.archived || t.complete) return;
+  const t = await workflowTask(tx, p.id, num);
+  if (!t || t.archived || t.complete) return;
   if (!comment && (!t.assignee || t.assignee === previous)) return;
   const agents =
     await tx`select * from agents where project=${p.id} and enabled and mode in ('BDD','Refinement') order by length(name) desc`;
@@ -161,7 +164,7 @@ export async function assigned(
 }
 export async function submit(
   tx: Tx,
-  p: Row,
+  p: ProjectRow,
   r: Row,
   raw: unknown,
   tokens: number | null = null,
@@ -176,7 +179,7 @@ export async function submit(
     const task = await taskAt(tx, p, r.num, r.version);
     output = result.parse(raw);
     if (r.mode === "BDD" && !output.scenarios.length)
-      fail("Missing BDD scenarios.");
+      fail(409, "missingBddScenarios");
     if (task.assignee === r.agent) {
       // Resolve this run before its own transition invalidates the old task version.
       await tx`update runs set state='review' where id=${r.id}`;
@@ -187,7 +190,7 @@ export async function submit(
     const s = suggestion.parse(raw);
     const items = [...new Set(s.items)].map((num) => {
       const candidate = candidates.find((t) => t.num === num);
-      if (!candidate) fail("Unknown sprint candidate.");
+      if (!candidate) fail(409, "unknownSprintCandidate");
       return { num, version: candidate.version };
     });
     output = { summary: s.summary, items };
@@ -197,7 +200,7 @@ export async function submit(
 }
 export async function decide(
   tx: Tx,
-  p: Row,
+  p: ProjectRow,
   r: Row,
   actor: string,
   action: string,
@@ -205,17 +208,18 @@ export async function decide(
   createChildren = true,
 ) {
   if (action === "cancel") {
-    if (!["working", "queued"].includes(r.state)) fail("Run already finished.");
+    if (!["working", "queued"].includes(r.state))
+      fail(409, "runAlreadyFinished");
     await tx`select pg_notify('filo_abort',${r.id}::text)`;
-  } else if (r.state !== "review") fail("Proposal already resolved.");
+  } else if (r.state !== "review") fail(409, "proposalAlreadyResolved");
   if (action === "approve" || action === "complete") {
     if (r.sprint) {
-      if (action === "complete") fail("Invalid planning action.");
+      if (action === "complete") fail(409, "invalidPlanningAction");
       const items = r.output.items.filter(
         (item: Row) => !selection || selection.includes(item.num),
       );
       if (selection && selection.length !== items.length)
-        fail("Only proposed tasks can be approved.");
+        fail(409, "onlyProposedTasksApproved");
       await tx`update runs set output=${tx.json({ ...r.output, accepted: items.map((t: Row) => t.num) })} where id=${r.id}`;
       await plan(tx, p, actor, {
         type: "assign",
@@ -229,7 +233,7 @@ export async function decide(
         action === "complete" &&
         (t.assignee !== r.agent || t.status !== "Review")
       )
-        fail("Only assigned work in Review can be completed.");
+        fail(409, "onlyAssignedReviewComplete");
       if (r.output.description)
         await tx`update tasks set description=${r.output.description},version=version+1 where project=${p.id} and num=${r.num}`;
       if (r.output.subtasks?.length && !createChildren)

@@ -1,17 +1,17 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import {
-  type Config,
-  core,
-  type Field,
-  kinds,
-} from "../../packages/contracts/config.ts";
-import { priorities, type Snapshot } from "../../packages/contracts/tasks.ts";
+import type { SettingsCommand } from "../../packages/contracts/api.ts";
+import { type Config, core } from "../../packages/contracts/config.ts";
+import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
+import { ColumnEditor } from "./ColumnEditor.tsx";
 import { addItem, removeItem } from "./configEdits.ts";
 import { canDiscard, useUnsavedChanges } from "./Dialog.tsx";
+import { FieldEditor } from "./FieldEditor.tsx";
+import { LayoutEditor } from "./LayoutEditor.tsx";
 import { stageLabel } from "./labels.ts";
+import { TemplateEditor } from "./TemplateEditor.tsx";
 import "./customize.css";
 
 const tabs = {
@@ -20,9 +20,6 @@ const tabs = {
   layouts: "customize.tabs.layouts",
   templates: "customize.tabs.templates",
 };
-function toggle(ids: string[], id: string) {
-  return ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
-}
 export function Customize({
   onDirtyChange,
   data,
@@ -73,7 +70,7 @@ export function Customize({
     mark(false);
     note("");
   }
-  const { columns, fields, layouts, templates } = draft;
+  const { columns, fields } = draft;
   const previous = (id: string) =>
     base.settings.fields.some((f) => f.id === id);
   const add = () =>
@@ -95,7 +92,7 @@ export function Customize({
         revision: base.revision,
         settings: draft,
         migrate,
-      });
+      } satisfies SettingsCommand);
       await refresh();
       mark(true);
       note(tr("customize.saved"));
@@ -175,9 +172,7 @@ export function Customize({
           ))}
         {draft[tab].map((item, i) => {
           const c = columns[i],
-            f = fields[i],
-            l = layouts[i],
-            t = templates[i];
+            f = fields[i];
           return (
             <div className="entry" key={item.id}>
               <div className="line">
@@ -250,297 +245,22 @@ export function Customize({
                 )}
               </div>
               {tab === "columns" && (
-                <details>
-                  <summary>{tr("customize.transitions")}</summary>
-                  {!core.includes(c.id) && (
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={c.complete}
-                        disabled={base.settings.columns.some(
-                          (x) => x.id === c.id,
-                        )}
-                        onChange={() =>
-                          update((n) => (n.columns[i].complete = !c.complete))
-                        }
-                      />
-                      {tr("customize.countsComplete")}
-                    </label>
-                  )}
-                  {!["Ready", "Backlog", "Done"].includes(c.id) && (
-                    <label>
-                      {tr("customize.wipLimit")}
-                      <input
-                        type="number"
-                        min={0}
-                        max={999}
-                        value={c.limit}
-                        onChange={(e) =>
-                          update(
-                            (n) =>
-                              (n.columns[i].limit = Number(e.target.value)),
-                          )
-                        }
-                      />
-                    </label>
-                  )}
-                  <small>{tr("customize.allowMoves")}</small>
-                  <div className="line">
-                    {columns
-                      .filter((v) => v !== c)
-                      .map((v) => (
-                        <label key={v.id}>
-                          <input
-                            type="checkbox"
-                            checked={!c.blocked.includes(v.id)}
-                            onChange={() =>
-                              update(
-                                (n) =>
-                                  (n.columns[i].blocked = toggle(
-                                    c.blocked,
-                                    v.id,
-                                  )),
-                              )
-                            }
-                          />
-                          {stageLabel(v, tr)}
-                        </label>
-                      ))}
-                  </div>
-                </details>
+                <ColumnEditor draft={draft} i={i} update={update} base={base} />
               )}
               {tab === "fields" && (
-                <div className="line">
-                  <select
-                    aria-label={tr("customize.fieldType")}
-                    disabled={previous(f.id)}
-                    value={f.kind}
-                    onChange={(e) =>
-                      update(
-                        (n) =>
-                          (n.fields[i].kind = e.target.value as Field["kind"]),
-                      )
-                    }
-                  >
-                    {kinds.map((k) => (
-                      <option key={k} value={k}>
-                        {tr(`enums.kind.${k}`, { defaultValue: k })}
-                      </option>
-                    ))}
-                  </select>
-                  <label>
-                    <input
-                      type="checkbox"
-                      checked={f.required}
-                      onChange={() =>
-                        update((n) => (n.fields[i].required = !f.required))
-                      }
-                    />
-                    {tr("customize.required")}
-                  </label>
-                  {f.kind.includes("elect") && (
-                    <input
-                      aria-label={tr("customize.optionsAria")}
-                      placeholder={tr("customize.optionsPlaceholder")}
-                      value={f.options}
-                      onChange={(e) =>
-                        update((n) => (n.fields[i].options = e.target.value))
-                      }
-                    />
-                  )}
-                </div>
+                <FieldEditor
+                  draft={draft}
+                  i={i}
+                  update={update}
+                  previous={previous}
+                />
               )}
               {tab === "layouts" && (
-                <>
-                  <div className="pair">
-                    <label>
-                      {tr("customize.groupCards")}
-                      <select
-                        value={l.group}
-                        onChange={(e) =>
-                          update(
-                            (n) =>
-                              (n.layouts[i].group = e.target
-                                .value as typeof l.group),
-                          )
-                        }
-                      >
-                        {["None", "Priority", "Assignee"].map((v) => (
-                          <option key={v} value={v}>
-                            {tr(`enums.group.${v}`, { defaultValue: v })}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {tr("customize.priority")}
-                      <select
-                        value={l.priority}
-                        onChange={(e) =>
-                          update(
-                            (n) =>
-                              (n.layouts[i].priority = e.target
-                                .value as typeof l.priority),
-                          )
-                        }
-                      >
-                        {["All", ...priorities].map((v) => (
-                          <option key={v} value={v}>
-                            {v === "All"
-                              ? tr("enums.priority.all")
-                              : tr(`enums.priority.${v.toLowerCase()}`, {
-                                  defaultValue: v,
-                                })}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <div className="line">
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={l.mine}
-                        onChange={() =>
-                          update((n) => (n.layouts[i].mine = !l.mine))
-                        }
-                      />
-                      {tr("customize.assignedToMe")}
-                    </label>
-                    <label>
-                      <input
-                        type="checkbox"
-                        checked={l.compact}
-                        onChange={() =>
-                          update((n) => (n.layouts[i].compact = !l.compact))
-                        }
-                      />
-                      {tr("customize.compactCards")}
-                    </label>
-                  </div>
-                  <small>{tr("customize.visibleColumns")}</small>
-                  <div className="line">
-                    {columns.map((v) => (
-                      <label key={v.id}>
-                        <input
-                          type="checkbox"
-                          checked={l.visible.includes(v.id)}
-                          onChange={() =>
-                            update(
-                              (n) =>
-                                (n.layouts[i].visible = toggle(
-                                  l.visible,
-                                  v.id,
-                                )),
-                            )
-                          }
-                        />
-                        {stageLabel(v, tr)}
-                      </label>
-                    ))}
-                  </div>
-                  {fields.some((v) => !v.archived) && (
-                    <>
-                      <small>{tr("customize.showOnCards")}</small>
-                      <div className="line">
-                        {fields
-                          .filter((v) => !v.archived)
-                          .map((v) => (
-                            <label key={v.id}>
-                              <input
-                                type="checkbox"
-                                checked={l.show.includes(v.id)}
-                                onChange={() =>
-                                  update(
-                                    (n) =>
-                                      (n.layouts[i].show = toggle(
-                                        l.show,
-                                        v.id,
-                                      )),
-                                  )
-                                }
-                              />
-                              {v.name}
-                            </label>
-                          ))}
-                      </div>
-                    </>
-                  )}
-                </>
+                <LayoutEditor draft={draft} i={i} update={update} />
               )}
               {tab === "templates" && (
-                <>
-                  <label>
-                    {tr("customize.taskTitle")}
-                    <input
-                      value={t.title}
-                      onChange={(e) =>
-                        update((n) => (n.templates[i].title = e.target.value))
-                      }
-                    />
-                  </label>
-                  <label>
-                    {tr("customize.description")}
-                    <textarea
-                      value={t.description}
-                      onChange={(e) =>
-                        update(
-                          (n) => (n.templates[i].description = e.target.value),
-                        )
-                      }
-                    />
-                  </label>
-                  <div className="pair">
-                    <label>
-                      {tr("customize.initialStatus")}
-                      <select
-                        value={t.status}
-                        onChange={(e) =>
-                          update(
-                            (n) => (n.templates[i].status = e.target.value),
-                          )
-                        }
-                      >
-                        {columns.map((v) => (
-                          <option key={v.id} value={v.id}>
-                            {stageLabel(v, tr)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <label>
-                      {tr("customize.priority")}
-                      <select
-                        value={t.priority}
-                        onChange={(e) =>
-                          update(
-                            (n) =>
-                              (n.templates[i].priority = e.target
-                                .value as typeof t.priority),
-                          )
-                        }
-                      >
-                        {priorities.map((v) => (
-                          <option key={v} value={v}>
-                            {tr(`enums.priority.${v.toLowerCase()}`, {
-                              defaultValue: v,
-                            })}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                  <label>
-                    {tr("customize.labels")}
-                    <input
-                      value={t.labels}
-                      onChange={(e) =>
-                        update((n) => (n.templates[i].labels = e.target.value))
-                      }
-                    />
-                  </label>
-                </>
-              )}
+                <TemplateEditor draft={draft} i={i} update={update} />
+              )}{" "}
             </div>
           );
         })}

@@ -3,7 +3,7 @@ import type postgres from "postgres";
 import { agentRequest } from "../../packages/contracts/api.ts";
 import { digest as hash, type ProjectAccess } from "./access.ts";
 import { config, providerAllowed } from "./config.ts";
-import { conflict as fail } from "./errors.ts";
+import { fail } from "./errors.ts";
 import { chat, encrypt } from "./provider.ts";
 import { decide, lock, notify, queue, taskAt } from "./runs.ts";
 import { audit } from "./security.ts";
@@ -14,24 +14,24 @@ export async function agentCommand(
 ) {
   const a = agentRequest.parse(body);
   if (a.action === "configure" && !providerAllowed(a.settings.endpoint))
-    fail("Use HTTPS or configure HTTP_PROVIDER_ORIGINS.", 400);
+    fail(400, "useHttps");
 
   if (["configure", "test", "pause"].includes(a.action) && !admin)
-    fail("Administrator required.", 403);
+    fail(403, "administratorRequiredPeriod");
   if (a.action === "test") {
     const [p] = await db`select * from providers where project=${id}`;
-    if (!p) fail("Save a provider first.");
+    if (!p) fail(409, "saveProviderFirst");
     try {
       await chat(p, "Respond with OK.", { test: true });
     } catch {
-      fail("Provider test failed. Check URL, model and credentials.", 502);
+      fail(502, "providerTestFailed");
     }
     return { ok: true };
   }
   return db.begin(async (tx) => {
     const p = await lock(tx, id);
     if (!lead && ["save", "token", "plan"].includes(a.action))
-      fail("Project lead required.", 403);
+      fail(403, "projectLeadRequired");
     if (a.action === "configure") {
       await audit(tx, user.id, "provider.configure", id);
       const { key, removeKey, revision, ...values } = a.settings;
@@ -40,14 +40,13 @@ export async function agentCommand(
           await tx`select 1 from runs where project=${id} and state in ('working','queued')`
         ).length
       )
-        fail("Finish or cancel active runs first.");
-      if (removeKey && key) fail("Choose either replacement or removal.", 400);
+        fail(409, "finishOrCancelRuns");
+      if (removeKey && key) fail(400, "chooseReplaceOrRemove");
       const [old] =
         await tx`select endpoint,secret,revision from providers where project=${id}`;
-      if ((old?.revision ?? 0) !== revision)
-        fail("Provider changed. Reload before saving.");
+      if ((old?.revision ?? 0) !== revision) fail(409, "providerChanged");
       if (old?.secret && old.endpoint !== values.endpoint && !key && !removeKey)
-        fail("Replace or remove the saved key when changing the endpoint.");
+        fail(409, "replaceOrRemoveKey");
       const secret = removeKey
         ? null
         : key
@@ -68,15 +67,14 @@ export async function agentCommand(
       if (agent) {
         const [old] =
           await tx`select mode,revision from agents where id=${agent} and project=${id}`;
-        if (old && old.revision !== revision)
-          fail("Agent changed. Reopen before saving.");
-        if (!old || old.mode !== values.mode) fail("Agent type is fixed.");
+        if (old && old.revision !== revision) fail(409, "agentChanged");
+        if (!old || old.mode !== values.mode) fail(409, "agentTypeFixed");
         if (
           (
             await tx`select 1 from runs where agent=${agent} and state in ('queued','working')`
           ).length
         )
-          fail("Cancel active work before editing.");
+          fail(409, "cancelActiveWork");
         await audit(tx, user.id, "agent.update", id, agent);
         await tx`update agents set ${tx(values)},revision=revision+1 where id=${agent}`;
         await tx`update accounts set name=${`✦ ${values.name}`} where id=${agent}`;
@@ -93,7 +91,7 @@ export async function agentCommand(
       const token = randomBytes(32).toString("hex");
       const updated =
         await tx`update agents set token_hash=${a.revoke ? null : hash(token)},token_last_used=null,token_expires=now()+make_interval(days=>${a.revoke ? null : config.tokenDays || null}::int) where id=${a.agent} and project=${id} and enabled and mode='External' returning id`;
-      if (!updated.length) fail("External agent unavailable.");
+      if (!updated.length) fail(409, "externalAgentUnavailable");
       await audit(
         tx,
         user.id,
@@ -106,7 +104,7 @@ export async function agentCommand(
     } else if (a.action === "run" || a.action === "plan") {
       const [agent] =
         await tx`select * from agents where id=${a.agent} and project=${id} and mode!='External'`;
-      if (!agent) fail("Unknown agent.");
+      if (!agent) fail(409, "unknownAgent");
       if (a.action === "plan")
         return queue(tx, p, agent, user.id, undefined, a.sprint);
       return queue(
@@ -121,9 +119,9 @@ export async function agentCommand(
     } else {
       const [r] =
         await tx`select * from runs where id=${a.run} and project=${id} for update`;
-      if (!r || (r.sprint && !lead)) fail("Cannot review this proposal.", 403);
+      if (!r || (r.sprint && !lead)) fail(403, "cannotReviewProposal");
       if (a.version !== undefined && a.version !== r.version)
-        fail("Proposal changed. Refresh before reviewing.");
+        fail(409, "proposalChangedRefresh");
       await decide(tx, p, r, user.id, a.action, a.selection, a.createChildren);
     }
     await notify(tx, id);

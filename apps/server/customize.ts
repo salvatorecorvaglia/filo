@@ -7,56 +7,63 @@ import {
   defaults,
   options,
 } from "../../packages/contracts/config.ts";
-import { reject } from "./errors.ts";
+import { fail } from "./errors.ts";
+import {
+  type ProjectRow,
+  type ProjectSettings,
+  projectPeople,
+} from "./projectQueries.ts";
 
-export function configOf(project: postgres.Row): Config {
+export function configOf(project: ProjectSettings): Config {
   const config: Config = project.settings ?? defaults();
-  for (const c of config.columns) {
-    if (c.id === "In progress") c.limit = project.doing;
-    if (c.id === "Review") c.limit = project.review;
-  }
-  return config;
+  return {
+    ...config,
+    columns: config.columns.map((column) => {
+      if (column.id === "In progress")
+        return { ...column, limit: project.doing };
+      if (column.id === "Review") return { ...column, limit: project.review };
+      return column;
+    }),
+  };
 }
 export async function customize(
   tx: postgres.TransactionSql,
   id: string,
   actor: string,
-  project: postgres.Row,
+  project: ProjectRow,
   input: unknown,
 ) {
   const { revision, settings, migrate } = settingsCommand.parse(input);
-  if (revision !== project.revision)
-    reject("Settings changed. Reload the latest version.", 409);
+  if (revision !== project.revision) fail(409, "settingsChangedReload");
   const old = configOf(project);
   for (const group of Object.values(settings)) {
     if (
       new Set(group.map((x) => x.id)).size !== group.length ||
       new Set(group.map((x) => x.name.toLowerCase())).size !== group.length
     )
-      reject("Names and identifiers must be unique in each section.");
+      fail(400, "uniqueNames");
   }
   const find = (key: string) => settings.columns.find((c) => c.id === key);
   for (const key of core) {
     const c = find(key);
-    if (!c || c.complete !== (key === "Done"))
-      reject("Built-in workflow roles must be preserved.");
+    if (!c || c.complete !== (key === "Done")) fail(400, "builtInRoles");
     if (["Backlog", "Ready", "Done"].includes(key) && c.limit)
-      reject("Use WIP limits on working stages.");
+      fail(400, "wipWorkingStages");
   }
   for (const c of settings.columns) {
-    if (c.blocked.some((k) => !find(k))) reject("Unknown transition.");
+    if (c.blocked.some((k) => !find(k))) fail(400, "unknownTransition");
     const previous = old.columns.find((v) => v.id === c.id);
     if (previous && previous.complete !== c.complete)
-      reject("Create a new stage to change completion behavior.");
+      fail(400, "newStageForCompletion");
   }
   for (const t of settings.templates)
-    if (!find(t.status)) reject("Invalid template status.");
+    if (!find(t.status)) fail(400, "invalidTemplateStatus");
   for (const view of settings.layouts)
     if (
       view.visible.some((k) => !find(k)) ||
       view.show.some((k) => !settings.fields.some((f) => f.id === k))
     )
-      reject("Invalid board layout.");
+      fail(400, "invalidBoardLayout");
   for (const f of old.fields) {
     const next = settings.fields.find((x) => x.id === f.id);
     if (
@@ -64,16 +71,14 @@ export async function customize(
       next.kind !== f.kind ||
       options(f).some((v) => !options(next).includes(v))
     )
-      reject(
-        "Preserve field types and existing choices. Archive fields instead of deleting them.",
-      );
+      fail(400, "preserveFieldTypes");
   }
   for (const f of settings.fields)
     if (f.kind.includes("elect") && !options(f).length)
-      reject(`Provide choices for ${f.name}`);
+      fail(400, "provideChoices", { name: f.name });
   const doing = find("In progress");
   const review = find("Review");
-  if (!doing || !review) reject("Built-in workflow roles must be preserved.");
+  if (!doing || !review) fail(400, "builtInRoles");
   await tx`update projects set settings=${tx.json(settings)},revision=revision+1,doing=${doing.limit},review=${review.limit} where id=${id}`;
   for (const c of old.columns) {
     if (find(c.id)) continue;
@@ -82,14 +87,12 @@ export async function customize(
       await tx`select num,archived from tasks where project=${id} and status=${c.id}`;
     if (!rows.length) continue;
     if (!target || target.complete !== c.complete)
-      reject(
-        `Choose a replacement with matching completion behavior for ${c.name}`,
-      );
+      fail(400, "replacementRequired", { name: c.name });
     if (target.limit) {
       const [existing] =
         await tx`select count(*)::int n from tasks where project=${id} and status=${target.id} and not archived`;
       if (existing.n + rows.filter((r) => !r.archived).length > target.limit)
-        reject("Replacement exceeds WIP limit.");
+        fail(400, "replacementExceedsWip");
     }
     await tx`update tasks set status=${target.id},version=version+1 where project=${id} and status=${c.id}`;
     await tx`insert into activity(project,num,actor,kind,body) select ${id},n,${actor},'workflow',${`moved from ${c.name} to ${target.name}`} from unnest(${rows.map((r) => r.num)}::int[]) n`;
@@ -105,16 +108,16 @@ export async function validateValues(
   const values = { ...previous };
   for (const key of Object.keys(input))
     if (!config.fields.some((f) => !f.archived && f.id === key))
-      reject("Unknown or archived field.");
+      fail(400, "unknownArchivedField");
   for (const f of config.fields) {
     if (f.archived) continue;
     const v = input[f.id] ?? values[f.id];
     if (v == null || !v.length || (typeof v === "string" && !v.trim())) {
-      if (f.required) reject(`${f.name} is required.`);
+      if (f.required) fail(400, "fieldRequired", { name: f.name });
       delete values[f.id];
       continue;
     }
-    const bad = () => reject(`Invalid value for ${f.name}`);
+    const bad = () => fail(400, "invalidValueFor", { name: f.name });
     if (f.kind === "Multi-select") {
       if (!Array.isArray(v) || v.some((x) => !options(f).includes(x))) bad();
     } else if (typeof v !== "string") bad();
@@ -135,9 +138,7 @@ export async function validateValues(
         case "Member":
           if (
             !z.uuid().safeParse(v).success ||
-            !(
-              await tx`select id from accounts where id=${v} and (role in ('Owner','Admin') or id in(select account from memberships where project=${id}))`
-            ).length
+            !(await projectPeople(tx, id, "field", v)).length
           )
             bad();
       }

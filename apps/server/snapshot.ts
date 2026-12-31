@@ -3,6 +3,7 @@ import { runPageSize, snapshotQuery } from "../../packages/contracts/api.ts";
 import type { ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
+import { type ProjectSettings, projectPeople } from "./projectQueries.ts";
 export function snapshot(
   db: postgres.Sql,
   { id, admin, lead }: ProjectAccess,
@@ -13,12 +14,12 @@ export function snapshot(
   const interactive = view === "board" || view === "planning";
   const metrics = !view || view === "planning";
   return db.begin("isolation level repeatable read", async (tx) => {
-    const [project] =
-      await tx`select settings,revision,doing,review,coalesce(code,'FIL') code from projects where id=${id}`;
-    if (!project) fail(404, "Project not found");
-    const people = agents
-      ? []
-      : await tx`select id,name from accounts where role in ('Owner','Admin') or id in(select account from memberships where project=${id} and role!='Viewer') order by name`;
+    const [project] = await tx<
+      (ProjectSettings & { revision: number; code: string })[]
+    >`select settings,revision,doing,review,coalesce(code,'FIL') code from projects where id=${id}`;
+    if (!project) fail(404, "projectNotFound");
+    const settings = configOf(project);
+    const people = agents ? [] : await projectPeople(tx, id, "assignment");
     const tasks =
       await tx`select project,num,title,description,status,priority,assignee,labels,version,position,archived,sprint,points,started_at::text,done_at::text,extras,complete,parent,to_char(due,'YYYY-MM-DD') as due_text from tasks t where project=${id} order by position,num`;
     const activity =
@@ -66,7 +67,7 @@ export function snapshot(
             await tx`select distinct agent from runs where project=${id} and state in ('queued','working')`
           ).map((r) => r.agent)
         : undefined,
-      settings: configOf(project),
+      settings,
       sprints:
         await tx`select id,name,goal,starts::text,ends::text,capacity,state,committed,delivered from sprints where project=${id} order by starts,id`,
       burn: !metrics
@@ -80,8 +81,8 @@ export function snapshot(
       people,
       fieldPeople:
         !agents &&
-        configOf(project).fields.some((f) => !f.archived && f.kind === "Member")
-          ? await tx`select id,name from accounts where role in ('Owner','Admin') or id in(select account from memberships where project=${id}) order by name`
+        settings.fields.some((f) => !f.archived && f.kind === "Member")
+          ? await projectPeople(tx, id, "field")
           : undefined,
       tasks: tasks.map((t) => ({
         ...t,

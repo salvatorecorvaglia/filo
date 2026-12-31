@@ -1,7 +1,8 @@
 import type postgres from "postgres";
 import { planningCommand } from "../../packages/contracts/api.ts";
 import { configOf } from "./customize.ts";
-import { conflict } from "./errors.ts";
+import { fail } from "./errors.ts";
+import type { ProjectRow } from "./projectQueries.ts";
 import { checkTransition } from "./workflow.ts";
 
 type Tx = postgres.TransactionSql;
@@ -14,7 +15,7 @@ export async function recordBurn(tx: Tx, id: string) {
 }
 export async function plan(
   tx: Tx,
-  project: postgres.Row,
+  project: ProjectRow,
   actor: string,
   input: unknown,
 ) {
@@ -24,14 +25,14 @@ export async function plan(
     await tx`select * from sprints where project=${id} and state!='closed'`;
   const active = sprints.find((s) => s.state === "active");
   if (a.type === "plan") {
-    if (a.ends < a.starts) conflict("End date must be on or after start date.");
+    if (a.ends < a.starts) fail(409, "endAfterStart");
     const { type, ...values } = a;
     await tx`insert into sprints ${tx({ ...values, project: id })}`;
   } else if (a.type === "limits") {
     await tx`update projects set revision=revision+1,doing=${a.doing},review=${a.review} where id=${id}`;
   } else if (a.type === "start") {
     if (active || !sprints.some((s) => s.id === a.sprint))
-      conflict("Only one planned sprint can start at a time.");
+      fail(409, "onePlannedSprint");
     await tx`update sprints set state='active', committed=(select coalesce(sum(points),0) from tasks where sprint=${a.sprint} and not archived) where id=${a.sprint}`;
   } else {
     const destination = sprints.find((s) => s.id === a.to);
@@ -39,11 +40,10 @@ export async function plan(
       a.to !== null &&
       (!destination || (a.type === "close" && destination.state !== "planned"))
     )
-      conflict("Invalid sprint destination.");
+      fail(409, "invalidSprintDestination");
     let moving: postgres.Row[];
     if (a.type === "close") {
-      if (active?.id !== a.sprint)
-        conflict("Only the active sprint can be completed.");
+      if (active?.id !== a.sprint) fail(409, "onlyActiveSprintComplete");
       await tx`update sprints set state='closed',finished=now(),delivered=(select coalesce(sum(points),0) from tasks where sprint=${a.sprint} and complete and not archived) where id=${a.sprint}`;
       moving =
         await tx`select num,status,extras from tasks where sprint=${a.sprint} and not complete and not archived order by position,num`;
@@ -61,7 +61,7 @@ export async function plan(
             task.version !== a.items[i].version,
         )
       )
-        conflict("Selection changed. Reselect unfinished tasks.");
+        fail(409, "selectionChanged");
     }
     if (moving.length) {
       const nums = moving.map((task) => task.num);

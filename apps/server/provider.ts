@@ -2,7 +2,7 @@ import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
 import type postgres from "postgres";
 import { z } from "zod";
 import { config, providerAllowed } from "./config.ts";
-import { conflict as fail } from "./errors.ts";
+import { fail } from "./errors.ts";
 
 export class ProviderHttpError extends Error {
   readonly status: number;
@@ -31,10 +31,7 @@ export function retryable(error: unknown) {
 }
 function key() {
   const secret = config.masterKey ?? "";
-  if (!/^[a-f0-9]{64}$/i.test(secret))
-    fail(
-      "Set FILO_MASTER_KEY to 32 random bytes in hex before using provider keys.",
-    );
+  if (!/^[a-f0-9]{64}$/i.test(secret)) fail(409, "missingMasterKey");
   return Buffer.from(secret, "hex");
 }
 export function encrypt(value: string) {
@@ -63,8 +60,7 @@ export async function chat(
   context: unknown,
   signal?: AbortSignal,
 ) {
-  if (!providerAllowed(p.endpoint))
-    fail("Provider origin requires HTTPS or explicit authorization.");
+  if (!providerAllowed(p.endpoint)) fail(409, "providerOriginHttps");
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
   };

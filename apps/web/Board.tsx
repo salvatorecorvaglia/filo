@@ -7,7 +7,8 @@ import { Team } from "./Agents.tsx";
 import { AgentWork } from "./AgentWork.tsx";
 import { Customize } from "./Customize.tsx";
 import { pageLabel, sprintStateLabel } from "./labels.ts";
-import { Planning, TaskList } from "./Planning.tsx";
+import { Planning } from "./Planning.tsx";
+import { TaskList } from "./TaskList.tsx";
 import "./board.css";
 
 import { BoardGrid } from "./BoardGrid.tsx";
@@ -70,6 +71,7 @@ export function Board({
     refresh,
     afterSave,
     send,
+    sendPlanning,
   } = useProjectSnapshot(path, page, draft?.num);
   const indicator = (
     <small className="sync-state" data-state={status}>
@@ -105,7 +107,7 @@ export function Board({
     data,
     busy,
     lead: project.role === "Lead",
-    send: (a: object) => send(a, true),
+    send: sendPlanning,
   };
   const agentProps = {
     data,

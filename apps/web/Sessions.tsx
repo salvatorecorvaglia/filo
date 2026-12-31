@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
+import type { SessionCommand } from "../../packages/contracts/api.ts";
 import {
   type SessionInfo,
   sessionChanged,
@@ -13,7 +14,7 @@ export function Sessions() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  async function load(command?: object) {
+  async function load(command?: SessionCommand) {
     setBusy(true);
     setError("");
     try {
@@ -69,9 +70,11 @@ export function Sessions() {
       <form
         onSubmit={(e) => {
           e.preventDefault();
+          const values = new FormData(e.currentTarget);
           void load({
             action: "password",
-            ...Object.fromEntries(new FormData(e.currentTarget)),
+            current: String(values.get("current")),
+            password: String(values.get("password")),
           });
         }}
       >

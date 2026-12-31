@@ -6,6 +6,7 @@ import { agentCommand } from "./agents.ts";
 import { customize } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { plan, recordBurn } from "./planning.ts";
+import type { ProjectRow } from "./projectQueries.ts";
 import { registerRealtime } from "./realtime.ts";
 import { audit } from "./security.ts";
 import { snapshot } from "./snapshot.ts";
@@ -29,7 +30,7 @@ export async function registerBoard(
   );
   app.post("/api/v1/projects", async (req) => {
     const user = await current(req.cookies.sid);
-    if (!user || !admin(user.role)) fail(403, "Administrator access required");
+    if (!user || !admin(user.role)) fail(403, "administratorRequired");
     const { name, code } = newProject.parse(req.body);
     return (
       await db`insert into projects(name,code) values(${name},${code}) returning id`
@@ -37,19 +38,15 @@ export async function registerBoard(
   });
   app.post(`${route}/members`, async (req) => {
     const { id, user } = await access(req.params, req.cookies.sid);
-    if (!admin(user.role)) fail(403, "Administrator access required");
+    if (!admin(user.role)) fail(403, "administratorRequired");
     const { email, role } = membership.parse(req.body);
     await db.begin(async (tx) => {
       const [account] =
         await tx`select id from accounts where email=${email} and role='Member'`;
-      if (!account)
-        fail(
-          404,
-          "No regular account found. Administrators already have access.",
-        );
+      if (!account) fail(404, "noRegularAccount");
       const result =
         await tx`insert into memberships values(${account.id},${id},${role}) on conflict do nothing returning account`;
-      if (!result.length) fail(409, "Already a project member");
+      if (!result.length) fail(409, "alreadyMember");
       await audit(tx, user.id, `member.${role}`, id, account.id);
       await tx`select pg_notify('filo_board',${id})`;
     });
@@ -62,11 +59,12 @@ export async function registerBoard(
         req.cookies.sid,
         true,
       );
-      if (!lead) fail(403, "Project lead required");
+      if (!lead) fail(403, "planningLeadRequired");
       return db.begin(async (tx) => {
-        const [project] =
-          await tx`select * from projects where id=${id} for update`;
-        if (!project) fail(404, "Project not found");
+        const [project] = await tx<
+          ProjectRow[]
+        >`select * from projects where id=${id} for update`;
+        if (!project) fail(404, "projectNotFound");
         if (endpoint === "settings")
           await customize(tx, id, user.id, project, req.body);
         else await plan(tx, project, user.id, req.body);

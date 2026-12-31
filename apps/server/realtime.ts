@@ -35,7 +35,7 @@ export async function registerRealtime(
     {
       websocket: true,
       preValidation: async (req) => {
-        if (req.headers.origin !== origin) fail(403, "Invalid origin");
+        if (req.headers.origin !== origin) fail(403, "invalidOrigin");
         await access(req.params, req.cookies.sid);
       },
     },

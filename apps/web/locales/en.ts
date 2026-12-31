@@ -10,6 +10,8 @@ const en = {
     unexpectedResponse: "Unexpected response from the server.",
     requestFailed: "Request failed",
     server: {
+      replacementRequired:
+        "Choose a replacement with matching completion behavior for {{name}}",
       providerChanged:
         "Provider settings changed. Reset your draft before saving.",
       agentChanged: "Agent changed. Reopen before saving.",
@@ -72,6 +74,7 @@ const en = {
       saveProviderFirst: "Save a provider first.",
       providerTestFailed:
         "Provider test failed. Check URL, model and credentials.",
+      planningLeadRequired: "Project lead required.",
       projectLeadRequired: "Project lead required.",
       finishOrCancelRuns: "Finish or cancel active runs first.",
       chooseReplaceOrRemove: "Choose either replacement or removal.",

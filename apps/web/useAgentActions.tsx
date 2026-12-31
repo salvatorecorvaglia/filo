@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Run } from "../../packages/contracts/agents.ts";
+import type { AgentCommand } from "../../packages/contracts/api.ts";
 import { agentResponse } from "../../packages/contracts/api.ts";
 import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
@@ -16,7 +17,7 @@ export function useAgentActions({ path, refresh }: Props) {
   const [busy, wait] = useState(false),
     [error, warn] = useState(""),
     [notice, note] = useState("");
-  async function act(payload: object, message = "") {
+  async function act(payload: AgentCommand, message = "") {
     wait(true);
     warn("");
     note("");
