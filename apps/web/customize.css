@@ -1,7 +1,6 @@
 .custom {
-  max-width: 960px;
-  padding: 28px 32px 64px;
-  margin: 0 auto;
+  width: 100%;
+  padding: 0 24px 64px;
 }
 
 .custom small {
@@ -9,7 +8,6 @@
   color: var(--hint);
 }
 
-.custom .top,
 .custom nav {
   display: flex;
   flex-wrap: wrap;
@@ -17,11 +15,6 @@
   align-items: center;
 }
 
-.custom .top {
-  margin-bottom: 4px;
-}
-
-.custom h1,
 .custom .line > small {
   margin-right: auto;
 }
@@ -68,7 +61,7 @@
   border-radius: 0;
 }
 
-.custom .top button {
+.custom .page-header button {
   height: 36px;
 }
 
@@ -200,6 +193,6 @@
   }
 
   .custom {
-    padding: 18px 14px 48px;
+    padding: 0 14px 48px;
   }
 }

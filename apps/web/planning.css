@@ -268,3 +268,24 @@ summary:hover {
     flex-basis: 80%;
   }
 }
+
+.planner h2,
+.planning-work {
+  margin: 8px 0 12px;
+  font-size: 16px;
+}
+.planner .plan-sprint {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+.planner .settings .plan-sprint summary {
+  color: var(--accent-ink);
+}
+.project-metrics {
+  padding: 14px 0;
+  margin-bottom: 20px;
+  border-block: 1px solid var(--line-soft);
+}
+.project-metrics .metrics {
+  margin: 14px 0 0;
+}

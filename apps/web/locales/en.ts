@@ -206,6 +206,7 @@ const en = {
     unassignedPlural: "Unassigned",
   },
   nav: {
+    breadcrumbs: "Breadcrumbs",
     workspace: "Workspace",
     project: "Project",
     configure: "Configure",
@@ -248,6 +249,14 @@ const en = {
     toggleTheme: "Toggle theme",
   },
   overview: {
+    openTasks: "Open tasks",
+    assigned: "Open tasks assigned to me",
+    currentSprint: "Active sprint",
+    inactive: "None",
+    deadlines: "My deadlines",
+    noDue: "You have no open tasks with a due date.",
+    account: "Account and security",
+    manage: "Workspace management",
     eyebrow: "WORKSPACE",
     welcome: "Welcome, {{name}}",
     projectWorkspace: "{{role}} · Project workspace",
@@ -308,7 +317,10 @@ const en = {
     clearFilters: "Clear filters",
     noMatch: "No tasks match these filters.",
     noArchived: "No archived tasks.",
-    noTasks: "No tasks here yet.",
+    noTasks: "No tasks in this project.",
+    noAssigned: "No tasks assigned to you.",
+    noBacklog: "The backlog is empty. Tasks with Backlog status appear here.",
+    noPlanning: "No tasks to plan.",
   },
   grid: {
     addTo: "Add to {{stage}}",
@@ -322,6 +334,7 @@ const en = {
     due: "Due {{date}}",
   },
   drawer: {
+    cancel: "Cancel",
     olderActivity: "Older activity",
     newerActivity: "Newer activity",
     label: "Task details",
@@ -350,6 +363,9 @@ const en = {
     comment: "Comment",
   },
   planning: {
+    work: "Tasks to plan",
+    metrics: "Project metrics",
+    sprints: "Sprints",
     pointsDelivered: "{{points}} points delivered · {{committed}} committed",
     capacity: "{{estimate}} / {{capacity}} pts",
     overCapacity: " · Over capacity",
@@ -402,9 +418,26 @@ const en = {
     paused: "Paused",
     noModel: "No model connected",
     resumeAll: "Resume all agents",
-    pauseAll: "Pause all agents and cancel runs",
+    pauseAll: "Pause all agents",
+    confirmPause:
+      "Pause agents across all projects in this workspace? Running and queued jobs will be cancelled.",
     newAgent: "New agent",
     pausedNotice: "Agent execution is paused across all projects.",
+    connectProvider: "Connect a model provider",
+    setupHelp:
+      "Enter the endpoint and model name to use presets. Save the settings to test the connection. External agents do not need a built-in model.",
+    askAdmin:
+      "Ask an administrator to connect a model to use presets. External agents can work without this setup.",
+    advanced: "Advanced options",
+    configurePreset: "Configure",
+    noProjectAgents: "No agents in this project.",
+    presets: {
+      BDD: "Drafts test scenarios and flags missing acceptance criteria.",
+      Refinement:
+        "Clarifies requirements and suggests acceptance criteria and subtasks.",
+      Planning:
+        "Suggests tasks that fit sprint capacity and flags potential blockers.",
+    },
     modelProvider: "Model provider",
     baseUrl: "OpenAI-compatible base URL",
     model: "Model",
@@ -424,7 +457,7 @@ const en = {
     tokenCopy: "Copy this token now. It is shown once.",
     dismiss: "Dismiss",
     presetTitle: "Start from a preset",
-    teammates: "Project teammates",
+    teammates: "Project agents",
     noAgents: "No agents yet. Choose a preset or create an agent to start.",
     disabled: "Disabled",
     working: "Working",

@@ -59,6 +59,7 @@ main {
   --panel-4: #e8e8e8;
   --card-hover: #ffffff;
   --line: #dbdbdb;
+  --control-border: #828282;
   --line-soft: #e8e8e8;
   --card-border: rgba(0, 0, 0, 0.07);
   --ink: #171717;
@@ -104,6 +105,7 @@ main {
   --panel-4: #27282b;
   --card-hover: #202123;
   --line: #38393d;
+  --control-border: #686b73;
   --line-soft: #27282b;
   --card-border: rgba(255, 255, 255, 0.05);
   --ink: #f7f8f8;
@@ -214,7 +216,7 @@ textarea {
   font-weight: 400;
   color: var(--ink);
   background: transparent;
-  border: 1px solid var(--line);
+  border: 1px solid var(--control-border);
   border-radius: 7px;
   transition:
     border-color 0.15s,
@@ -232,7 +234,7 @@ select:not([multiple]) {
 }
 
 select:not([multiple]):where(:hover:not(:disabled)) {
-  border-color: color-mix(in srgb, var(--ink) 24%, var(--line));
+  border-color: color-mix(in srgb, var(--ink) 24%, var(--control-border));
 }
 
 select[multiple] {
@@ -519,6 +521,40 @@ button {
     border-color 0.15s,
     color 0.15s,
     opacity 0.15s;
+}
+
+.breadcrumbs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.breadcrumbs .breadcrumb-link,
+.breadcrumbs span {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.breadcrumbs .breadcrumb-link {
+  width: auto;
+  min-width: 0;
+  margin: 0;
+  padding: 6px 0;
+  color: inherit;
+  font: inherit;
+  background: transparent;
+  border: none;
+}
+.breadcrumbs .breadcrumb-link:hover:enabled {
+  background: transparent;
+  color: var(--accent-ink);
+  text-decoration: underline;
+}
+.breadcrumbs span[aria-current] {
+  flex: none;
+  color: var(--ink);
+  font-weight: 600;
 }
 
 aside nav button {
@@ -916,7 +952,7 @@ section form .brandLogo {
   font-size: 12.5px;
   font-weight: 500;
   background-color: transparent;
-  border-color: var(--line-soft);
+  border-color: var(--control-border);
   border-radius: 7px;
 }
 
@@ -950,8 +986,8 @@ aside nav button:hover:enabled {
 
 aside nav button[aria-current="true"] {
   font-weight: 600;
-  color: var(--ink);
-  background: var(--panel-3);
+  color: var(--accent-ink);
+  background: var(--accent-soft);
 }
 
 .sidebarFooter {
@@ -1035,7 +1071,7 @@ article > header {
   display: flex;
   align-items: center;
   height: 48px;
-  padding: 0 32px;
+  padding: 0 24px;
   font-size: 12.5px;
   color: var(--hint);
   background: var(--bg);
@@ -1215,7 +1251,8 @@ article > header {
   }
 
   article > header {
-    display: none;
+    height: 38px;
+    padding: 0 14px;
   }
 
   .content {
@@ -1242,4 +1279,69 @@ article > header {
     /* biome-ignore lint/complexity/noImportantStyles: Reduced motion takes precedence over component styles. */
     scroll-behavior: auto !important;
   }
+}
+
+.dashboard-links {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
+  gap: 12px;
+}
+.dashboard-links > .dashboard-link {
+  margin: 0;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  text-align: left;
+  background: var(--panel);
+  border-color: var(--line-soft);
+  border-radius: 12px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+.dashboard-link span {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  color: var(--ink-soft);
+}
+.dashboard-link strong {
+  font-size: 20px;
+}
+.dashboard-link span:last-child {
+  margin-top: auto;
+  padding-top: 6px;
+  color: var(--accent-ink);
+}
+.deadlines h2,
+.account-heading {
+  font-size: 16px;
+  margin: 0;
+}
+.account-heading {
+  margin-top: 28px;
+}
+.deadlines ol {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.deadlines li {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 6px 12px;
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.deadlines .deadline-title {
+  flex: 1 1 160px;
+}
+.deadlines time,
+.deadlines small {
+  color: var(--ink-soft);
+  font-size: 12px;
+}
+.deadlines .no-deadlines {
+  margin: 10px 0 0;
+  color: var(--hint);
 }

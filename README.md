@@ -1,6 +1,6 @@
 # Filo
 
-**When humans and agents build together**
+**Self-hosted project board**
 
 **Filo** is a self-hosted project board where people and AI agents plan sprints and refine tasks together. An agent can turn a rough idea into subtasks, draft Given/When/Then scenarios, or propose a sprint plan. Your team reviews the proposals and decides what goes on the board.
 

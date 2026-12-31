@@ -14,17 +14,15 @@ import { useTranslation } from "react-i18next";
 const pageGroups = [
   {
     label: "nav.workspace",
-    pages: [
-      { title: "Overview", key: "overview", icon: LayoutGrid },
-      { title: "My work", key: "myWork", icon: ListChecks },
-    ],
+    pages: [{ title: "Overview", key: "overview", icon: LayoutGrid }],
   },
   {
     label: "nav.project",
     pages: [
+      { title: "My work", key: "myWork", icon: ListChecks },
       { title: "Board", key: "board", icon: Columns3 },
-      { title: "Planning", key: "planning", icon: CalendarDays },
       { title: "Backlog", key: "backlog", icon: Layers },
+      { title: "Planning", key: "planning", icon: CalendarDays },
       { title: "List", key: "list", icon: List },
     ],
   },

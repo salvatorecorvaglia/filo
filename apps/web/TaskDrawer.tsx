@@ -65,6 +65,19 @@ export function TaskDrawer({
         </p>
       )}
       <form
+        onKeyDown={(event) => {
+          if (
+            (event.metaKey || event.ctrlKey) &&
+            event.key === "Enter" &&
+            !event.nativeEvent.isComposing &&
+            !viewer &&
+            !busy &&
+            !waiting
+          ) {
+            event.preventDefault();
+            if (!event.repeat) event.currentTarget.requestSubmit();
+          }
+        }}
         aria-busy={waiting && !syncError}
         onChange={() => markDirty(true)}
         key={`${draft.num}-${draft.version}`}
@@ -116,14 +129,24 @@ export function TaskDrawer({
           <label>
             {t("drawer.title")}
             <input
-              autoFocus
+              data-initial-focus
               required
               maxLength={180}
               defaultValue={draft.title}
               name="title"
             />
           </label>
-          <div className="pair">
+          <label>
+            {t("drawer.description")}
+            <textarea
+              name="description"
+              rows={draft.num ? 4 : 2}
+              maxLength={4000}
+              key={String(waiting)}
+              defaultValue={description ?? ""}
+            />
+          </label>
+          <div className="pair task-properties">
             {(["status", "priority"] as const).map((field) => (
               <label key={field}>
                 {field === "status" ? t("drawer.status") : t("drawer.priority")}
@@ -148,29 +171,19 @@ export function TaskDrawer({
                 </select>
               </label>
             ))}
+            <label>
+              {t("drawer.storyPoints")}
+              <input
+                name="points"
+                type="number"
+                min="0"
+                max="999"
+                placeholder={t("drawer.unestimated")}
+                defaultValue={draft.points ?? ""}
+              />
+            </label>
           </div>
           <ExtraFields data={data} task={draft} />
-          <label>
-            {t("drawer.storyPoints")}
-            <input
-              name="points"
-              type="number"
-              min="0"
-              max="999"
-              placeholder={t("drawer.unestimated")}
-              defaultValue={draft.points ?? ""}
-            />
-          </label>
-          <label>
-            {t("drawer.description")}
-            <textarea
-              name="description"
-              rows={4}
-              maxLength={4000}
-              key={String(waiting)}
-              defaultValue={description ?? ""}
-            />
-          </label>
           <div className="pair">
             <label>
               {t("drawer.assignee")}
@@ -208,8 +221,21 @@ export function TaskDrawer({
             />
           </label>
           {!viewer && (
-            <div className="row">
-              <button type="submit">
+            <div className="row task-actions">
+              {!draft.num && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (canDiscard(dirty)) edit(undefined);
+                  }}
+                >
+                  {t("drawer.cancel")}
+                </button>
+              )}
+              <button
+                type="submit"
+                aria-keyshortcuts="Control+Enter Meta+Enter"
+              >
                 {draft.num ? t("drawer.saveChanges") : t("drawer.createTask")}
               </button>
               {!!draft.num && (

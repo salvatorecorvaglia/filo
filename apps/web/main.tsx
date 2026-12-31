@@ -107,6 +107,12 @@ function App() {
     }
   }
   const alert = error && <p role="alert">{error}</p>;
+  function openPage(title: string) {
+    if (page !== title && canDiscard(dirty)) {
+      markDirty(false);
+      navigate(title);
+    }
+  }
   const initials = avatarInitials(user?.name ?? "") || "U";
   return (
     <main className={dark ? "dark" : ""}>
@@ -144,7 +150,7 @@ function App() {
               </div>
             </div>
             <label className="projectPicker">
-              <span>{t("auth.project")}</span>
+              <span>{t("auth.currentProject")}</span>
               <select
                 aria-label={t("auth.currentProject")}
                 disabled={busy}
@@ -170,13 +176,8 @@ function App() {
             <Navigation
               page={page}
               lead={project.role === "Lead"}
-              onNavigate={(title) => {
-                if (page !== title && canDiscard(dirty)) {
-                  markDirty(false);
-                  navigate(title);
-                }
-              }}
-            />{" "}
+              onNavigate={openPage}
+            />
             <div className="sidebarFooter">
               <div className="userChip">
                 <span className="avatar" aria-hidden="true">
@@ -208,7 +209,35 @@ function App() {
           </aside>
           <article tabIndex={-1} id="workspace">
             <header>
-              {session.org}　 /　 {pageLabel(page, t)}
+              <nav className="breadcrumbs" aria-label={t("nav.breadcrumbs")}>
+                <button
+                  className="breadcrumb-link"
+                  type="button"
+                  title={session.org}
+                  onClick={() => openPage("Overview")}
+                >
+                  {session.org}
+                </button>
+                {page !== "Overview" && (
+                  <>
+                    <span aria-hidden="true">/</span>
+                    {page === "Board" ? (
+                      <span title={project.name}>{project.name}</span>
+                    ) : (
+                      <button
+                        className="breadcrumb-link"
+                        type="button"
+                        title={project.name}
+                        onClick={() => openPage("Board")}
+                      >
+                        {project.name}
+                      </button>
+                    )}
+                  </>
+                )}
+                <span aria-hidden="true">/</span>
+                <span aria-current="page">{pageLabel(page, t)}</span>
+              </nav>
             </header>
             <Suspense
               fallback={
@@ -228,6 +257,7 @@ function App() {
                 />
               ) : (
                 <Overview
+                  openPage={openPage}
                   user={user}
                   project={project}
                   busy={busy}

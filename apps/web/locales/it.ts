@@ -217,6 +217,7 @@ const it = {
     unassignedPlural: "Non assegnati",
   },
   nav: {
+    breadcrumbs: "Percorso",
     workspace: "Area di lavoro",
     project: "Progetto",
     configure: "Configurazione",
@@ -259,6 +260,14 @@ const it = {
     toggleTheme: "Cambia tema",
   },
   overview: {
+    openTasks: "Attività aperte",
+    assigned: "Aperte assegnate a me",
+    currentSprint: "Sprint attivo",
+    inactive: "Nessuno",
+    deadlines: "Le mie scadenze",
+    noDue: "Nessuna attività aperta con scadenza assegnata a te.",
+    account: "Account e sicurezza",
+    manage: "Gestione area di lavoro",
     eyebrow: "AREA DI LAVORO",
     welcome: "Benvenuto, {{name}}",
     projectWorkspace: "{{role}} · Area di lavoro del progetto",
@@ -319,7 +328,10 @@ const it = {
     clearFilters: "Azzera filtri",
     noMatch: "Nessuna attività corrisponde a questi filtri.",
     noArchived: "Nessuna attività archiviata.",
-    noTasks: "Nessuna attività qui.",
+    noTasks: "Nessuna attività nel progetto.",
+    noAssigned: "Nessuna attività assegnata a te.",
+    noBacklog: "Il backlog è vuoto. Qui trovi le attività nello stato Backlog.",
+    noPlanning: "Nessuna attività da pianificare.",
   },
   grid: {
     addTo: "Aggiungi a {{stage}}",
@@ -333,6 +345,7 @@ const it = {
     due: "Scadenza {{date}}",
   },
   drawer: {
+    cancel: "Annulla",
     olderActivity: "Attività precedenti",
     newerActivity: "Attività più recenti",
     label: "Dettagli attività",
@@ -362,6 +375,9 @@ const it = {
     comment: "Commenta",
   },
   planning: {
+    work: "Attività da pianificare",
+    metrics: "Metriche del progetto",
+    sprints: "Sprint",
     pointsDelivered: "{{points}} punti consegnati · {{committed}} impegnati",
     capacity: "{{estimate}} / {{capacity}} punti",
     overCapacity: " · Oltre la capacità",
@@ -392,7 +408,7 @@ const it = {
     wipHint: "In tutto il progetto. Imposta zero per lavoro illimitato.",
     saveLimits: "Salva limiti",
     noSprints:
-      "Ancora nessuno sprint. Continua a usare la board continua o pianifica uno sprint a tempo.",
+      "Nessuno sprint pianificato. Puoi continuare a usare la board o creare il primo sprint.",
   },
   list: {
     selected: "{{count}} selezionate",
@@ -414,9 +430,26 @@ const it = {
     paused: "In pausa",
     noModel: "Nessun modello connesso",
     resumeAll: "Riprendi tutti gli agenti",
-    pauseAll: "Metti in pausa tutti gli agenti e annulla le esecuzioni",
+    pauseAll: "Metti in pausa tutti gli agenti",
+    confirmPause:
+      "Mettere in pausa gli agenti di tutti i progetti dell’area di lavoro? Le esecuzioni in corso e in coda verranno annullate.",
     newAgent: "Nuovo agente",
     pausedNotice: "L'esecuzione degli agenti è in pausa in tutti i progetti.",
+    connectProvider: "Configura il fornitore del modello",
+    setupHelp:
+      "Inserisci l’URL e il nome del modello per usare i preset. Dopo il salvataggio puoi verificare la connessione. Gli agenti esterni non richiedono un modello interno.",
+    askAdmin:
+      "Per usare i preset, chiedi a un amministratore di configurare il modello. Gli agenti esterni possono funzionare senza questa configurazione.",
+    advanced: "Opzioni avanzate",
+    configurePreset: "Configura",
+    noProjectAgents: "Nessun agente in questo progetto.",
+    presets: {
+      BDD: "Scrive scenari di test e segnala criteri di accettazione mancanti.",
+      Refinement:
+        "Chiarisce i requisiti e propone criteri di accettazione e sottoattività.",
+      Planning:
+        "Suggerisce attività per lo sprint in base alla capacità e segnala possibili blocchi.",
+    },
     modelProvider: "Fornitore del modello",
     baseUrl: "URL base compatibile con OpenAI",
     model: "Modello",
@@ -436,7 +469,7 @@ const it = {
     tokenCopy: "Copia subito questo token. Viene mostrato una sola volta.",
     dismiss: "Chiudi",
     presetTitle: "Parti da un preset",
-    teammates: "Colleghi del progetto",
+    teammates: "Agenti del progetto",
     noAgents:
       "Ancora nessun agente. Scegli un preset o crea un agente per iniziare.",
     disabled: "Disabilitato",

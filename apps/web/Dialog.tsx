@@ -42,6 +42,7 @@ export function Dialog({
     if (!panel) return;
     const opener = document.activeElement;
     panel.showModal();
+    panel.querySelector<HTMLElement>("[data-initial-focus]:enabled")?.focus();
     return () => {
       panel.close();
       queueMicrotask(() => {

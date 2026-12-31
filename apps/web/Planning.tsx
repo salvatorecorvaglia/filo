@@ -35,36 +35,10 @@ export function Planning(props: Props) {
   const velocity = closed.reduce((v, s) => v + (s.delivered ?? 0), 0);
   return (
     <div className="planner">
-      <div className="metrics">
-        {[
-          [
-            t("planning.throughput"),
-            t("planning.tasks", { count: data.flow.throughput }),
-          ],
-          [
-            t("planning.avgCycle"),
-            data.flow.hours == null
-              ? "—"
-              : t("planning.hours", { value: data.flow.hours.toFixed(1) }),
-          ],
-          [
-            t("planning.avgVelocity"),
-            closed.length
-              ? t("planning.velocityValue", {
-                  value: (velocity / closed.length).toFixed(1),
-                })
-              : "—",
-          ],
-        ].map(([label, value]) => (
-          <div key={label}>
-            <small>{label}</small>
-            <b>{value}</b>
-          </div>
-        ))}
-      </div>
+      <h2>{t("planning.sprints")}</h2>
       {lead && (
         <div className="settings">
-          <details>
+          <details className="plan-sprint">
             <summary>{t("planning.planSprint")}</summary>
             <form
               onSubmit={async (e) => {
@@ -183,6 +157,36 @@ export function Planning(props: Props) {
             )),
         )}
       </div>
+      <details className="project-metrics">
+        <summary>{t("planning.metrics")}</summary>
+        <div className="metrics">
+          {[
+            [
+              t("planning.throughput"),
+              t("planning.tasks", { count: data.flow.throughput }),
+            ],
+            [
+              t("planning.avgCycle"),
+              data.flow.hours == null
+                ? "—"
+                : t("planning.hours", { value: data.flow.hours.toFixed(1) }),
+            ],
+            [
+              t("planning.avgVelocity"),
+              closed.length
+                ? t("planning.velocityValue", {
+                    value: (velocity / closed.length).toFixed(1),
+                  })
+                : "—",
+            ],
+          ].map(([label, value]) => (
+            <div key={label}>
+              <small>{label}</small>
+              <b>{value}</b>
+            </div>
+          ))}
+        </div>
+      </details>
     </div>
   );
 }

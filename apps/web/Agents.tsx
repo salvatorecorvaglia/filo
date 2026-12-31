@@ -1,5 +1,5 @@
-import { Bot, Plus } from "lucide-react";
-import { useState } from "react";
+import { Bot, CalendarDays, ListChecks, Plus, ShieldCheck } from "lucide-react";
+import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Agent, personas } from "../../packages/contracts/agents.ts";
 import { AgentEditor } from "./AgentEditor.tsx";
@@ -9,10 +9,17 @@ import {
   specialtyLabel,
   triggerLabel,
 } from "./labels.ts";
+import { PageHeader } from "./PageHeader.tsx";
 import { ProviderSettings } from "./ProviderSettings.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { type Props, useAgentActions } from "./useAgentActions.tsx";
-export function Team(props: Props) {
+
+const presetIcons = {
+  BDD: ShieldCheck,
+  Refinement: ListChecks,
+  Planning: CalendarDays,
+};
+export function Team(props: Props & { indicator: ReactNode }) {
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.resolvedLanguage ?? "it");
   const { data, lead } = props;
@@ -22,8 +29,7 @@ export function Team(props: Props) {
   const provider = data.provider;
   return (
     <div className="team">
-      <div className="toolbar">
-        <h1>{t("agents.title")}</h1>
+      <PageHeader title={t("agents.title")} indicator={props.indicator}>
         <small>
           {data.paused
             ? t("agents.paused")
@@ -35,7 +41,10 @@ export function Team(props: Props) {
           <button
             type="button"
             disabled={busy}
-            onClick={() => act({ action: "pause", paused: !data.paused })}
+            onClick={() => {
+              if (data.paused || window.confirm(t("agents.confirmPause")))
+                void act({ action: "pause", paused: !data.paused });
+            }}
           >
             {data.paused ? t("agents.resumeAll") : t("agents.pauseAll")}
           </button>
@@ -46,8 +55,11 @@ export function Team(props: Props) {
             {t("agents.newAgent")}
           </button>
         )}
-      </div>
+      </PageHeader>
       {data.paused && <div>{t("agents.pausedNotice")}</div>}
+      {!provider && !data.admin && (
+        <p className="box">{t("agents.askAdmin")}</p>
+      )}
       {data.admin && (
         <ProviderSettings provider={provider} act={act} busy={busy} />
       )}
@@ -66,19 +78,28 @@ export function Team(props: Props) {
       {lead && (
         <>
           <h3>{t("agents.presetTitle")}</h3>
-          <div className="roster">
-            {personas.map((a) => (
-              <button type="button" key={a.name} onClick={() => set(a)}>
-                <Bot />
-                <b>{a.name}</b>
-                {specialtyLabel(a.specialty, t)}
-              </button>
-            ))}
+          <div className="roster presets">
+            {personas.map((a) => {
+              const Icon = presetIcons[a.mode];
+              return (
+                <button type="button" key={a.name} onClick={() => set(a)}>
+                  <Icon />
+                  <b>{a.name}</b>
+                  {specialtyLabel(a.specialty, t)}
+                  <small>{t(`agents.presets.${a.mode}`)}</small>
+                  <span>{t("agents.configurePreset")} →</span>
+                </button>
+              );
+            })}
           </div>
         </>
       )}
       <h3>{t("agents.teammates")}</h3>
-      {!data.agents.length && <div className="box">{t("agents.noAgents")}</div>}
+      {!data.agents.length && (
+        <div className="box">
+          {t(lead ? "agents.noAgents" : "agents.noProjectAgents")}
+        </div>
+      )}
       <div className="roster">
         {data.agents.map((a) => (
           <div key={a.id} className="box">

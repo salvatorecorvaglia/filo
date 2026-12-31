@@ -57,7 +57,7 @@ export function TaskList({
   emptyMessage,
 }: Props & ListActions & { tasks: Task[]; emptyMessage?: string }) {
   const { t: tr } = useTranslation();
-  const destination = useRef<HTMLSelectElement>(null);
+  const list = useRef<HTMLDivElement>(null);
   const [selected, select] = useState<Task[]>([]);
   const versions = useMemo(
     () => new Map(tasks.map((t) => [t.num, t.version])),
@@ -90,8 +90,8 @@ export function TaskList({
     [versions],
   );
   return (
-    <div className="tasklist">
-      {lead && !locked && (
+    <div className="tasklist" ref={list}>
+      {lead && !locked && items.length > 0 && (
         <form
           className="line"
           onSubmit={async (e) => {
@@ -110,20 +110,22 @@ export function TaskList({
             {tr("list.selected", { count: items.length })}
             {items.length === assignmentLimit ? tr("list.limitReached") : ""}
           </b>
-          {!!items.length && (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => {
-                select([]);
-                destination.current?.focus();
-              }}
-            >
-              {tr("list.clearSelection")}
-            </button>
-          )}
+
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              select([]);
+              list.current
+                ?.querySelector<HTMLInputElement>(
+                  'input[type="checkbox"]:checked',
+                )
+                ?.focus();
+            }}
+          >
+            {tr("list.clearSelection")}
+          </button>
           <select
-            ref={destination}
             name="to"
             aria-label={tr("list.destination")}
             required
@@ -141,7 +143,7 @@ export function TaskList({
                 </option>
               ))}
           </select>
-          <button type="submit" disabled={busy || !items.length}>
+          <button type="submit" disabled={busy}>
             {tr("list.moveSelected")}
           </button>
         </form>

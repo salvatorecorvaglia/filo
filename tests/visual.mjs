@@ -6,6 +6,7 @@ import { boardPage, fixture } from "./fixture.mjs";
 const browser = await chromium.launch();
 try {
   const { data, session } = fixture();
+  session.user.id = "3b18a064-8ce6-4d60-b525-e6662a5a66db";
   data.tasks[0].title = `Review ${"LongLabel".repeat(12)}`;
   const page = await boardPage(browser, data, session, {
     width: 1366,
@@ -16,6 +17,116 @@ try {
   await page
     .locator('.sync-state[data-state="live"]')
     .waitFor({ timeout: 5000 });
+  page.setDefaultTimeout(5000);
+  const navigate = (name) =>
+    page
+      .locator("aside nav")
+      .getByRole("button", { name, exact: true })
+      .click();
+  await page.locator(".page-header .primary").click();
+  await page.locator("dialog input[name=title]:focus").waitFor();
+  await page.locator("dialog").getByText("Cancel", { exact: true }).click();
+  await navigate("Planning");
+  await page.locator(".plan-sprint summary").click();
+  await page.locator(".plan-sprint input[name=name]").waitFor();
+  await page.locator(".project-metrics summary").click();
+  await page.locator(".metrics").waitFor();
+  for (const width of [320, 390, 761, 1366]) {
+    await page.setViewportSize({ width, height: 850 });
+    assert.ok(
+      await page.evaluate(
+        () => document.documentElement.scrollWidth <= innerWidth + 1,
+      ),
+      `Planning overflow at ${width}`,
+    );
+  }
+  await page.locator(".breadcrumbs").getByText("Project A").click();
+  await page.locator(".lanes").waitFor();
+  await navigate("Backlog");
+  await page.getByText(/The backlog is empty/).waitFor();
+  assert.equal(await page.locator(".tasklist form").count(), 0);
+  await navigate("List");
+  await page.locator(".taskrow input[type=checkbox]").first().check();
+  await page.getByText("Clear selection").click();
+  assert.equal(await page.locator(".tasklist form").count(), 0);
+  await navigate("Customize");
+  await page.locator(".custom .page-title .sync-state").waitFor();
+  assert.ok(await page.locator(".custom .page-header .primary").isDisabled());
+  await navigate("Agents");
+  await page.locator(".team .page-title .sync-state").waitFor();
+  await page.locator(".team input[name=endpoint]").waitFor();
+  assert.equal(await page.locator(".presets button").count(), 3);
+  await page.locator(".presets button").first().click();
+  assert.equal(
+    await page.locator("dialog input[name=name]").inputValue(),
+    "Ada",
+  );
+  await page.keyboard.press("Escape");
+  const checkWidths = async () => {
+    for (const width of [320, 390, 761, 1366]) {
+      await page.setViewportSize({ width, height: 850 });
+      assert.ok(
+        await page.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth + 1,
+        ),
+        `Page overflow at ${width}px`,
+      );
+    }
+  };
+  await checkWidths();
+  const confirm = page.waitForEvent("dialog");
+  const click = page.getByText("Pause all agents", { exact: true }).click();
+  const prompt = await confirm;
+  assert.match(prompt.message(), /all projects/);
+  await prompt.dismiss();
+  await click;
+  const task = data.tasks[0];
+  data.tasks.push(
+    {
+      ...task,
+      num: 2,
+      title: "Due first",
+      due: "2027-01-03",
+      assignee: session.user.id,
+    },
+    {
+      ...task,
+      num: 3,
+      title: "Finished",
+      complete: true,
+      due: "2027-01-01",
+      assignee: session.user.id,
+    },
+  );
+  await navigate("Overview");
+  await page.locator(".deadlines time").waitFor();
+  assert.deepEqual(
+    await page.locator(".dashboard-link strong").allTextContents(),
+    ["2", "1", "None"],
+  );
+  assert.equal(
+    await page.locator(".deadlines time").getAttribute("datetime"),
+    "2027-01-03",
+  );
+  await checkWidths();
+  data.tasks.splice(1);
+  await page.locator(".dashboard-link").first().click();
+  await page.locator(".details").waitFor();
+  data.admin = false;
+  session.projects[0].role = "Viewer";
+  session.user.role = "Member";
+  await page.reload();
+  await navigate("Agents");
+  await page.getByText(/Ask an administrator/).waitFor();
+  assert.equal(
+    await page.locator(".presets, .team input[name=endpoint]").count(),
+    0,
+  );
+  data.admin = true;
+  session.projects[0].role = "Lead";
+  session.user.role = "Owner";
+  await page.reload();
+  await page.locator(".details").waitFor();
   const toggle = page.locator("aside .theme");
   const capture = async () => {
     await page.mouse.move(0, 0);

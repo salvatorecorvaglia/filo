@@ -1,10 +1,9 @@
 .team {
-  max-width: 1120px;
-  padding: 0 32px 56px;
-  margin: 0 auto;
+  width: 100%;
+  padding: 0 24px 56px;
 }
 
-.team .toolbar {
+.team .toolbar:not(.page-header) {
   padding: 24px 0 14px;
 }
 
@@ -19,7 +18,7 @@
   font-size: 12px;
 }
 
-.team .toolbar small {
+.team .toolbar > small {
   color: var(--hint);
 }
 
@@ -243,4 +242,22 @@
   .team {
     padding: 0 14px 44px;
   }
+}
+
+.presets {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+}
+.team .roster.presets > button small {
+  font-weight: 400;
+  margin-bottom: 10px;
+}
+.team .roster.presets > button span {
+  color: var(--accent-ink);
+  margin-top: auto;
+}
+.team .provider-options {
+  margin: 14px 0;
+}
+.team .provider-options label {
+  flex: 1 1 140px;
 }

@@ -3,6 +3,7 @@ import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
+import { PageHeader } from "./PageHeader.tsx";
 
 const Team = lazy(() =>
   import("./Agents.tsx").then((m) => ({ default: m.Team })),
@@ -196,17 +197,16 @@ export function Board({
   if (page === "Agents")
     return (
       <>
-        {indicator}
         {syncAlert}
-        <Team {...agentProps} />
+        <Team indicator={indicator} {...agentProps} />
       </>
     );
   if (page === "Customize" && props.lead)
     return (
       <>
-        {indicator}
         {syncAlert}
         <Customize
+          indicator={indicator}
           onDirtyChange={onDirtyChange}
           data={data}
           path={path}
@@ -255,9 +255,10 @@ export function Board({
       <span className="sr-only" role="status">
         {announcement}
       </span>
-      <div className="toolbar">
-        <h1>{page === "Board" ? project.name : pageLabel(page, t)}</h1>
-        {indicator}
+      <PageHeader
+        title={page === "Board" ? project.name : pageLabel(page, t)}
+        indicator={indicator}
+      >
         <select
           className="scope"
           value={scope}
@@ -316,7 +317,7 @@ export function Board({
             {t("board.newTask")}
           </button>
         )}
-      </div>
+      </PageHeader>
       {((page === "Board" && !!config.layouts.length && !archive) ||
         (!viewer && !archive && !scope && !!config.templates.length)) && (
         <div className="line" style={{ marginBottom: 14 }}>
@@ -387,13 +388,16 @@ export function Board({
         !planning &&
         !list &&
         !backlog &&
+        (mine || viewer || archive || query || scope || layout) &&
         !tasks.some((t) => visible.has(t.status)) && (
           <p className="result-notice" role="status">
             {query || scope || layout
               ? t("board.noMatch")
               : archive
                 ? t("board.noArchived")
-                : t("board.noTasks")}
+                : mine
+                  ? t("board.noAssigned")
+                  : t("board.noTasks")}
           </p>
         )}
       {!draft && alert}
@@ -401,6 +405,7 @@ export function Board({
         <>
           <Planning {...props} />
           <AgentWork {...agentProps} />
+          <h2 className="planning-work">{t("planning.work")}</h2>
         </>
       )}
       {planning || list || backlog ? (
@@ -413,7 +418,11 @@ export function Board({
                 ? t("list.noMatching")
                 : archive
                   ? t("board.noArchived")
-                  : t("board.noTasks")
+                  : backlog
+                    ? t("board.noBacklog")
+                    : planning
+                      ? t("board.noPlanning")
+                      : t("board.noTasks")
           }
           tasks={tasks}
           open={edit}

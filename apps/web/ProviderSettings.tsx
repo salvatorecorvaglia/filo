@@ -15,10 +15,12 @@ export function ProviderSettings({
   const revision = provider?.revision ?? 0;
   const stale = editingProvider !== undefined && editingProvider !== revision;
   return (
-    <details className="box">
+    <details className="box" open={!provider || stale}>
       <summary>
-        <Settings2 /> {t("agents.modelProvider")}
+        <Settings2 />{" "}
+        {t(provider ? "agents.modelProvider" : "agents.connectProvider")}
       </summary>
+      {!provider && <p>{t("agents.setupHelp")}</p>}
       <form
         key={editingProvider ?? revision}
         onChange={() => setEditingProvider((previous) => previous ?? revision)}
@@ -86,27 +88,30 @@ export function ProviderSettings({
               {t("agents.removeKey")}
             </label>
           )}
-          <div className="line">
-            {(["workers", "timeout", "retries"] as const).map((k, i) => (
-              <label key={k}>
-                {
-                  [
-                    t("agents.concurrentRuns"),
-                    t("agents.timeout"),
-                    t("agents.retries"),
-                  ][i]
-                }
-                <input
-                  name={k}
-                  type="number"
-                  min={[1, 3, 0][i]}
-                  max={[8, 180, 3][i]}
-                  defaultValue={provider?.[k] ?? [2, 60, 1][i]}
-                  required
-                />
-              </label>
-            ))}
-          </div>
+          <details className="provider-options">
+            <summary>{t("agents.advanced")}</summary>
+            <div className="line">
+              {(["workers", "timeout", "retries"] as const).map((k, i) => (
+                <label key={k}>
+                  {
+                    [
+                      t("agents.concurrentRuns"),
+                      t("agents.timeout"),
+                      t("agents.retries"),
+                    ][i]
+                  }
+                  <input
+                    name={k}
+                    type="number"
+                    min={[1, 3, 0][i]}
+                    max={[8, 180, 3][i]}
+                    defaultValue={provider?.[k] ?? [2, 60, 1][i]}
+                    required
+                  />
+                </label>
+              ))}
+            </div>
+          </details>
           <small>{t("agents.providerHint")}</small>
           <div className="line">
             <button type="submit" disabled={busy}>

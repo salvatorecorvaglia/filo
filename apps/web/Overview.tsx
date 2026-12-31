@@ -8,6 +8,7 @@ import {
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
 import { roleLabel } from "./labels.ts";
+import { ProjectDashboard } from "./ProjectDashboard.tsx";
 import { Sessions } from "./Sessions.tsx";
 
 function MemberForm({ project }: { project: { id: string; name: string } }) {
@@ -143,6 +144,7 @@ function InviteForm({
   );
 }
 export function Overview({
+  openPage,
   user,
   project,
   busy,
@@ -150,6 +152,7 @@ export function Overview({
   warn,
   alert,
 }: {
+  openPage: (page: string) => void;
   user: NonNullable<Session["user"]>;
   project: NonNullable<Session["projects"]>[number];
   busy: boolean;
@@ -169,6 +172,13 @@ export function Overview({
           role: roleLabel(project.role, t),
         })}
       </div>
+      <ProjectDashboard
+        key={project.id}
+        project={project.id}
+        user={user.id}
+        openPage={openPage}
+      />
+      <h2 className="account-heading">{t("overview.account")}</h2>
       <div className="box">
         <h3>
           <LockKeyhole />
@@ -177,6 +187,9 @@ export function Overview({
         {user.email} · {roleLabel(user.role, t)}
       </div>
       <Sessions />
+      {user.role !== "Member" && (
+        <h2 className="account-heading">{t("overview.manage")}</h2>
+      )}
       {user.role !== "Member" && (
         <InviteForm
           key={project.id}

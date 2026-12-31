@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SettingsCommand } from "../../packages/contracts/api.ts";
 import { type Config, core } from "../../packages/contracts/config.ts";
@@ -11,6 +11,7 @@ import { canDiscard, useUnsavedChanges } from "./Dialog.tsx";
 import { FieldEditor } from "./FieldEditor.tsx";
 import { LayoutEditor } from "./LayoutEditor.tsx";
 import { stageLabel } from "./labels.ts";
+import { PageHeader } from "./PageHeader.tsx";
 import { TemplateEditor } from "./TemplateEditor.tsx";
 import "./customize.css";
 
@@ -21,11 +22,13 @@ const tabs = {
   templates: "customize.tabs.templates",
 };
 export function Customize({
+  indicator,
   onDirtyChange,
   data,
   path,
   refresh,
 }: {
+  indicator: ReactNode;
   onDirtyChange: (value: boolean) => void;
   data: Snapshot;
   path: string;
@@ -104,20 +107,19 @@ export function Customize({
   }
   return (
     <div className="custom">
-      <div className="top">
-        <h1>{tr("customize.title")}</h1>
+      <PageHeader title={tr("customize.title")} indicator={indicator}>
         <button type="button" disabled={busy} onClick={reload}>
           {tr("customize.resetDraft")}
         </button>
         <button
           type="button"
           className="primary"
-          disabled={busy || stale || saved}
+          disabled={busy || stale || saved || !dirty}
           onClick={save}
         >
           {tr("customize.saveChanges")}
         </button>
-      </div>
+      </PageHeader>
       {stale && <p role="alert">{tr("customize.stale")}</p>}
       {message && (
         <p role={message === tr("customize.saved") ? "status" : "alert"}>

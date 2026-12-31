@@ -20,10 +20,21 @@ dialog > .toolbar {
   border-bottom: 1px solid var(--line-soft);
 }
 
-.board > .toolbar {
+.page-header {
   padding: 24px 0 16px;
 }
 
+.page-title {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-right: auto;
+  min-width: 0;
+}
+.page-title .sync-state[data-state="live"] {
+  color: var(--success);
+}
 .toolbar h1 {
   margin: 0;
   overflow-wrap: anywhere;
@@ -512,7 +523,7 @@ dialog > .toolbar button:hover:enabled {
     padding: 0 14px 20px;
   }
 
-  .board > .toolbar {
+  .page-header {
     padding: 18px 0 14px;
   }
 
@@ -542,15 +553,36 @@ dialog > .toolbar button:hover:enabled {
   }
 }
 
-.sync-state:not([data-state="live"]) {
+.page-title .sync-state:not([data-state="live"]) {
   color: var(--hint);
 }
-.sync-state:is([data-state="stale"], [data-state="disconnected"]) {
+.page-title .sync-state:is([data-state="stale"], [data-state="disconnected"]) {
   color: var(--warn);
 }
 
 .result-notice[role="status"] {
+  margin: 0 0 12px;
   color: var(--hint);
   font-size: 14px;
   line-height: 1.5;
+}
+
+@media (min-width: 761px) {
+  .task-properties {
+    grid-template-columns: 1fr 1fr 0.75fr;
+  }
+}
+dialog .task-actions {
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--line-soft);
+  margin-bottom: 0;
+}
+dialog .task-actions .archive {
+  order: -1;
+  margin-right: auto;
+}
+dialog input[name="title"] {
+  font-size: 16px;
+  font-weight: 600;
 }
