@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type postgres from "postgres";
-export const version = 10;
+export const version = 6;
 
 function contiguous(rows: { version: number }[]) {
   return rows.every((row, index) => row.version === index + 1);
@@ -41,12 +41,12 @@ export async function migrate(db: postgres.Sql, rolePassword?: string) {
       );
       await tx`grant usage on schema public to filo_runtime`;
       await tx`grant select on migrations to filo_runtime`;
-      await tx`revoke update,delete on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn,agents,providers,runs,agent_requests from filo_runtime`;
-      await tx`grant select,insert on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn,agents,providers,runs,agent_requests to filo_runtime`;
+      await tx`revoke update,delete on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn from filo_runtime`;
+      await tx`grant select,insert on accounts,organization,projects,memberships,sessions,invites,tasks,activity,sprints,burn to filo_runtime`;
       await tx`grant insert on security_events to filo_runtime`;
-      await tx`grant update on organization,projects,tasks,sprints,agents,runs to filo_runtime`;
+      await tx`grant update on projects,tasks,sprints to filo_runtime`;
       await tx`grant update(name,password) on accounts to filo_runtime`;
-      await tx`grant delete on sessions,invites,providers to filo_runtime`;
+      await tx`grant delete on sessions,invites to filo_runtime`;
       await tx`grant usage on all sequences in schema public to filo_runtime`;
     }
   });

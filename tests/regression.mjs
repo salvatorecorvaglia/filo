@@ -10,7 +10,7 @@ try {
   ctx.setDefaultTimeout(10000);
   await ctx.routeWebSocket("**/*", (_ws) => {});
   const { session, data } = fixture();
-  let failDetails = true;
+  let failDetail = false;
   await ctx.route("**/*", (route) => {
     const r = route.request(),
       u = new URL(r.url()),
@@ -20,23 +20,7 @@ try {
     if (r.method() === "POST") {
       return route.fulfill({ json: { ok: true } });
     }
-    if (u.search.includes("task=") && !failDetails)
-      return route.fulfill({
-        json: {
-          ...data,
-          runs: [
-            {
-              ...data.runs[0],
-              output: {
-                summary: "Proposal loaded",
-                scenarios: [],
-                subtasks: [],
-              },
-            },
-          ],
-        },
-      });
-    if (u.search.includes("task="))
+    if (u.search.includes("task=") && failDetail)
       return route.fulfill({
         status: 503,
         json: { message: "Detail unavailable" },
@@ -51,16 +35,6 @@ try {
     await x.locator(".details").waitFor();
   }
   await a.locator(".details").click();
-  await a.getByText("Detail unavailable").waitFor();
-  const enabled = await a.getByText("Accept work", { exact: true }).isEnabled();
-  await test("BUG-02 failed details prevent approval", () =>
-    assert.equal(enabled, false));
-  failDetails = false;
-  await a.getByText("Retry refresh").click();
-  await a.getByText("Proposal loaded").waitFor();
-  assert.ok(await a.getByText("Accept work", { exact: true }).isEnabled());
-  assert.equal(await a.getByText("Detail unavailable").count(), 0);
-  failDetails = true;
   await a.getByRole("button", { name: "Close", exact: true }).click();
   await q.getByLabel("Current project").selectOption("B");
   await q.getByRole("heading", { name: "Project B" }).waitFor();
@@ -71,17 +45,18 @@ try {
   await a.locator(".details").click();
   await a.locator("[name=title]").fill("Changed");
   const pending = a.waitForRequest((r) => r.method() === "POST");
+  failDetail = true;
   await a.getByText("Save changes").click();
   const request = await pending;
   await a.getByText(/Saved. Displayed data/).waitFor();
   await a.getByText("Retry refresh").click();
   await a.getByText("Retry refresh").waitFor({ state: "detached" });
+  failDetail = false;
   assert.equal(request.postDataJSON().fields.title, "Changed");
   const target = new URL(request.url()).pathname;
   await test("BUG-01 edit stays in original project", () =>
     assert.equal(target, "/api/v1/projects/A"));
 
-  failDetails = false;
   const nav = (name) =>
     a.locator("aside").getByRole("button", { name, exact: true });
   await test("Filters survive navigation and stay in their project without reloading", async () => {
@@ -197,20 +172,8 @@ try {
     assert.equal(await a.getByLabel("Current project").inputValue(), "A");
     assert.equal(await name.inputValue(), "Local edit");
     a.once("dialog", (d) => d.accept());
-    await nav("Agents").click();
-    await a.locator(".team").waitFor();
-  });
-  await test("Agent editor guards changes on Close", async () => {
-    await a.getByText("New agent", { exact: true }).click();
-    const name = a.locator("dialog [name=name]");
-    await name.fill("Local agent");
-    a.once("dialog", (d) => d.dismiss());
-    await a.getByRole("button", { name: "Close", exact: true }).click();
-    assert.equal(await name.inputValue(), "Local agent");
-    a.once("dialog", (d) => d.accept());
-    await a.keyboard.press("Escape");
-    await a.locator("dialog").waitFor({ state: "detached" });
     await nav("Board").click();
+    await a.locator(".details").waitFor();
   });
   await test("BUG-04 settings cannot change during a delayed save", async () => {
     await nav("Customize").click();
@@ -311,28 +274,6 @@ try {
     } finally {
       data.tasks = original;
     }
-    await nav("Board").click();
-  });
-  await test("Run history pages forward and back without losing the roster", async () => {
-    const cursor = "b8aa4140-5159-4051-929e-b4cead8ae514";
-    await a.route("**/projects/A?view=agents*", (route) => {
-      const older = new URL(route.request().url()).searchParams.get(
-        "beforeRun",
-      );
-      return route.fulfill({
-        json: {
-          ...data,
-          nextRun: older ? undefined : cursor,
-          runs: older === cursor ? [] : data.runs,
-        },
-      });
-    });
-    await nav("Agents").click();
-    await a.getByText("Older runs").click();
-    await a.getByText("No runs found.").waitFor();
-    await a.getByText("Newer runs").click();
-    await a.getByText("Page 1", { exact: true }).waitFor();
-    assert.equal(await a.locator(".run").count(), 1);
     await nav("Board").click();
   });
   for (const role of ["Lead", "Member", "Viewer"]) {

@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { profile, providerInfo, run } from "./agents.ts";
 import { calendarDate, positiveId } from "./api.ts";
 import { schema } from "./config.ts";
 export const priorities = ["Low", "Medium", "High", "Urgent"] as const;
@@ -38,7 +37,6 @@ export const fields = taskInput.extend({
 
 const task = taskInput.extend({
   comments: z.int().optional(),
-  parent: z.int().nullish(),
   complete: z.boolean(),
   num: z.int(),
   version: z.int(),
@@ -47,27 +45,7 @@ const task = taskInput.extend({
 const summaryTask = task.extend({ description: input.description.optional() });
 export type Task = z.infer<typeof summaryTask>;
 export const projectSnapshot = z.object({
-  tokenUsage: z
-    .array(
-      z.object({
-        id: z.string(),
-        token_last_used: z.string().nullable(),
-        token_expires: z.string().nullable(),
-      }),
-    )
-    .optional(),
-  agents: z.array(
-    profile.extend({
-      id: z.uuid(),
-      instructions: profile.shape.instructions.optional(),
-    }),
-  ),
-  runs: z.array(run),
   nextActivity: positiveId.optional(),
-  nextRun: z.uuid().optional(),
-  activeAgents: z.array(z.uuid()).optional(),
-  provider: providerInfo.optional(),
-  paused: z.boolean(),
   admin: z.boolean(),
   settings: schema,
   revision: z.int(),
@@ -131,24 +109,9 @@ export const taskCommand = z.discriminatedUnion("type", [
 ]);
 
 export type TaskCommand = z.input<typeof taskCommand>;
-export function agentReady(task: {
-  status: string;
-  assignee: string | null;
-  labels: string;
-}) {
-  return (
-    task.status === "Ready" &&
-    !task.assignee &&
-    task.labels
-      .split(",")
-      .some((label) => label.trim().toLowerCase() === "agent-ready")
-  );
-}
 
 export const detailSnapshot = projectSnapshot.pick({
   tasks: true,
   activity: true,
-  runs: true,
-  nextRun: true,
   nextActivity: true,
 });

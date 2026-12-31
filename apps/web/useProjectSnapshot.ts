@@ -14,8 +14,6 @@ import {
 } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
 export type HistoryPage = {
-  agent: string;
-  cursors: string[];
   activity?: number[];
 };
 type Flight = {
@@ -31,9 +29,8 @@ export function useProjectSnapshot(
   archives = false,
   descriptions = false,
 ) {
-  const view =
-    page === "Agents" || page === "Planning" ? page.toLowerCase() : "board";
-  const history = useRef<HistoryPage>({ agent: "", cursors: [] });
+  const view = page === "Planning" ? "planning" : "board";
+  const history = useRef<HistoryPage>({});
   const [displayed, setDisplayed] = useState(history.current);
   const [historyPending, setPending] = useState(false);
   const lastPage = useRef(history.current);
@@ -74,9 +71,6 @@ export function useProjectSnapshot(
       const activity = pageRequest.activity?.at(-1);
       if (activity && task) params.set("beforeActivity", String(activity));
       if (task) params.set("task", String(task));
-      if (pageRequest.agent) params.set("runAgent", pageRequest.agent);
-      const cursor = pageRequest.cursors.at(-1);
-      if (cursor) params.set("beforeRun", cursor);
       const url = `${path}?${params}`;
       const active = request.current;
       if (active?.url === url) {
@@ -119,7 +113,6 @@ export function useProjectSnapshot(
               ...current,
               ...detail,
               tasks: tasks.concat([...incoming.values()]),
-              nextRun: detail.nextRun,
               nextActivity: detail.nextActivity,
             };
           });
@@ -156,7 +149,7 @@ export function useProjectSnapshot(
     const previous = selected.current;
     selected.current = taskNum ?? 0;
     if (previous !== selected.current) {
-      history.current = { agent: "", cursors: [] };
+      history.current = {};
       lastPage.current = history.current;
       setDisplayed(history.current);
       setPending(false);
@@ -316,7 +309,6 @@ export function useProjectSnapshot(
             : "live",
     busy,
     syncError,
-    reviewReady: !syncError && !stale && connection !== "disconnected",
     loadedTask,
     saved: !!saved.current,
     refresh,

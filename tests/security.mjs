@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash, randomBytes } from "node:crypto";
 import postgres from "postgres";
 import { cleanup } from "../apps/server/security.ts";
 
@@ -63,15 +62,6 @@ await request("auth/login", credentials, "", 401);
 await request("auth/login", { ...credentials, password });
 const db = postgres({ max: 1 });
 try {
-  const token = randomBytes(32).toString("hex");
-  const updated =
-    await db`update agents set token_hash=${createHash("sha256").update(token).digest("hex")},token_expires=now()-interval '1 minute' where name='Bot' and mode='External' returning id`;
-  assert.equal(updated.length, 1);
-  const work = await fetch("http://127.0.0.1:3000/api/v1/agent/work", {
-    headers: { authorization: `Bearer ${token}` },
-  });
-  assert.equal(work.status, 401);
-  await work.text();
   await db`insert into sessions(token,account,expires) select 'expired',id,now()-interval '1 day' from accounts where email=${credentials.email}`;
   await db`insert into invites(token,project,role,expires) select 'expired',id,'Member',now()-interval '1 day' from projects limit 1`;
   await cleanup(db);

@@ -33,14 +33,7 @@ async function measure(params) {
 }
 const full = await measure(""),
   board = await measure("?view=board"),
-  agents = await measure("?view=agents"),
   drawer = await measure("?view=board&task=2");
-
-assert.deepEqual(agents.data.activity, []);
-assert.deepEqual(agents.data.settings, full.data.settings);
-assert.ok(agents.bytes < full.bytes * 0.25);
-assert.deepEqual(agents.data.runs, full.data.runs);
-assert.equal(agents.data.tasks.length, 200);
 assert.equal(full.data.activity.length, 4000);
 assert.equal(board.data.tasks.length, 200);
 assert.equal(board.data.activity.length, 0);
@@ -48,13 +41,12 @@ assert.equal(board.data.tasks[0].comments, 20);
 assert.equal(drawer.data.activity.length, 20);
 assert.ok(drawer.data.activity.every((x) => x.num === 2));
 assert.ok(board.bytes < full.bytes * 0.25);
-for (const view of [board, drawer, agents]) {
+for (const view of [board, drawer]) {
   assert.ok(view.bytes < 100_000, "200-task snapshot exceeds 100 KB");
   assert.ok(view.gzip < 6000, "200-task compressed snapshot exceeds 6 KB");
 }
 for (const [name, { ms, bytes, gzip }] of Object.entries({
   full,
-  agents,
   board,
   drawer,
 }))

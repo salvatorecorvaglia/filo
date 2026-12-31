@@ -1,9 +1,8 @@
 import { type ReactNode, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { allowed } from "../../packages/contracts/config.ts";
-import type { TaskCommand } from "../../packages/contracts/tasks.ts";
+import type { Snapshot, TaskCommand } from "../../packages/contracts/tasks.ts";
 import { priorities, type Task } from "../../packages/contracts/tasks.ts";
-import { AgentWork } from "./AgentWork.tsx";
 import { canDiscard, Dialog } from "./Dialog.tsx";
 import { ExtraFields } from "./ExtraFields.tsx";
 import { HistoryButtons } from "./HistoryButtons.tsx";
@@ -13,10 +12,15 @@ import {
   priorityLabel,
   stageLabel,
 } from "./labels.ts";
-import type { Props as AgentProps } from "./useAgentActions.tsx";
+import type { HistoryPage } from "./useProjectSnapshot.ts";
 export function TaskDrawer({
   draft,
-  agentProps,
+  data,
+  viewer,
+  taskIndex,
+  history,
+  change,
+  pending,
   send,
   alert,
   syncAlert,
@@ -27,7 +31,12 @@ export function TaskDrawer({
   busy,
 }: {
   draft: Task;
-  agentProps: AgentProps;
+  data: Snapshot;
+  viewer: boolean;
+  taskIndex: Map<number, Task>;
+  history: HistoryPage;
+  change: (page: HistoryPage) => void;
+  pending: boolean;
   send: (payload: TaskCommand) => Promise<boolean>;
   alert: ReactNode;
   syncAlert: ReactNode;
@@ -38,11 +47,10 @@ export function TaskDrawer({
   busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const { data, viewer } = agentProps;
   const config = data.settings;
   const [dirty, markDirty] = useState(false);
   const [comment, setComment] = useState("");
-  const latest = agentProps.taskIndex.get(draft.num);
+  const latest = taskIndex.get(draft.num);
   const description =
     draft.description ??
     (latest?.version === draft.version ? latest.description : undefined);
@@ -189,21 +197,11 @@ export function TaskDrawer({
               {t("drawer.assignee")}
               <select name="assignee" defaultValue={draft.assignee ?? ""}>
                 <option value="">{t("drawer.unassigned")}</option>
-                {data.people
-                  .filter(
-                    (p) =>
-                      p.id === draft.assignee ||
-                      !data.agents.some(
-                        (a) =>
-                          a.id === p.id &&
-                          (!a.enabled || a.mode === "Planning"),
-                      ),
-                  )
-                  .map((p) => (
-                    <option key={p.id} value={p.id}>
-                      {p.name}
-                    </option>
-                  ))}
+                {data.people.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
               </select>
             </label>
             <label>
@@ -277,20 +275,6 @@ export function TaskDrawer({
       )}
       {!!draft.num && (
         <>
-          {latest && (
-            <AgentWork
-              {...agentProps}
-              reviewReady={agentProps.reviewReady && loadedTask === draft.num}
-              task={latest}
-            />
-          )}
-          {data.tasks
-            .filter((t) => t.parent === draft.num)
-            .map((t) => (
-              <div key={t.num}>
-                ↳ {data.code}-{t.num} · {t.title}
-              </div>
-            ))}
           <h3>{t("drawer.activity")}</h3>
           {!viewer && (
             <form
@@ -321,7 +305,12 @@ export function TaskDrawer({
               </button>
             </form>
           )}
-          <HistoryButtons {...agentProps} kind="activity" />
+          <HistoryButtons
+            data={data}
+            history={history}
+            change={change}
+            pending={pending}
+          />
           {data.activity
             .filter((a) => a.num === draft.num)
             .map((a) => (

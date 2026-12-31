@@ -292,11 +292,6 @@ dialog form > .row {
   border-radius: 999px;
 }
 
-.details .runState {
-  display: inline-block;
-  margin-top: 6px;
-}
-
 .grip {
   position: absolute;
   top: 6px;

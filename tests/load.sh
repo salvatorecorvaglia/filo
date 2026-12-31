@@ -15,8 +15,6 @@ docker compose exec -T db psql -U postgres -v ON_ERROR_STOP=1 -d "$db" <<'SQL'
 insert into organization(id,name) values(1,'Load test');
 insert into accounts(email,name,password,role) values('owner@example.org','Reviewer','disabled','Owner');
 insert into projects(name,counter) values('Performance',200);
-insert into agents(id,project,name,specialty,instructions,mode,trigger_mode)
-select a.id,p.id,'Test','QA','Test','External','Manual' from accounts a cross join projects p;
 insert into tasks(project,num,title,status,position,description,priority,labels)
 select id,n,'Task '||n,'Ready',n,'Example description','Medium','' from projects cross join generate_series(1,200) n;
 insert into activity(project,num,actor,kind,body)

@@ -49,8 +49,3 @@ where (role in ('Owner','Admin') or id in (
  ${purpose === "assignment" ? tx`and role!='Viewer'` : tx``}
 )) ${account ? tx`and id=${account}` : tx``} order by name`;
 }
-
-// Both queue consumers alias the candidate task as t.
-export function agentReadyPredicate(tx: Tx) {
-  return tx`t.assignee is null and t.status='Ready' and lower(t.labels)~'(^|,)[[:space:]]*agent-ready[[:space:]]*(,|$)'`;
-}

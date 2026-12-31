@@ -2,7 +2,6 @@ import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import { membership, newProject } from "../../packages/contracts/api.ts";
 import { type Authorization, admin } from "./access.ts";
-import { agentCommand } from "./agents.ts";
 import { customize } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { plan, recordBurn } from "./planning.ts";
@@ -73,10 +72,6 @@ export async function registerBoard(
         return { ok: true };
       });
     });
-  app.post(`${route}/agents`, async (req) => {
-    const project = await access(req.params, req.cookies.sid, true);
-    return agentCommand(db, project, req.body);
-  });
   app.post(route, async (req) =>
     mutateTask(db, await access(req.params, req.cookies.sid, true), req.body),
   );

@@ -1,39 +1,34 @@
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import type { Props } from "./useAgentActions.tsx";
+import type { Snapshot } from "../../packages/contracts/tasks.ts";
+import type { HistoryPage } from "./useProjectSnapshot.ts";
 
 export function HistoryButtons({
-  kind,
   children,
   data,
   history,
   change,
   pending,
-}: Pick<Props, "data" | "history" | "change" | "pending"> & {
+}: {
   children?: ReactNode;
-  kind: "activity" | "runs";
+  data: Snapshot;
+  history: HistoryPage;
+  change: (page: HistoryPage) => void;
+  pending: boolean;
 }) {
   const { t } = useTranslation();
-  const activity = kind === "activity";
   const events = history.activity ?? [];
-  const back = activity ? events.length : history.cursors.length;
-  const next = activity ? data.nextActivity : data.nextRun;
-  if (!back && !next && !children) return null;
+  const next = data.nextActivity;
+  if (!events.length && !next && !children) return null;
   return (
     <div className="line">
-      {!!back && (
+      {!!events.length && (
         <button
           type="button"
           disabled={pending}
-          onClick={() =>
-            change(
-              activity
-                ? { ...history, activity: events.slice(0, -1) }
-                : { ...history, cursors: history.cursors.slice(0, -1) },
-            )
-          }
+          onClick={() => change({ ...history, activity: events.slice(0, -1) })}
         >
-          {t(activity ? "drawer.newerActivity" : "agents.newerRuns")}
+          {t("drawer.newerActivity")}
         </button>
       )}
       {children}
@@ -42,14 +37,10 @@ export function HistoryButtons({
           type="button"
           disabled={pending}
           onClick={() =>
-            change(
-              activity
-                ? { ...history, activity: [...events, Number(next)] }
-                : { ...history, cursors: [...history.cursors, String(next)] },
-            )
+            change({ ...history, activity: [...events, Number(next)] })
           }
         >
-          {t(activity ? "drawer.olderActivity" : "agents.olderRuns")}
+          {t("drawer.olderActivity")}
         </button>
       )}
     </div>

@@ -1,10 +1,5 @@
 import assert from "node:assert/strict";
-import {
-  apiError,
-  session,
-  workList,
-  workResponse,
-} from "../packages/contracts/api.ts";
+import { apiError, session } from "../packages/contracts/api.ts";
 import { projectSnapshot } from "../packages/contracts/tasks.ts";
 
 const origin = "http://localhost:3000";
@@ -22,7 +17,6 @@ async function call(path, body, status = 200) {
   else if (!body && path === "session") session.parse(data);
   else if (!body && /^projects\/[^/?]+(?:\?.*)?$/.test(path))
     projectSnapshot.parse(data);
-  else if (path === "agent/work") (body ? workResponse : workList).parse(data);
   return data;
 }
 const owner = {

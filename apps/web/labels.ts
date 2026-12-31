@@ -16,7 +16,6 @@ const pageKeys: Record<string, string> = {
   Backlog: "backlog",
   List: "list",
   Customize: "customize",
-  Agents: "agents",
 };
 
 export const pageLabel = (page: string, t: TFunction) =>
@@ -39,26 +38,6 @@ export const roleLabel = (role: string, t: TFunction) =>
 export const sprintStateLabel = (state: string, t: TFunction) =>
   t(`enums.sprintState.${state}`, { defaultValue: state });
 
-export const runStateLabel = (state: string, t: TFunction) =>
-  t(`enums.runState.${state}`, { defaultValue: state });
-
-export const modeLabel = (mode: string, t: TFunction) =>
-  t(`enums.mode.${mode}`, { defaultValue: mode });
-
-export const triggerLabel = (trigger: string, t: TFunction) =>
-  t(`enums.trigger.${trigger}`, { defaultValue: trigger });
-
-const specialtyKeys: Record<string, string> = {
-  "Quality analyst": "qualityAnalyst",
-  "Product analyst": "productAnalyst",
-  "Scrum assistant": "scrumAssistant",
-};
-
-export const specialtyLabel = (specialty: string, t: TFunction) =>
-  specialtyKeys[specialty]
-    ? t(`specialties.${specialtyKeys[specialty]}`)
-    : specialty;
-
 export const localeFor = (language: string) =>
   language === "en" ? "en-US" : "it-IT";
 
@@ -80,13 +59,6 @@ export const activityLabel = (body: string, t: TFunction) => {
     });
   match = body.match(/^assigned to (.+)$/);
   if (match) return t("activity.assignedTo", { name: match[1] });
-  match = body.match(/^approved subtask of #(\d+)$/);
-  if (match) return t("activity.approvedSubtaskOf", { num: match[1] });
-  match = body.match(/^(approved|rejected|cancelled) agent work$/);
-  if (match)
-    return t("activity.agentWork", {
-      state: t(`activity.states.${match[1]}`),
-    });
   return body;
 };
 

@@ -13,7 +13,6 @@ const codes: Record<number, string> = {
   404: "NOT_FOUND",
   409: "CONFLICT",
   429: "RATE_LIMITED",
-  502: "PROVIDER_ERROR",
 };
 class DomainError extends Error {
   readonly statusCode: number;

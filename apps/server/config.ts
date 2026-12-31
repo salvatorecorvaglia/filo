@@ -33,33 +33,10 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     )
       throw Error("TRUSTED_PROXIES requires explicit addresses or CIDRs");
   }
-  const masterKey = env.FILO_MASTER_KEY;
-  if (masterKey && !/^[a-f0-9]{64}$/i.test(masterKey))
-    throw Error("Invalid FILO_MASTER_KEY");
-  const tokenDays = Number(env.AGENT_TOKEN_DAYS || 0);
-  if (!Number.isInteger(tokenDays) || tokenDays < 0 || tokenDays > 3650)
-    throw Error("Invalid AGENT_TOKEN_DAYS");
-  const httpProviders = list(env.HTTP_PROVIDER_ORIGINS).map(origins);
-  if (httpProviders.some((v) => !v.startsWith("http:")))
-    throw Error("HTTP_PROVIDER_ORIGINS only accepts HTTP origins");
   return {
     origin: origins(env.PUBLIC_URL ?? "http://localhost:3000"),
     proxies,
-    masterKey,
-    tokenDays,
-    httpProviders,
     setupKey: env.SETUP_KEY,
   };
 }
 export const config = readConfig(process.env);
-export function providerAllowed(
-  endpoint: string,
-  allowed = config.httpProviders,
-) {
-  if (!URL.canParse(endpoint)) return false;
-  const url = new URL(endpoint);
-  return (
-    url.protocol === "https:" ||
-    (url.protocol === "http:" && allowed.includes(url.origin))
-  );
-}

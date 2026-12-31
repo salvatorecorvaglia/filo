@@ -2,9 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { buildApp } from "../apps/server/app.ts";
 import { version } from "../apps/server/migrations.ts";
-import { apiError } from "../packages/contracts/api.ts";
 
-test("the app factory registers v1 and health routes without starting a worker or binding a port", async () => {
+test("the app factory registers v1 and health routes without binding a port", async () => {
   const subscriptions = new Set();
   let history = Array.from({ length: version }, (_, i) => ({ version: i + 1 }));
   const db = async ([sql]) => {
@@ -40,39 +39,31 @@ test("the app factory registers v1 and health routes without starting a worker o
       assert.equal(response.statusCode, 503);
       assert.deepEqual(response.json(), { ok: false });
     }
-    const doc = (
-      await app.inject({ url: "/api/v1/agent/openapi.json" })
-    ).json();
-    const work = doc.paths["/api/v1/agent/work"];
-    assert.equal(
-      work.get.responses[200].content["application/json"].schema.properties
-        .tasks.type,
-      "array",
-    );
-    assert.ok(work.post.responses[200].content["application/json"].schema);
-    for (const [type, expected] of [
-      ["application/json; charset=utf-8", 401],
-      ["text/plain", 403],
-      ["application/jsonx", 403],
+    for (const [headers, expected] of [
+      [{ origin: "https://other.invalid" }, 403],
+      [
+        {
+          origin: "http://localhost:3000",
+          "content-type": "text/plain",
+        },
+        403,
+      ],
+      [
+        {
+          origin: "http://localhost:3000",
+          "content-type": "application/jsonx",
+        },
+        403,
+      ],
     ]) {
       const post = await app.inject({
         method: "POST",
-        url: "/api/v1/agent/work",
-        headers: { "content-type": type },
+        url: "/api/v1/auth/logout",
+        headers,
         payload: "{}",
       });
-      assert.equal(post.statusCode, expected, type);
+      assert.equal(post.statusCode, expected, JSON.stringify(headers));
     }
-    const rejected = await app.inject({
-      method: "POST",
-      url: "/api/v1/auth/logout",
-      headers: { origin: "https://other.invalid" },
-      payload: {},
-    });
-    assert.equal(rejected.statusCode, 403);
-    const res = await app.inject({ url: "/api/v1/agent/work" });
-    assert.equal(res.statusCode, 401);
-    assert.equal(apiError.parse(res.json()).code, "UNAUTHENTICATED");
   } finally {
     await app.close();
   }

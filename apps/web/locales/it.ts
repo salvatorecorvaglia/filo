@@ -12,10 +12,6 @@ const it = {
     server: {
       replacementRequired:
         "Scegli una colonna sostitutiva con lo stesso stato di completamento per {{name}}",
-      providerChanged:
-        "Configurazione modificata. Reimposta la bozza prima di salvare.",
-      agentChanged: "Agente modificato. Riapri prima di salvare.",
-      runActive: "Questa attività ha già un’esecuzione attiva.",
       alreadyRegistered: "Già registrato o configurato.",
       serverError: "Errore del server",
       signInAgain: "Accedi di nuovo",
@@ -25,8 +21,6 @@ const it = {
       taskChangedReopen:
         "L'attività è cambiata. Riaprila per vedere l'ultima versione.",
       invalidAssignee: "Assegnatario non valido",
-      agentUnavailableAssignment:
-        "Agente non disponibile per l'assegnazione dell'attività.",
       destinationChanged: "La destinazione è cambiata. Riprova.",
       administratorRequired: "Accesso amministratore richiesto",
       ownerRequired: "Accesso proprietario richiesto",
@@ -43,27 +37,6 @@ const it = {
       alreadyMember: "Già membro del progetto",
       noRegularAccount:
         "Nessun account normale trovato. Gli amministratori hanno già accesso.",
-      projectUnavailable: "Progetto non disponibile",
-      allAgentsPaused: "Tutti gli agenti sono in pausa.",
-      taskChangedUnavailable:
-        "Attività cambiata o non disponibile. Aggiorna e riprova.",
-      agentDisabled: "Agente disabilitato.",
-      selectCompatibleAgent: "Seleziona un agente compatibile.",
-      configureProviderFirst: "Configura prima un fornitore del modello.",
-      sprintUnavailable: "Sprint non disponibile.",
-      taskUnavailable: "Attività non disponibile.",
-      awaitingHumanReview: "In attesa di revisione umana.",
-      onlyAssignedAgentReady:
-        "Puoi prendere in carico solo il lavoro assegnato o pronto per un agente.",
-      missingBddScenarios: "Scenario BDD mancante.",
-      unknownSprintCandidate: "Candidato sprint sconosciuto.",
-      runAlreadyFinished: "Esecuzione già terminata.",
-      proposalAlreadyResolved: "Proposta già gestita.",
-      invalidPlanningAction: "Azione di pianificazione non valida.",
-      onlyProposedTasksApproved:
-        "Solo le attività proposte possono essere approvate.",
-      onlyAssignedReviewComplete:
-        "Puoi completare solo il lavoro assegnato in Revisione.",
       unknownWorkflowStatus: "Stato del flusso di lavoro sconosciuto.",
       transitionDisabled: "Questa transizione è disabilitata.",
       wipLimit: "{{name}} ha raggiunto il limite WIP ({{limit}}).",
@@ -74,24 +47,7 @@ const it = {
       onlyActiveSprintComplete: "Puoi completare solo lo sprint attivo.",
       selectionChanged:
         "La selezione è cambiata. Riseleziona le attività non completate.",
-      useHttps: "Usa HTTPS o configura HTTP_PROVIDER_ORIGINS.",
-      administratorRequiredPeriod: "Accesso amministratore richiesto.",
-      saveProviderFirst: "Salva prima un fornitore.",
-      providerTestFailed:
-        "Test del fornitore non riuscito. Controlla URL, modello e credenziali.",
       planningLeadRequired: "Accesso responsabile di progetto richiesto.",
-      projectLeadRequired: "Accesso responsabile di progetto richiesto.",
-      finishOrCancelRuns: "Termina o annulla prima le esecuzioni attive.",
-      chooseReplaceOrRemove: "Scegli tra sostituzione e rimozione.",
-      replaceOrRemoveKey:
-        "Sostituisci o rimuovi la chiave salvata quando cambi l'endpoint.",
-      agentTypeFixed: "Il tipo di agente è fisso.",
-      cancelActiveWork: "Annulla il lavoro attivo prima di modificare.",
-      externalAgentUnavailable: "Agente esterno non disponibile.",
-      unknownAgent: "Agente sconosciuto.",
-      cannotReviewProposal: "Impossibile revisionare questa proposta.",
-      proposalChangedRefresh:
-        "Proposta cambiata. Aggiorna prima di revisionare.",
       settingsChangedReload:
         "Impostazioni cambiate. Ricarica l'ultima versione.",
       uniqueNames:
@@ -111,23 +67,6 @@ const it = {
       provideChoices: "Fornisci le scelte per {{name}}",
       fieldRequired: "{{name}} è obbligatorio.",
       invalidValueFor: "Valore non valido per {{name}}",
-      providerOriginHttps:
-        "L'origine del fornitore richiede HTTPS o autorizzazione esplicita.",
-      providerHttp: "HTTP fornitore {{status}}",
-      missingMasterKey:
-        "Imposta FILO_MASTER_KEY su 32 byte casuali in esadecimale prima di usare le chiavi del fornitore.",
-      agentTokenRequired: "Token agente richiesto.",
-      invalidAgentToken: "Token agente non valido.",
-      requestIdUsed:
-        "ID richiesta già utilizzato. Aggiorna prima di riprovare.",
-      activeRunRequired: "Esecuzione attiva richiesta.",
-      ownershipChanged: "Proprietà cambiata.",
-      noEligibleSprintCandidates: "Nessun candidato sprint idoneo.",
-      taskChangedBeforeExecution: "Attività cambiata prima dell'esecuzione.",
-      runExpired: "Esecuzione scaduta",
-      invalidModelResponse: "Risposta del modello non valida",
-      modelUnavailable:
-        "Modello non disponibile, scaduto o credenziali non valide",
     },
   },
   activity: {
@@ -139,13 +78,6 @@ const it = {
     updated: "ha aggiornato questa attività",
     assignedTo: "assegnata a {{name}}",
     returnedToBacklog: "riportata nel Backlog",
-    approvedSubtaskOf: "sottocompito approvato di #{{num}}",
-    agentWork: "{{state}} il lavoro dell'agente",
-    states: {
-      approved: "ha approvato",
-      rejected: "ha rifiutato",
-      cancelled: "ha annullato",
-    },
   },
   dialog: {
     close: "Chiudi",
@@ -178,27 +110,6 @@ const it = {
       active: "Attivo",
       closed: "Chiuso",
     },
-    runState: {
-      queued: "In coda",
-      working: "In esecuzione",
-      review: "In revisione",
-      approved: "Approvato",
-      rejected: "Rifiutato",
-      failed: "Non riuscito",
-      cancelled: "Annullato",
-    },
-    mode: {
-      BDD: "BDD",
-      Refinement: "Raffinamento",
-      Planning: "Pianificazione",
-      External: "Esterno",
-    },
-    trigger: {
-      Manual: "Manuale",
-      Assignment: "Assegnazione",
-      "Ready queue": "Coda Ready",
-      "Sprint planning": "Pianificazione sprint",
-    },
     kind: {
       Text: "Testo",
       Number: "Numero",
@@ -229,7 +140,6 @@ const it = {
       backlog: "Backlog",
       list: "Elenco",
       customize: "Personalizza",
-      agents: "Agenti",
     },
   },
   auth: {
@@ -371,7 +281,7 @@ const it = {
     loadingDetails: "Caricamento dettagli attività…",
     activity: "Attività",
     commentAria: "Commento",
-    commentPlaceholder: "Scrivi un commento o inizia con @Ada …",
+    commentPlaceholder: "Scrivi un commento…",
     comment: "Commenta",
   },
   planning: {
@@ -424,118 +334,6 @@ const it = {
     unassigned: "Non assegnata",
     moveUp: "Sposta su",
     moveDown: "Sposta giù",
-  },
-  agents: {
-    title: "Agenti",
-    paused: "In pausa",
-    noModel: "Nessun modello connesso",
-    resumeAll: "Riprendi tutti gli agenti",
-    pauseAll: "Metti in pausa tutti gli agenti",
-    confirmPause:
-      "Mettere in pausa gli agenti di tutti i progetti dell’area di lavoro? Le esecuzioni in corso e in coda verranno annullate.",
-    newAgent: "Nuovo agente",
-    pausedNotice: "L'esecuzione degli agenti è in pausa in tutti i progetti.",
-    connectProvider: "Configura il fornitore del modello",
-    setupHelp:
-      "Inserisci l’URL e il nome del modello per usare i preset. Dopo il salvataggio puoi verificare la connessione. Gli agenti esterni non richiedono un modello interno.",
-    askAdmin:
-      "Per usare i preset, chiedi a un amministratore di configurare il modello. Gli agenti esterni possono funzionare senza questa configurazione.",
-    advanced: "Opzioni avanzate",
-    configurePreset: "Configura",
-    noProjectAgents: "Nessun agente in questo progetto.",
-    presets: {
-      BDD: "Scrive scenari di test e segnala criteri di accettazione mancanti.",
-      Refinement:
-        "Chiarisce i requisiti e propone criteri di accettazione e sottoattività.",
-      Planning:
-        "Suggerisce attività per lo sprint in base alla capacità e segnala possibili blocchi.",
-    },
-    modelProvider: "Fornitore del modello",
-    baseUrl: "URL base compatibile con OpenAI",
-    model: "Modello",
-    apiKey: "Chiave API",
-    keepKey: "· Lascia vuoto per mantenere la chiave salvata.",
-    optional: "· Facoltativa",
-    removeKey: "Rimuovi chiave salvata",
-    concurrentRuns: "Esecuzioni parallele",
-    timeout: "Timeout (secondi)",
-    retries: "Tentativi",
-    providerHint:
-      "Le esecuzioni delle attività inviano il testo della scheda e gli ultimi quattro commenti. La pianificazione invia i dettagli dello sprint e il riepilogo delle attività a questo endpoint. Usa HTTPS per i modelli ospitati.",
-    saveProvider: "Salva fornitore",
-    testConnection: "Verifica connessione salvata",
-    providerSaved: "Fornitore salvato.",
-    connectionOk: "Connessione riuscita.",
-    tokenCopy: "Copia subito questo token. Viene mostrato una sola volta.",
-    dismiss: "Chiudi",
-    presetTitle: "Parti da un preset",
-    teammates: "Agenti del progetto",
-    noAgents:
-      "Ancora nessun agente. Scegli un preset o crea un agente per iniziare.",
-    disabled: "Disabilitato",
-    working: "Al lavoro",
-    lastUsed: "Ultimo utilizzo: {{date}}",
-    never: "mai",
-    expires: "Scade {{date}}",
-    noExpiration: "Senza scadenza",
-    edit: "Modifica",
-    duplicate: "Duplica",
-    copyName: "{{name}} copia",
-    revokeToken: "Revoca token",
-    issueToken: "Emetti nuovo token",
-    tokenRevoked: "Token revocato.",
-    history: "Cronologia esecuzioni",
-    filterRuns: "Filtra esecuzioni",
-    allAgents: "Tutti gli agenti",
-    newerRuns: "Esecuzioni più recenti",
-    olderRuns: "Esecuzioni meno recenti",
-    loadingRuns: "Caricamento esecuzioni…",
-    page: "Pagina {{page}}",
-    noRuns: "Nessuna esecuzione trovata.",
-    detailsLabel: "Dettagli agente",
-    editAgent: "Modifica agente",
-    createAgent: "Crea agente",
-    name: "Nome",
-    role: "Ruolo",
-    capability: "Capacità",
-    instructions: "Istruzioni",
-    taskTrigger: "Attivazione attività",
-    triggerHint:
-      "Le attivazioni delle attività si applicano a BDD e raffinamento. La coda Ready prende solo schede Pronto non assegnate etichettate agent-ready. Gli agenti di pianificazione ed esterni vengono eseguiti su richiesta.",
-    enabled: "Abilitato",
-    saveAgent: "Salva agente",
-    agentSaved: "Agente salvato.",
-  },
-  agentWork: {
-    attempts: "{{count}} tentativi del modello",
-    tokens: " · {{count}} token",
-    requestedBy: "Richiesto da {{name}}",
-    reviewedBy: " · Revisionato da {{name}}",
-    exportGherkin: "Esporta Gherkin",
-    proposedDescription: "Descrizione proposta",
-    proposedSubtasks: "Sottocompiti proposti",
-    requiredManual:
-      "I campi obbligatori devono essere compilati manualmente. Accettando si mantengono questi suggerimenti senza creare attività.",
-    createSubtasks: "Crea sottocompiti nel Backlog all'accettazione",
-    suggestionsOnly: " · Solo suggerimenti",
-    approveTask: "Approva attività {{num}}",
-    approved: "Approvato · ",
-    skipped: "Saltato · ",
-    cancelRun: "Annulla esecuzione",
-    stale:
-      "Il lavoro è cambiato dopo questa proposta. Rifiuta ed esegui di nuovo.",
-    approveSprint: "Approva modifiche sprint",
-    acceptWork: "Accetta lavoro",
-    acceptComplete: "Accetta e completa",
-    reject: "Rifiuta",
-    titleTask: "Lavoro dell'agente",
-    titleSprint: "Suggerimenti sprint",
-    agent: "Agente",
-    targetSprint: "Sprint di destinazione",
-    claimTask: "Prenota attività",
-    paused: "In pausa",
-    runAgent: "Esegui agente",
-    suggestScope: "Suggerisci ambito",
   },
   customize: {
     title: "Personalizza progetto",
@@ -600,11 +398,6 @@ const it = {
     newField: "Nuovo campo",
     newLayout: "Nuovo layout",
     newTemplate: "Nuovo modello",
-  },
-  specialties: {
-    qualityAnalyst: "Analista qualità",
-    productAnalyst: "Analista di prodotto",
-    scrumAssistant: "Assistente Scrum",
   },
 };
 

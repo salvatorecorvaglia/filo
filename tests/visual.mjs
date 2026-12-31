@@ -52,16 +52,6 @@ try {
   await navigate("Customize");
   await page.locator(".custom .page-title .sync-state").waitFor();
   assert.ok(await page.locator(".custom .page-header .primary").isDisabled());
-  await navigate("Agents");
-  await page.locator(".team .page-title .sync-state").waitFor();
-  await page.locator(".team input[name=endpoint]").waitFor();
-  assert.equal(await page.locator(".presets button").count(), 3);
-  await page.locator(".presets button").first().click();
-  assert.equal(
-    await page.locator("dialog input[name=name]").inputValue(),
-    "Ada",
-  );
-  await page.keyboard.press("Escape");
   const checkWidths = async () => {
     for (const width of [320, 390, 761, 1366]) {
       await page.setViewportSize({ width, height: 850 });
@@ -74,12 +64,6 @@ try {
     }
   };
   await checkWidths();
-  const confirm = page.waitForEvent("dialog");
-  const click = page.getByText("Pause all agents", { exact: true }).click();
-  const prompt = await confirm;
-  assert.match(prompt.message(), /all projects/);
-  await prompt.dismiss();
-  await click;
   const task = data.tasks[0];
   data.tasks.push(
     {
@@ -111,21 +95,6 @@ try {
   await checkWidths();
   data.tasks.splice(1);
   await page.locator(".dashboard-link").first().click();
-  await page.locator(".details").waitFor();
-  data.admin = false;
-  session.projects[0].role = "Viewer";
-  session.user.role = "Member";
-  await page.reload();
-  await navigate("Agents");
-  await page.getByText(/Ask an administrator/).waitFor();
-  assert.equal(
-    await page.locator(".presets, .team input[name=endpoint]").count(),
-    0,
-  );
-  data.admin = true;
-  session.projects[0].role = "Lead";
-  session.user.role = "Owner";
-  await page.reload();
   await page.locator(".details").waitFor();
   const toggle = page.locator("aside .theme");
   const capture = async () => {

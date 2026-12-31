@@ -113,7 +113,6 @@ try {
     Planning: ".planner",
     Backlog: ".tasklist",
     List: ".tasklist",
-    Agents: ".team",
     Customize: ".custom",
     Overview: ".banner",
   };

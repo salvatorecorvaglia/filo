@@ -5,12 +5,6 @@ import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
 import { PageHeader } from "./PageHeader.tsx";
 
-const Team = lazy(() =>
-  import("./Agents.tsx").then((m) => ({ default: m.Team })),
-);
-
-import { AgentWork } from "./AgentWork.tsx";
-
 const Customize = lazy(() =>
   import("./Customize.tsx").then((m) => ({ default: m.Customize })),
 );
@@ -25,7 +19,6 @@ const TaskList = lazy(() =>
 );
 
 import "./board.css";
-import "./agents.css";
 import "./planning.css";
 
 import { BoardGrid } from "./BoardGrid.tsx";
@@ -84,7 +77,6 @@ export function Board({
     historyPending,
     changeHistory,
     syncError,
-    reviewReady,
     loadedTask,
     saved,
     refresh,
@@ -182,25 +174,6 @@ export function Board({
     lead: project.role === "Lead",
     send: sendPlanning,
   };
-  const agentProps = {
-    data,
-    viewer,
-    lead: props.lead,
-    path,
-    refresh: afterSave,
-    taskIndex,
-    history,
-    change: changeHistory,
-    pending: historyPending,
-    reviewReady,
-  };
-  if (page === "Agents")
-    return (
-      <>
-        {syncAlert}
-        <Team indicator={indicator} {...agentProps} />
-      </>
-    );
   if (page === "Customize" && props.lead)
     return (
       <>
@@ -404,7 +377,6 @@ export function Board({
       {planning && (
         <>
           <Planning {...props} />
-          <AgentWork {...agentProps} />
           <h2 className="planning-work">{t("planning.work")}</h2>
         </>
       )}
@@ -461,7 +433,12 @@ export function Board({
         <TaskDrawer
           {...{
             draft,
-            agentProps,
+            data,
+            viewer,
+            taskIndex,
+            history,
+            change: changeHistory,
+            pending: historyPending,
             send,
             alert,
             syncAlert,

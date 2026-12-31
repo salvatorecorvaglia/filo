@@ -1,5 +1,4 @@
 import {
-  Bot,
   CalendarDays,
   Columns3,
   Layers,
@@ -28,10 +27,7 @@ const pageGroups = [
   },
   {
     label: "nav.configure",
-    pages: [
-      { title: "Customize", key: "customize", icon: Settings2 },
-      { title: "Agents", key: "agents", icon: Bot },
-    ],
+    pages: [{ title: "Customize", key: "customize", icon: Settings2 }],
   },
 ] as const;
 export function Navigation({
@@ -46,11 +42,15 @@ export function Navigation({
   const { t } = useTranslation();
   return (
     <nav aria-label={t("auth.navigation")}>
-      {pageGroups.map((group) => (
-        <Fragment key={group.label}>
-          <span className="navLabel">{t(group.label)}</span>
-          {group.pages.map(({ title, key, icon: Icon }) =>
-            title === "Customize" && !lead ? null : (
+      {pageGroups.map((group) => {
+        const pages = group.pages.filter(
+          ({ title }) => title !== "Customize" || lead,
+        );
+        if (!pages.length) return null;
+        return (
+          <Fragment key={group.label}>
+            <span className="navLabel">{t(group.label)}</span>
+            {pages.map(({ title, key, icon: Icon }) => (
               <button
                 type="button"
                 key={title}
@@ -60,10 +60,10 @@ export function Navigation({
                 <Icon />
                 {t(`nav.pages.${key}`)}
               </button>
-            ),
-          )}
-        </Fragment>
-      ))}
+            ))}
+          </Fragment>
+        );
+      })}
     </nav>
   );
 }

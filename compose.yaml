@@ -42,10 +42,7 @@ services:
       PGPASSWORD: ${APP_DB_PASSWORD}
       FILO_MIGRATED: "1"
       PUBLIC_URL: ${PUBLIC_URL:-http://localhost:3000}
-      FILO_MASTER_KEY: ${FILO_MASTER_KEY:-}
       TRUSTED_PROXIES: ${TRUSTED_PROXIES:-}
-      HTTP_PROVIDER_ORIGINS: ${HTTP_PROVIDER_ORIGINS:-}
-      AGENT_TOKEN_DAYS: ${AGENT_TOKEN_DAYS:-0}
       SETUP_KEY: ${SETUP_KEY:-}
     depends_on:
       migrate:

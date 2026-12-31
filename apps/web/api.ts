@@ -4,7 +4,7 @@ import { messages } from "../../packages/contracts/errors.ts";
 import i18n from "./i18n.ts";
 import { stageLabel } from "./labels.ts";
 
-// Legacy responses and stored run errors have only a message.
+// Legacy responses have only a message.
 const serverErrors = new Map(
   Object.entries(messages).map(([id, text]) => [String(text), id]),
 );
@@ -23,8 +23,6 @@ export function translateServerError(message: string) {
   if (match) return i18n.t("errors.server.fieldRequired", { name: match[1] });
   match = message.match(/^Invalid value for (.*)$/);
   if (match) return i18n.t("errors.server.invalidValueFor", { name: match[1] });
-  match = message.match(/^Provider HTTP (\d{3})$/);
-  if (match) return i18n.t("errors.server.providerHttp", { status: match[1] });
   return message;
 }
 

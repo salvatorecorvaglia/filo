@@ -9,7 +9,6 @@ import {
   projectPeople,
   workflowTask,
 } from "./projectQueries.ts";
-import { assigned } from "./runs.ts";
 import { checkTransition } from "./workflow.ts";
 export function mutateTask(
   db: postgres.Sql,
@@ -36,13 +35,6 @@ export function mutateTask(
         command.fields.assignee,
       );
       if (!person) fail(400, "invalidAssignee");
-      if (
-        old?.assignee !== command.fields.assignee &&
-        (
-          await tx`select 1 from agents where id=${command.fields.assignee} and (not enabled or mode='Planning')`
-        ).length
-      )
-        fail(400, "agentUnavailableAssignment");
     }
     let body: string;
     if (command.type === "comment") body = command.text;
@@ -138,15 +130,6 @@ export function mutateTask(
     await tx`insert into activity(project,num,actor,kind,body) values(${id},${num},${user.id},${command.type},${body})`;
     await tx`select pg_notify('filo_board',${id})`;
     await recordBurn(tx, id);
-    if (command.type !== "move")
-      await assigned(
-        tx,
-        project,
-        num,
-        user.id,
-        old?.assignee ?? undefined,
-        command.type === "comment" ? command.text : undefined,
-      );
     return { num };
   });
 }

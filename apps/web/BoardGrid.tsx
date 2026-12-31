@@ -17,12 +17,7 @@ import type {
 } from "../../packages/contracts/tasks.ts";
 import { Card, Lane } from "./BoardLane.tsx";
 import { activeTotals, indexLanes } from "./boardIndex.ts";
-import {
-  avatarInitials,
-  priorityLabel,
-  runStateLabel,
-  stageLabel,
-} from "./labels.ts";
+import { avatarInitials, priorityLabel, stageLabel } from "./labels.ts";
 
 type Status = Task["status"];
 
@@ -69,31 +64,17 @@ export function BoardGrid({
     () => indexLanes(tasks, columns, layout?.group),
     [tasks, columns, layout?.group],
   );
-  const { statuses, totals, people, fieldPeople, sprints, agents } =
-    useMemo(() => {
-      const statuses = new Map<number, Snapshot["runs"][number]>();
-      const versions = new Map(data.tasks.map((t) => [t.num, t.version]));
-      for (const r of data.runs)
-        if (
-          r.num &&
-          !statuses.has(r.num) &&
-          (r.state === "working" ||
-            r.state === "queued" ||
-            (r.state === "review" && versions.get(r.num) === r.version))
-        )
-          statuses.set(r.num, r);
-
-      return {
-        statuses,
-        totals: activeTotals(data.tasks),
-        fieldPeople: new Map(
-          (data.fieldPeople ?? data.people).map((p) => [p.id, p]),
-        ),
-        people: new Map(data.people.map((p) => [p.id, p])),
-        sprints: new Map(data.sprints.map((s) => [s.id, s.name])),
-        agents: new Map(data.agents.map((a) => [a.id, a.name])),
-      };
-    }, [data]);
+  const { totals, people, fieldPeople, sprints } = useMemo(
+    () => ({
+      totals: activeTotals(data.tasks),
+      fieldPeople: new Map(
+        (data.fieldPeople ?? data.people).map((p) => [p.id, p]),
+      ),
+      people: new Map(data.people.map((p) => [p.id, p])),
+      sprints: new Map(data.sprints.map((s) => [s.id, s.name])),
+    }),
+    [data],
+  );
   const fields = config.fields.filter(
     (f) => !f.archived && layout?.show.includes(f.id),
   );
@@ -173,7 +154,6 @@ export function BoardGrid({
                     const person = t.assignee
                       ? people.get(t.assignee)
                       : undefined;
-                    const run = statuses.get(t.num);
                     const count = t.comments ?? 0;
                     return (
                       <Card
@@ -234,17 +214,6 @@ export function BoardGrid({
                             ` · ${tr("common.points", { value: t.points })}`}
                         </small>
                         <b>{t.title}</b>
-                        {t.parent && (
-                          <small>
-                            ↳ {data.code}-{t.parent}
-                          </small>
-                        )}
-                        {run && (
-                          <span className="runState">
-                            ✦ {agents.get(run.agent)} ·{" "}
-                            {runStateLabel(run.state, tr)}
-                          </span>
-                        )}
                         {fields
                           .filter((f) => t.extras[f.id])
                           .map((f) => (

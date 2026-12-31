@@ -2,7 +2,7 @@
 
 **Self-hosted project board**
 
-**Filo** is a self-hosted project board where people and AI agents plan sprints and refine tasks together. An agent can turn a rough idea into subtasks, draft Given/When/Then scenarios, or propose a sprint plan. Your team reviews the proposals and decides what goes on the board.
+**Filo** is a self-hosted project board for teams to organize work, plan sprints, and refine tasks together.
 
 ## Quick start
 
@@ -32,14 +32,6 @@ pnpm dev
 ```
 
 Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and follow the setup steps above. Vite reloads the frontend and proxies API and WebSocket requests to Fastify. The development database has its own persistent volume. See [development setup](CONTRIBUTING.md#development-setup) for ports and shutdown.
-
-## Connect a model provider
-
-In **Agents**, enter an OpenAI-compatible base URL, a model name, and an API key if required. Filo appends `/chat/completions` to the base URL. Select **Save provider**, then **Test saved connection**.
-
-Use HTTPS for hosted models. For a local HTTP provider, add its exact origin to `HTTP_PROVIDER_ORIGINS` in `.env` and recreate the app with `docker compose up -d`. The provider must be reachable from the app container.
-
-**What leaves the workspace?** Task runs send the card text and four latest comments to the provider. Planning runs send sprint details and task summaries. Review the provider's data handling before enabling agents on sensitive projects.
 
 ---
 

@@ -1,74 +1,9 @@
 import { z } from "zod";
-import { profile, result } from "./agents.ts";
 import { schema } from "./config.ts";
 export const positiveId = z.int().positive().max(2147483647);
 export const calendarDate = z.iso
   .date()
   .refine((value) => !value.startsWith("0000-"), "Year must be 0001 or later");
-export const provider = z.strictObject({
-  revision: z.int().nonnegative().default(0),
-  endpoint: z.url({ protocol: /^https?$/ }).refine((value) => {
-    if (!URL.canParse(value)) return false;
-    const u = new URL(value);
-    return !u.username && !u.password && !u.search && !u.hash;
-  }, "Use a base URL without credentials or query parameters"),
-  model: z.string().trim().min(1).max(160),
-  removeKey: z.boolean().default(false),
-  key: z.string().max(4096).default(""),
-  timeout: z.int().min(3).max(180),
-  workers: z.int().min(1).max(8),
-  retries: z.int().min(0).max(3),
-});
-export const agentRequest = z.discriminatedUnion("action", [
-  z.strictObject({ action: z.literal("configure"), settings: provider }),
-  z.strictObject({ action: z.literal("test") }),
-  z.strictObject({ action: z.literal("pause"), paused: z.boolean() }),
-  z.strictObject({ action: z.literal("save"), profile }),
-  z.strictObject({
-    action: z.literal("token"),
-    agent: z.uuid(),
-    revoke: z.boolean(),
-  }),
-  z.strictObject({
-    action: z.literal("run"),
-    agent: z.uuid(),
-    num: positiveId,
-    version: positiveId,
-    claim: z.boolean().default(false),
-  }),
-  z.strictObject({
-    action: z.literal("plan"),
-    agent: z.uuid(),
-    sprint: positiveId,
-  }),
-  z.strictObject({
-    action: z.enum(["approve", "complete", "reject", "cancel"]),
-    version: positiveId.optional(),
-    createChildren: z.boolean().optional(),
-    selection: z.array(positiveId).min(1).max(50).optional(),
-    run: z.uuid(),
-  }),
-]);
-export const externalCommand = z.discriminatedUnion("action", [
-  z.strictObject({
-    action: z.literal("claim"),
-    request: z.uuid(),
-    num: positiveId,
-    version: positiveId,
-  }),
-  z.strictObject({
-    action: z.literal("progress"),
-    request: z.uuid(),
-    run: z.uuid(),
-    text: z.string().trim().min(1).max(2000),
-  }),
-  z.strictObject({
-    action: z.literal("submit"),
-    request: z.uuid(),
-    run: z.uuid(),
-    output: result,
-  }),
-]);
 
 const limit = z.int().min(0).max(999);
 export const assignmentLimit = 500;
@@ -129,24 +64,6 @@ export const apiError = z.object({
   params: z.object({ name: z.string(), limit: z.int().optional() }).optional(),
 });
 
-export const workList = z.object({
-  project: z.uuid(),
-  agent: z.uuid(),
-  tasks: z.array(
-    z.object({
-      num: positiveId,
-      title: z.string(),
-      description: z.string(),
-      status: z.string(),
-      version: positiveId,
-      run: z.uuid().nullable(),
-    }),
-  ),
-});
-export const workResponse = z.union([
-  z.object({ id: z.uuid(), version: positiveId }),
-  z.object({ ok: z.literal(true) }),
-]);
 export const sessions = z.array(
   z.object({ id: z.uuid(), current: z.boolean(), expires: z.string() }),
 );
@@ -178,11 +95,6 @@ export const session = z.union([
 export const authResponse = z.object({ link: z.string().optional() });
 export const projectCreated = z.object({ id: z.uuid() });
 export const sessionChanged = z.object({ logout: z.boolean() });
-export const agentResponse = z.union([
-  z.object({ token: z.string().nullable() }),
-  z.object({ ok: z.literal(true) }),
-  z.object({ id: z.uuid(), version: z.int().nullable() }),
-]);
 export type Session = z.infer<typeof session>;
 export type SessionInfo = z.infer<typeof sessions>[number];
 
@@ -212,7 +124,6 @@ export const membership = z.object({
   role: z.enum(["Lead", "Member", "Viewer"]),
 });
 
-export const runPageSize = 25;
 export const activityPageSize = 50;
 export const snapshotQuery = z.object({
   compact: z.literal("1").optional(),
@@ -220,13 +131,10 @@ export const snapshotQuery = z.object({
   archives: z.literal("1").optional(),
   descriptions: z.literal("1").optional(),
   beforeActivity: z.coerce.number().int().positive().max(2147483647).optional(),
-  beforeRun: z.uuid().optional(),
-  runAgent: z.uuid().optional(),
-  view: z.enum(["board", "planning", "agents"]).optional(),
+  view: z.enum(["board", "planning"]).optional(),
   task: z.coerce.number().int().positive().max(2147483647).optional(),
 });
 
 export type PlanningCommand = z.input<typeof planningCommand>;
-export type AgentCommand = z.input<typeof agentRequest>;
 export type SettingsCommand = z.input<typeof settingsCommand>;
 export type SessionCommand = z.input<typeof sessionAction>;

@@ -5,12 +5,11 @@ import rate from "@fastify/rate-limit";
 import serve from "@fastify/static";
 import Fastify from "fastify";
 import type postgres from "postgres";
-import { authorization, digest } from "./access.ts";
+import { authorization } from "./access.ts";
 import { registerAuth } from "./auth.ts";
 import { registerBoard } from "./board.ts";
 import { config } from "./config.ts";
 import { fail, registerErrors } from "./errors.ts";
-import { externalAPI } from "./external.ts";
 import { schemaCurrent, version } from "./migrations.ts";
 
 export async function buildApp(db: postgres.Sql) {
@@ -61,16 +60,7 @@ export async function buildApp(db: postgres.Sql) {
     // Team members behind one proxy should have independent API budgets.
     async keyGenerator(req) {
       const route = req.routeOptions.url;
-      if (route === "/api/v1/agent/work") {
-        const token = req.headers.authorization?.match(
-          /^Bearer ([0-9a-f]{64})$/,
-        )?.[1];
-        if (token) {
-          const [agent] =
-            await db`select id from agents where enabled and (token_expires is null or token_expires>now()) and token_hash=${digest(token)}`;
-          if (agent) return `agent:${agent.id}`;
-        }
-      } else if (
+      if (
         route?.startsWith("/api/v1/") &&
         !route.startsWith("/api/v1/auth/") &&
         req.cookies.sid
@@ -88,8 +78,7 @@ export async function buildApp(db: postgres.Sql) {
   app.addHook("onRequest", async (req) => {
     if (
       req.method === "POST" &&
-      ((req.headers.origin !== origin &&
-        req.routeOptions.url !== "/api/v1/agent/work") ||
+      (req.headers.origin !== origin ||
         req.headers["content-type"]?.split(";", 1)[0].trim().toLowerCase() !==
           "application/json")
     )
@@ -112,7 +101,6 @@ export async function buildApp(db: postgres.Sql) {
   });
 
   registerAuth(app, db, auth);
-  externalAPI(app, db);
   await registerBoard(app, db, auth, origin);
   return app;
 }

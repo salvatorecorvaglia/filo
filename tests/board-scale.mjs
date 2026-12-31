@@ -11,7 +11,6 @@ assert.ok(bytes > 0 && bytes < 450000, `Initial JS bytes ${bytes}`);
 const browser = await chromium.launch();
 try {
   const { data, session } = fixture();
-  data.runs = [];
   data.tasks = Array.from({ length: 1000 }, (_, i) => ({
     ...data.tasks[0],
     num: i + 1,

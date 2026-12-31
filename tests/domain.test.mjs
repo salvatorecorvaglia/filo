@@ -8,7 +8,6 @@ import it from "../apps/web/locales/it.ts";
 import { apiError } from "../packages/contracts/api.ts";
 import { defaults } from "../packages/contracts/config.ts";
 import { messages } from "../packages/contracts/errors.ts";
-import { agentReady } from "../packages/contracts/tasks.ts";
 
 test("workflow limits leave stored settings unchanged and errors preserve v1 text", async () => {
   const settings = defaults();
@@ -62,18 +61,4 @@ test("both locales cover every domain error and its parameters", () => {
         assert.ok(translated.includes(token), id);
     }
   }
-});
-test("claim eligibility requires the complete label, Ready status and no assignee", () => {
-  const task = {
-    status: "Ready",
-    assignee: null,
-    labels: "UX, AGENT-ready , QA",
-  };
-  assert.ok(agentReady(task));
-  for (const change of [
-    { status: "Review" },
-    { assignee: "member" },
-    { labels: "not-agent-ready" },
-  ])
-    assert.ok(!agentReady({ ...task, ...change }));
 });
