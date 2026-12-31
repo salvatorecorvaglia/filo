@@ -16,6 +16,7 @@ dist/
 # Test output and local diagnostics
 coverage/
 playwright-report/
+/test-results/
 *.log
 .DS_Store
 
