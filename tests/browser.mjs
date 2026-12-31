@@ -85,6 +85,7 @@ try {
   );
   await create.press("Enter");
   await p.locator("[name=title]").fill(title);
+  await p.locator("[name=description]").fill("Detail loaded independently");
   await p.locator("[name=priority]").selectOption("High");
   await p.getByText("Create task", { exact: true }).click();
   await q.getByText(title).waitFor();
@@ -97,6 +98,10 @@ try {
   await p.locator("[name=text]").fill("Keyboard review");
   await p.getByRole("button", { name: "Comment", exact: true }).click();
   await p.getByText("Keyboard review", { exact: true }).first().waitFor();
+  assert.equal(
+    await p.locator("[name=description]").inputValue(),
+    "Detail loaded independently",
+  );
   await scan("Task");
   await p.locator("[name=status]").selectOption("Review");
   await p.getByText("Save changes").click();

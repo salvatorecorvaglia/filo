@@ -1,12 +1,36 @@
+import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
 import { stageLabel } from "./labels.ts";
-import "./planning.css";
 
 import type { PlanningProps as Props } from "./planningTypes.ts";
 import { SprintSummary } from "./SprintSummary.tsx";
+
+function groupBySprint<T>(rows: T[], key: (value: T) => number | null) {
+  const groups = new Map<number, T[]>();
+  for (const row of rows) {
+    const id = key(row);
+    if (id == null) continue;
+    const group = groups.get(id);
+    if (group) group.push(row);
+    else groups.set(id, [row]);
+  }
+  return groups;
+}
 export function Planning(props: Props) {
   const { t } = useTranslation();
   const { data, lead, busy, send } = props;
+  const scope = useMemo(
+    () =>
+      groupBySprint(
+        data.tasks.filter((t) => !t.archived),
+        (t) => t.sprint,
+      ),
+    [data.tasks],
+  );
+  const burn = useMemo(
+    () => groupBySprint(data.burn, (b) => b.sprint),
+    [data.burn],
+  );
   const closed = data.sprints.filter((s) => s.state === "closed");
   const velocity = closed.reduce((v, s) => v + (s.delivered ?? 0), 0);
   return (
@@ -148,7 +172,15 @@ export function Planning(props: Props) {
         {["active", "planned", "closed"].map((state) =>
           data.sprints
             .filter((s) => s.state === state)
-            .map((s) => <SprintSummary key={s.id} s={s} {...props} />),
+            .map((s) => (
+              <SprintSummary
+                scope={scope.get(s.id) ?? []}
+                burn={burn.get(s.id) ?? []}
+                key={s.id}
+                s={s}
+                {...props}
+              />
+            )),
         )}
       </div>
     </div>

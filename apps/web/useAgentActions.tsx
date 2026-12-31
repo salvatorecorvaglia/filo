@@ -4,8 +4,13 @@ import type { AgentCommand } from "../../packages/contracts/api.ts";
 import { agentResponse } from "../../packages/contracts/api.ts";
 import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
+import type { HistoryPage } from "./useProjectSnapshot.ts";
 export type Props = {
   data: Snapshot;
+  taskIndex: Map<number, Snapshot["tasks"][number]>;
+  history: HistoryPage;
+  change: (page: HistoryPage) => void;
+  pending: boolean;
   lead: boolean;
   viewer: boolean;
   reviewReady: boolean;

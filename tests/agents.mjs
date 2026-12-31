@@ -150,6 +150,17 @@ try {
   const paged = `${path}?view=agents&runAgent=${bot.id}`;
   const first = await call(paged);
   assert.equal(first.runs.length, 25);
+  const compact = await call(`${paged}&compact=1`);
+  assert.deepEqual(compact.runs, first.runs);
+  assert.deepEqual(
+    compact.tasks.map((t) => t.num),
+    [first.runs[0].num],
+  );
+  const taskPage = await call(
+    `${path}?view=board&compact=1&detail=1&task=${first.runs[0].num}`,
+  );
+  assert.equal(taskPage.runs.length, 25);
+  assert.equal(taskPage.nextRun, taskPage.runs.at(-1).id);
   assert.equal(first.nextRun, first.runs.at(-1).id);
   await historyDb`insert into runs(project,agent,num,version,state,requester)
  select project,${bot.id},num,version,'cancelled',requester from runs where id=${qa.id}`;

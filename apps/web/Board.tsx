@@ -1,15 +1,31 @@
 import { Archive, Plus, Search } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
-import { Team } from "./Agents.tsx";
+
+const Team = lazy(() =>
+  import("./Agents.tsx").then((m) => ({ default: m.Team })),
+);
+
 import { AgentWork } from "./AgentWork.tsx";
-import { Customize } from "./Customize.tsx";
+
+const Customize = lazy(() =>
+  import("./Customize.tsx").then((m) => ({ default: m.Customize })),
+);
+
 import { pageLabel, sprintStateLabel } from "./labels.ts";
-import { Planning } from "./Planning.tsx";
-import { TaskList } from "./TaskList.tsx";
+
+const Planning = lazy(() =>
+  import("./Planning.tsx").then((m) => ({ default: m.Planning })),
+);
+const TaskList = lazy(() =>
+  import("./TaskList.tsx").then((m) => ({ default: m.TaskList })),
+);
+
 import "./board.css";
+import "./agents.css";
+import "./planning.css";
 
 import { BoardGrid } from "./BoardGrid.tsx";
 import { TaskDrawer } from "./TaskDrawer.tsx";
@@ -72,7 +88,65 @@ export function Board({
     afterSave,
     send,
     sendPlanning,
-  } = useProjectSnapshot(path, page, draft?.num);
+  } = useProjectSnapshot(
+    path,
+    page,
+    draft?.num,
+    archive || page === "Customize",
+    !!query,
+  );
+  const planning = page === "Planning",
+    backlog = page === "Backlog",
+    list = page === "List";
+  const scope = data?.sprints.some((s) => String(s.id) === sprint)
+    ? sprint
+    : "";
+  const layout =
+    page === "Board" && !archive
+      ? data?.settings.layouts.find((l) => l.id === layoutId)
+      : undefined;
+  const columns = useMemo(
+    () =>
+      data?.settings.columns.filter(
+        (c) => !layout || layout.visible.includes(c.id),
+      ) ?? [],
+    [data, layout],
+  );
+  const tasks = useMemo(() => {
+    if (!data) return [];
+    const needle = query.toLowerCase();
+    return data.tasks.filter(
+      (t) =>
+        (!backlog || t.status === "Backlog") &&
+        (!scope || t.sprint === Number(scope)) &&
+        t.archived === archive &&
+        (!layout ||
+          layout.priority === "All" ||
+          layout.priority === t.priority) &&
+        (!(mine || layout?.mine) || t.assignee === user) &&
+        (!needle ||
+          [t.title, t.labels, t.description, `${data.code}-${t.num}`]
+            .join(" ")
+            .toLowerCase()
+            .includes(needle)),
+    );
+  }, [data, query, scope, backlog, archive, layout, mine, user]);
+  const taskIndex = useMemo(
+    () => new Map(data?.tasks.map((task) => [task.num, task])),
+    [data],
+  );
+  useEffect(() => {
+    if (
+      !draft?.num ||
+      draft.description !== undefined ||
+      loadedTask !== draft.num
+    )
+      return;
+    const full = taskIndex.get(draft.num);
+    if (full?.version === draft.version && full.description !== undefined)
+      edit(full);
+  }, [draft, loadedTask, taskIndex]);
+  const visible = useMemo(() => new Set(columns.map((c) => c.id)), [columns]);
   const indicator = (
     <small className="sync-state" data-state={status}>
       {t(`board.${status}`)}
@@ -99,10 +173,6 @@ export function Board({
       </div>
     );
 
-  const scope = data.sprints.some((s) => String(s.id) === sprint) ? sprint : "";
-  const planning = page === "Planning",
-    backlog = page === "Backlog",
-    list = page === "List";
   const props = {
     data,
     busy,
@@ -115,6 +185,10 @@ export function Board({
     lead: props.lead,
     path,
     refresh: afterSave,
+    taskIndex,
+    history,
+    change: changeHistory,
+    pending: historyPending,
     reviewReady,
   };
   if (page === "Agents")
@@ -122,12 +196,7 @@ export function Board({
       <>
         {indicator}
         {syncAlert}
-        <Team
-          {...agentProps}
-          history={history}
-          pending={historyPending}
-          change={changeHistory}
-        />
+        <Team {...agentProps} />
       </>
     );
   if (page === "Customize" && props.lead)
@@ -144,30 +213,6 @@ export function Board({
       </>
     );
   const config = data.settings;
-  const layout =
-    page === "Board" && !archive
-      ? config.layouts.find((l) => l.id === layoutId)
-      : undefined;
-  const columns = config.columns.filter(
-    (c) => !layout || layout.visible.includes(c.id),
-  );
-  const needle = query.toLowerCase();
-  const visible = new Set(columns.map((c) => c.id));
-  const tasks = data.tasks.filter(
-    (t) =>
-      (!backlog || t.status === "Backlog") &&
-      (!scope || t.sprint === Number(scope)) &&
-      t.archived === archive &&
-      (!layout ||
-        layout.priority === "All" ||
-        layout.priority === t.priority) &&
-      (!(mine || layout?.mine) || t.assignee === user) &&
-      (!needle ||
-        [t.title, t.labels, t.description, `${data.code}-${t.num}`]
-          .join(" ")
-          .toLowerCase()
-          .includes(needle)),
-  );
   const add = (
     status: Status,
     template?: Config["templates"][number],

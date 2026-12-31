@@ -84,18 +84,19 @@ export function externalAPI(app: FastifyInstance, db: postgres.Sql) {
         await db`select project from agents where enabled and (token_expires is null or token_expires>clock_timestamp()) and token_hash=${hash(token)}`;
       if (!found) fail(401, "invalidAgentToken");
       return db.begin(async (tx) => {
-        const p = await lock(tx, found.project);
+        const p =
+          req.method === "GET" ? undefined : await lock(tx, found.project);
         const [agent] =
-          await tx`select * from agents where enabled and (token_expires is null or token_expires>clock_timestamp()) and token_hash=${hash(token)} and project=${p.id}`;
+          await tx`select * from agents where enabled and (token_expires is null or token_expires>clock_timestamp()) and token_hash=${hash(token)} and project=${found.project} for update`;
         if (!agent) fail(401, "invalidAgentToken");
         await available(tx);
         await tx`update agents set token_last_used=now() where id=${agent.id} and (token_last_used is null or token_last_used<now()-interval '1 minute')`;
-        if (req.method === "GET") {
+        if (!p) {
           return {
-            project: p.id,
+            project: found.project,
             agent: agent.id,
             tasks:
-              await tx`select t.num,title,description,status,t.version,r.id as run from tasks t left join runs r on r.project=t.project and r.num=t.num and r.agent=${agent.id} and r.state='working' where t.project=${p.id} and not complete and not archived and not exists(select 1 from runs pending where pending.project=t.project and pending.num=t.num and pending.state='review' and pending.version=t.version) and (t.assignee=${agent.id} or (${agentReadyPredicate(tx)})) order by position,num`,
+              await tx`select t.num,title,description,status,t.version,r.id as run from tasks t left join runs r on r.project=t.project and r.num=t.num and r.agent=${agent.id} and r.state='working' where t.project=${found.project} and not complete and not archived and not exists(select 1 from runs pending where pending.project=t.project and pending.num=t.num and pending.state='review' and pending.version=t.version) and (t.assignee=${agent.id} or (${agentReadyPredicate(tx)})) order by position,num`,
           };
         }
         const a = externalCommand.parse(req.body);

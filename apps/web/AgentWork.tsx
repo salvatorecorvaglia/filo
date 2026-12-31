@@ -5,6 +5,7 @@ import type { Run } from "../../packages/contracts/agents.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
 import { agentReady } from "../../packages/contracts/tasks.ts";
 import { translateServerError } from "./api.ts";
+import { HistoryButtons } from "./HistoryButtons.tsx";
 import { localeFor, modeLabel, runStateLabel } from "./labels.ts";
 import { active, type Props, useAgentActions } from "./useAgentActions.tsx";
 
@@ -33,7 +34,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
   const locale = localeFor(i18n.resolvedLanguage ?? "it");
   const { data, viewer, lead } = props;
   const { act, busy, feedback } = useAgentActions(props);
-  const t = data.tasks.find((v) => v.num === r.num);
+  const t = r.num ? props.taskIndex.get(r.num) : undefined;
   const agent = data.agents.find((a) => a.id === r.agent);
   const sprint = data.sprints.find((s) => s.id === r.sprint);
   const output = r.output;
@@ -51,9 +52,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
   const stale = t
     ? t.version !== r.version
     : sprint?.state === "closed" ||
-      selected?.some(
-        (i) => data.tasks.find((v) => v.num === i.num)?.version !== i.version,
-      );
+      selected?.some((i) => props.taskIndex.get(i.num)?.version !== i.version);
   const action = (action: "approve" | "complete" | "cancel" | "reject") =>
     act({
       action,
@@ -138,7 +137,7 @@ export function RunCard({ r, ...props }: Props & { r: Run }) {
           {output.items && (
             <ul>
               {output.items.map((i) => {
-                const task = data.tasks.find((t) => t.num === i.num);
+                const task = props.taskIndex.get(i.num);
                 return (
                   <li key={i.num}>
                     {can && r.state === "review" && (
@@ -224,7 +223,12 @@ export function AgentWork({ task, ...props }: Props & { task?: Task }) {
   const can = task
     ? !viewer && !task.complete && !task.archived
     : lead && data.sprints.some((s) => s.state !== "closed");
-  if (!runs.length && (!data.provider || !agents.length)) return null;
+  if (
+    !runs.length &&
+    !props.history.cursors.length &&
+    (!data.provider || !agents.length)
+  )
+    return null;
   return (
     <div className="aiBlock">
       <h3>
@@ -292,6 +296,7 @@ export function AgentWork({ task, ...props }: Props & { task?: Task }) {
         </form>
       )}
       {feedback}
+      <HistoryButtons {...props} kind="runs" />
       {runs.map((r) => (
         <RunCard key={r.id} r={r} {...props} />
       ))}

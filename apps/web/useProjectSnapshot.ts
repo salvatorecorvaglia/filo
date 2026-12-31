@@ -8,11 +8,16 @@ import {
 import type { PlanningCommand } from "../../packages/contracts/api.ts";
 import type { TaskCommand } from "../../packages/contracts/tasks.ts";
 import {
-  projectSnapshot,
+  compactSnapshot,
+  detailSnapshot,
   type Snapshot,
 } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
-export type HistoryPage = { agent: string; cursors: string[] };
+export type HistoryPage = {
+  agent: string;
+  cursors: string[];
+  activity?: number[];
+};
 type Flight = {
   url: string;
   controller: AbortController;
@@ -23,6 +28,8 @@ export function useProjectSnapshot(
   path: string,
   page: string,
   taskNum?: number,
+  archives = false,
+  descriptions = false,
 ) {
   const view =
     page === "Agents" || page === "Planning" ? page.toLowerCase() : "board";
@@ -41,6 +48,7 @@ export function useProjectSnapshot(
   const [busy, wait] = useState(false);
   const selected = useRef<number>(0);
 
+  const options = useRef({ archives, descriptions });
   const request = useRef<Flight | null>(null);
   const mounted = useRef(true);
   const [syncError, setSyncError] = useState("");
@@ -52,7 +60,14 @@ export function useProjectSnapshot(
 
       const task = selected.current;
       const pageRequest = history.current;
-      const params = new URLSearchParams({ view });
+      const params = new URLSearchParams({ view, compact: "1" });
+      if (task) params.set("detail", "1");
+      else {
+        if (options.current.archives) params.set("archives", "1");
+        if (options.current.descriptions) params.set("descriptions", "1");
+      }
+      const activity = pageRequest.activity?.at(-1);
+      if (activity && task) params.set("beforeActivity", String(activity));
       if (task) params.set("task", String(task));
       if (pageRequest.agent) params.set("runAgent", pageRequest.agent);
       const cursor = pageRequest.cursors.at(-1);
@@ -79,7 +94,31 @@ export function useProjectSnapshot(
           AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
         );
         if (controller.signal.aborted) return false;
-        set(projectSnapshot.parse(snapshot));
+        if (task) {
+          const detail = detailSnapshot.parse(snapshot);
+          if (
+            !detail.tasks.some(
+              (t) => t.num === task && t.description !== undefined,
+            )
+          )
+            throw Error("Task not found");
+          set((current) => {
+            if (!current) return current;
+            const incoming = new Map(detail.tasks.map((t) => [t.num, t]));
+            const tasks = current.tasks.map((t) => {
+              const fresh = incoming.get(t.num);
+              incoming.delete(t.num);
+              return fresh ? { ...t, ...fresh } : t;
+            });
+            return {
+              ...current,
+              ...detail,
+              tasks: tasks.concat([...incoming.values()]),
+              nextRun: detail.nextRun,
+              nextActivity: detail.nextActivity,
+            };
+          });
+        } else set(compactSnapshot.parse(snapshot));
         lastPage.current = pageRequest;
         setDisplayed(pageRequest);
         setPending(false);
@@ -106,10 +145,27 @@ export function useProjectSnapshot(
     [path, view],
   );
   useLayoutEffect(() => {
+    const previous = selected.current;
     selected.current = taskNum ?? 0;
+    if (previous !== selected.current) {
+      history.current = { agent: "", cursors: [] };
+      lastPage.current = history.current;
+      setDisplayed(history.current);
+      setPending(false);
+    }
     setLoadedTask(0);
-    if (taskNum || request.current) void refresh();
+    if (taskNum || request.current || (previous && !saved.current))
+      void refresh();
   }, [taskNum, refresh]);
+  useLayoutEffect(() => {
+    const old = options.current;
+    options.current = { archives, descriptions };
+    if (
+      !selected.current &&
+      (old.archives !== archives || old.descriptions !== descriptions)
+    )
+      void refresh();
+  }, [archives, descriptions, refresh]);
   useEffect(() => {
     mounted.current = true;
     let stopped = false;
@@ -204,6 +260,8 @@ export function useProjectSnapshot(
     };
   }, [path, refresh]);
   async function afterSave() {
+    if (history.current.activity?.length)
+      history.current = { ...history.current, activity: [] };
     saved.current++;
     await refresh();
   }

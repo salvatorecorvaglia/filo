@@ -331,6 +331,8 @@ const it = {
     due: "Scadenza {{date}}",
   },
   drawer: {
+    olderActivity: "Attività precedenti",
+    newerActivity: "Attività più recenti",
     label: "Dettagli attività",
     newTask: "Nuova attività",
     title: "Titolo",

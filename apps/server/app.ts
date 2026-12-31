@@ -75,7 +75,7 @@ export async function buildApp(db: postgres.Sql) {
         !route.startsWith("/api/v1/auth/") &&
         req.cookies.sid
       ) {
-        const user = await current(req.cookies.sid);
+        const user = await current(req);
         if (user) return `user:${user.id}`;
       }
       return req.ip;

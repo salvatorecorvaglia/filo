@@ -2,19 +2,17 @@ import { Bot, Plus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Agent, personas } from "../../packages/contracts/agents.ts";
+import { AgentEditor } from "./AgentEditor.tsx";
 import {
   localeFor,
   modeLabel,
   specialtyLabel,
   triggerLabel,
 } from "./labels.ts";
-import type { HistoryPage } from "./useProjectSnapshot.ts";
-import "./agents.css";
-
-import { AgentEditor } from "./AgentEditor.tsx";
 import { ProviderSettings } from "./ProviderSettings.tsx";
 import { RunHistory } from "./RunHistory.tsx";
 import { type Props, useAgentActions } from "./useAgentActions.tsx";
+import type { HistoryPage } from "./useProjectSnapshot.ts";
 export function Team(
   props: Props & {
     history: HistoryPage;

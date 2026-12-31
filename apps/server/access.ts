@@ -13,13 +13,22 @@ type Account = {
   role: "Owner" | "Admin" | "Member";
 };
 export function authorization(db: postgres.Sql) {
-  async function current(token?: string): Promise<Account | undefined> {
+  const reads = new WeakMap<object, Promise<Account | undefined>>();
+  type Session = string | { method: string; cookies: { sid?: string } };
+  function current(session?: Session) {
+    if (!session || typeof session === "string") return lookup(session);
+    if (session.method !== "GET") return lookup(session.cookies.sid);
+    const result = reads.get(session) ?? lookup(session.cookies.sid);
+    reads.set(session, result);
+    return result;
+  }
+  async function lookup(token?: string): Promise<Account | undefined> {
     const [user] = await db<
       Account[]
     >`select id,name,email,role from accounts join sessions on account=id where token=${digest(token)} and expires>now()`;
     return user;
   }
-  async function access(params: unknown, token?: string, write = false) {
+  async function access(params: unknown, token?: Session, write = false) {
     const user = await current(token);
     if (!user) fail(401, "signInAgain");
     const { id } = z.object({ id: z.uuid() }).parse(params);

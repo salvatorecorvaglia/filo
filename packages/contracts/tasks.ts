@@ -44,7 +44,8 @@ const task = taskInput.extend({
   version: z.int(),
   sprint: z.int().nullable(),
 });
-export type Task = z.infer<typeof task>;
+const summaryTask = task.extend({ description: input.description.optional() });
+export type Task = z.infer<typeof summaryTask>;
 export const projectSnapshot = z.object({
   tokenUsage: z
     .array(
@@ -62,6 +63,7 @@ export const projectSnapshot = z.object({
     }),
   ),
   runs: z.array(run),
+  nextActivity: positiveId.optional(),
   nextRun: z.uuid().optional(),
   activeAgents: z.array(z.uuid()).optional(),
   provider: providerInfo.optional(),
@@ -105,7 +107,10 @@ export const projectSnapshot = z.object({
     }),
   ),
 });
-export type Snapshot = z.infer<typeof projectSnapshot>;
+export const compactSnapshot = projectSnapshot.extend({
+  tasks: z.array(summaryTask),
+});
+export type Snapshot = z.infer<typeof compactSnapshot>;
 const target = z.object({
   num: positiveId,
   version: positiveId,
@@ -139,3 +144,11 @@ export function agentReady(task: {
       .some((label) => label.trim().toLowerCase() === "agent-ready")
   );
 }
+
+export const detailSnapshot = projectSnapshot.pick({
+  tasks: true,
+  activity: true,
+  runs: true,
+  nextRun: true,
+  nextActivity: true,
+});

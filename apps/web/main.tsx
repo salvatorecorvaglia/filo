@@ -1,5 +1,5 @@
 import { LogOut, Moon, Sun } from "lucide-react";
-import { useEffect, useState } from "react";
+import { lazy, Suspense, startTransition, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
 import {
@@ -8,7 +8,11 @@ import {
   session as sessionSchema,
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
-import { Board } from "./Board.tsx";
+
+const Board = lazy(() =>
+  import("./Board.tsx").then((m) => ({ default: m.Board })),
+);
+
 import { canDiscard } from "./Dialog.tsx";
 import { avatarInitials } from "./labels.ts";
 import "./i18n.ts";
@@ -20,7 +24,10 @@ import "./style.css";
 import { AuthForm } from "./AuthForm.tsx";
 import { logo } from "./Brand.tsx";
 import { Navigation } from "./Navigation.tsx";
-import { Overview } from "./Overview.tsx";
+
+const Overview = lazy(() =>
+  import("./Overview.tsx").then((m) => ({ default: m.Overview })),
+);
 
 function storedTheme() {
   return localStorage.theme === "dark" || localStorage.theme === "light"
@@ -42,7 +49,10 @@ function App() {
   const [busy, wait] = useState(false);
   useEffect(() => {
     api("session")
-      .then((v) => set(sessionSchema.parse(v)))
+      .then((v) => {
+        const result = sessionSchema.parse(v);
+        startTransition(() => set(result));
+      })
       .catch((e) => warn(errorMessage(e)));
   }, []);
   useEffect(() => {
@@ -199,25 +209,33 @@ function App() {
             <header>
               {session.org}　 /　 {pageLabel(page, t)}
             </header>
-            {page !== "Overview" ? (
-              <Board
-                onDirtyChange={markDirty}
-                key={`${project.id}:${page}`}
-                page={page}
-                project={project}
-                user={user.id}
-                mine={page === "My work"}
-              />
-            ) : (
-              <Overview
-                user={user}
-                project={project}
-                busy={busy}
-                wait={wait}
-                warn={warn}
-                alert={alert}
-              />
-            )}
+            <Suspense
+              fallback={
+                <div className="content" role="status">
+                  {t("auth.opening")}
+                </div>
+              }
+            >
+              {page !== "Overview" ? (
+                <Board
+                  onDirtyChange={markDirty}
+                  key={`${project.id}:${page}`}
+                  page={page}
+                  project={project}
+                  user={user.id}
+                  mine={page === "My work"}
+                />
+              ) : (
+                <Overview
+                  user={user}
+                  project={project}
+                  busy={busy}
+                  wait={wait}
+                  warn={warn}
+                  alert={alert}
+                />
+              )}
+            </Suspense>
           </article>
         </div>
       )}

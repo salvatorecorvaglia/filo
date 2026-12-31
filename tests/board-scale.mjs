@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { readFileSync, statSync } from "node:fs";
 import { chromium } from "playwright";
 import { boardPage, fixture } from "./fixture.mjs";
 
+const html = readFileSync("apps/web/dist/index.html", "utf8");
+const bytes = [
+  ...html.matchAll(/(?:src|href)="(\/assets\/[^"]+\.js)"/g),
+].reduce((sum, m) => sum + statSync(`apps/web/dist${m[1]}`).size, 0);
+assert.ok(bytes > 0 && bytes < 450000, `Initial JS bytes ${bytes}`);
 const browser = await chromium.launch();
 try {
   const { data, session } = fixture();
@@ -24,9 +30,14 @@ try {
     await page.goto("http://filo.test");
     if (!skip)
       await page.addStyleTag({
-        content: ".lanes[data-large] .slot{content-visibility:visible}",
+        content:
+          ".lanes[data-large] .slot{content-visibility:visible!important}",
       });
-    await page.locator(".details").last().waitFor({ state: "attached" });
+    await page.waitForFunction(
+      () => document.querySelectorAll(".details").length === 1000,
+      null,
+      { timeout: 5000 },
+    );
     assert.equal(
       await page
         .locator(".slot")

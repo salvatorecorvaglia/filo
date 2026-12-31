@@ -1,5 +1,9 @@
 import type postgres from "postgres";
-import { runPageSize, snapshotQuery } from "../../packages/contracts/api.ts";
+import {
+  activityPageSize,
+  runPageSize,
+  snapshotQuery,
+} from "../../packages/contracts/api.ts";
 import type { ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
@@ -9,7 +13,19 @@ export function snapshot(
   { id, admin, lead }: ProjectAccess,
   query: unknown,
 ) {
-  const { view, task, beforeRun, runAgent } = snapshotQuery.parse(query);
+  const {
+    view,
+    task,
+    beforeRun,
+    runAgent,
+    compact,
+    archives,
+    descriptions,
+    detail,
+    beforeActivity,
+  } = snapshotQuery.parse(query);
+  const lean = !!compact && !!view;
+  const single = lean && !!detail && !!task && view !== "agents";
   const agents = view === "agents";
   const interactive = view === "board" || view === "planning";
   const metrics = !view || view === "planning";
@@ -19,31 +35,88 @@ export function snapshot(
     >`select settings,revision,doing,review,coalesce(code,'FIL') code from projects where id=${id}`;
     if (!project) fail(404, "projectNotFound");
     const settings = configOf(project);
-    const people = agents ? [] : await projectPeople(tx, id, "assignment");
-    const tasks =
-      await tx`select project,num,title,description,status,priority,assignee,labels,version,position,archived,sprint,points,started_at::text,done_at::text,extras,complete,parent,to_char(due,'YYYY-MM-DD') as due_text from tasks t where project=${id} order by position,num`;
+    const people =
+      agents || single ? [] : await projectPeople(tx, id, "assignment");
     const activity =
       agents || (view && !task)
         ? []
-        : await tx`select a.id,num,name,created::text,kind,body from activity a join accounts u on actor=u.id where project=${id} ${task ? tx`and num=${task}` : tx``} order by a.id desc`;
-    const comments = interactive
-      ? await tx`select num,count(*)::int total from activity where project=${id} and kind='comment' group by num`
-      : [];
+        : await tx`select a.id,num,name,created::text,kind,body from activity a join accounts u on actor=u.id where project=${id} ${task ? tx`and num=${task}` : tx``} ${lean && beforeActivity ? tx`and a.id<${beforeActivity}` : tx``} order by a.id desc ${lean ? tx`limit ${activityPageSize + 1}` : tx``}`;
+    const comments =
+      interactive && !single
+        ? await tx`select num,count(*)::int total from activity where project=${id} and kind='comment' group by num`
+        : [];
     const counts = new Map(comments.map((c) => [c.num, c.total]));
-    const history = interactive
-      ? tx`and (r.num=${task ?? null} or (r.sprint is not null and ${view === "planning"}) or (r.num is not null and r.state in ('queued','working','review')))`
-      : tx``;
+    const paged = agents || (lean && (!!task || view === "planning"));
+    const history =
+      lean && interactive
+        ? task
+          ? tx`and r.num=${task}`
+          : view === "planning"
+            ? tx`and r.sprint is not null`
+            : tx`and r.num is not null and r.state in ('queued','working','review')`
+        : interactive
+          ? tx`and (r.num=${task ?? null} or (r.sprint is not null and ${view === "planning"}) or (r.num is not null and r.state in ('queued','working','review')))`
+          : tx``;
     const output = interactive
       ? tx`case when r.num=${task ?? null} or r.sprint is not null then r.output end as output`
       : tx`r.output`;
     const filter = agents && runAgent ? tx`and r.agent=${runAgent}` : tx``;
     const cursor =
-      agents && beforeRun
+      paged && beforeRun
         ? tx`and (r.created,r.id)<(select created,id from runs where project=${id} and id=${beforeRun})`
         : tx``;
-    const limit = agents ? tx`limit ${runPageSize + 1}` : tx``;
-    const runs =
+    const limit = paged ? tx`limit ${runPageSize + 1}` : tx``;
+    const rows =
       await tx`select r.id,agent,sprint,num,state,version,${output},error,attempts,tokens,r.created::text,request.name as requested_by,decision.name as reviewed_by from runs r join accounts request on request.id=r.requester left join accounts decision on decision.id=r.reviewer where project=${id} ${history} ${filter} ${cursor} order by r.created desc,r.id desc ${limit}`;
+    const runs = paged ? rows.slice(0, runPageSize) : rows;
+    const refs =
+      lean && agents
+        ? [
+            ...new Set(
+              runs.flatMap((r) =>
+                r.num
+                  ? [r.num]
+                  : (r.output?.items?.map(
+                      (item: { num: number }) => item.num,
+                    ) ?? []),
+              ),
+            ),
+          ]
+        : [];
+    const scope = agents
+      ? tx`and num=any(${refs}::int[])`
+      : single
+        ? tx`and (num=${task} or parent=${task})`
+        : archives
+          ? tx``
+          : tx`and (not archived or num=${task ?? null} or parent=${task ?? null})`;
+    const tasks = lean
+      ? await tx`select num,title,status,priority,assignee,labels,version,archived,sprint,points,extras,complete,parent,to_char(due,'YYYY-MM-DD') as due_text
+ ${descriptions || single ? tx`,description` : task ? tx`,case when num=${task} then description end as description` : tx``}
+ from tasks where project=${id} ${scope} order by position,num`
+      : await tx`select project,num,title,description,status,priority,assignee,labels,version,position,archived,sprint,points,started_at::text,done_at::text,extras,complete,parent,to_char(due,'YYYY-MM-DD') as due_text from tasks t where project=${id} order by position,num`;
+
+    const page = {
+      runs,
+      nextRun:
+        paged && rows.length > runPageSize
+          ? runs[runPageSize - 1].id
+          : undefined,
+      tasks: tasks.map((t) => ({
+        ...t,
+        ...(lean
+          ? { due_text: undefined, description: t.description ?? undefined }
+          : {}),
+        due: t.due_text,
+        comments: agents || single ? undefined : (counts.get(t.num) ?? 0),
+      })),
+      activity: lean ? activity.slice(0, activityPageSize) : activity,
+      nextActivity:
+        lean && activity.length > activityPageSize
+          ? activity[activityPageSize - 1].id
+          : undefined,
+    };
+    if (single) return page;
     return {
       ...project,
       admin,
@@ -57,11 +130,7 @@ export function snapshot(
         lead && agents
           ? await tx`select id,token_last_used::text,token_expires::text from agents where project=${id} and token_hash is not null`
           : undefined,
-      runs: agents ? runs.slice(0, runPageSize) : runs,
-      nextRun:
-        agents && runs.length > runPageSize
-          ? runs[runPageSize - 1].id
-          : undefined,
+      ...page,
       activeAgents: agents
         ? (
             await tx`select distinct agent from runs where project=${id} and state in ('queued','working')`
@@ -84,12 +153,6 @@ export function snapshot(
         settings.fields.some((f) => !f.archived && f.kind === "Member")
           ? await projectPeople(tx, id, "field")
           : undefined,
-      tasks: tasks.map((t) => ({
-        ...t,
-        due: t.due_text,
-        comments: agents ? undefined : (counts.get(t.num) ?? 0),
-      })),
-      activity,
     };
   });
 }

@@ -213,7 +213,13 @@ export const membership = z.object({
 });
 
 export const runPageSize = 25;
+export const activityPageSize = 50;
 export const snapshotQuery = z.object({
+  compact: z.literal("1").optional(),
+  detail: z.literal("1").optional(),
+  archives: z.literal("1").optional(),
+  descriptions: z.literal("1").optional(),
+  beforeActivity: z.coerce.number().int().positive().max(2147483647).optional(),
   beforeRun: z.uuid().optional(),
   runAgent: z.uuid().optional(),
   view: z.enum(["board", "planning", "agents"]).optional(),

@@ -241,10 +241,13 @@ export async function decide(
       if (r.output.subtasks?.length && createChildren) {
         const conf = configOf(p);
         await validateValues(tx, p.id, conf, {});
+        const [backlog] =
+          await tx`select coalesce(max(position),0) as last from tasks where project=${p.id} and status='Backlog'`;
+        let position = backlog.last;
         for (const title of r.output.subtasks) {
           const [row] =
             await tx`update projects set counter=counter+1 where id=${p.id} returning counter`;
-          await tx`insert into tasks(project,num,title,description,status,priority,labels,position,parent) values(${p.id},${row.counter},${title},'','Backlog','Medium','',${row.counter},${r.num})`;
+          await tx`insert into tasks(project,num,title,description,status,priority,labels,position,parent) values(${p.id},${row.counter},${title},'','Backlog','Medium','',${++position},${r.num})`;
           await activity(
             tx,
             p.id,

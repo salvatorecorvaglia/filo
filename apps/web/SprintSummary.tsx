@@ -12,18 +12,18 @@ function points(tasks: Task[]) {
 }
 export function SprintSummary({
   s,
+  scope,
+  burn,
   data,
   lead,
   busy,
   send,
-}: Props & { s: Sprint }) {
+}: Props & { s: Sprint; scope: Task[]; burn: Snapshot["burn"] }) {
   const { t, i18n } = useTranslation();
   const locale = localeFor(i18n.resolvedLanguage ?? "it");
-  const scope = data.tasks.filter((t) => !t.archived && t.sprint === s.id);
   const complete = scope.filter((t) => t.complete);
   const estimate = points(scope);
   const missing = scope.filter((t) => t.points == null).length;
-  const burn = data.burn.filter((b) => b.sprint === s.id);
   const max = burn.reduce((m, b) => Math.max(m, b.remaining), 1);
   const [closing, close] = useState(false);
   return (

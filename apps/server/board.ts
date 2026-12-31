@@ -25,11 +25,11 @@ export async function registerBoard(
     route,
     { config: { rateLimit: { max: 600, timeWindow: 60000 } } },
     async (req) => {
-      return snapshot(db, await access(req.params, req.cookies.sid), req.query);
+      return snapshot(db, await access(req.params, req), req.query);
     },
   );
   app.post("/api/v1/projects", async (req) => {
-    const user = await current(req.cookies.sid);
+    const user = await current(req);
     if (!user || !admin(user.role)) fail(403, "administratorRequired");
     const { name, code } = newProject.parse(req.body);
     return (
@@ -37,7 +37,7 @@ export async function registerBoard(
     )[0];
   });
   app.post(`${route}/members`, async (req) => {
-    const { id, user } = await access(req.params, req.cookies.sid);
+    const { id, user } = await access(req.params, req);
     if (!admin(user.role)) fail(403, "administratorRequired");
     const { email, role } = membership.parse(req.body);
     await db.begin(async (tx) => {

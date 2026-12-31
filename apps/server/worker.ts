@@ -108,7 +108,7 @@ export async function startWorker(db: postgres.Sql) {
   let cursor: { position: number; num: number; project: string } | undefined;
   async function poll() {
     try {
-      const run = await db.begin(async (tx) => {
+      const batch = await db.begin(async (tx) => {
         if (!(await tx`select pg_try_advisory_xact_lock(4313) ok`)[0].ok)
           return;
         const expired =
@@ -116,14 +116,18 @@ export async function startWorker(db: postgres.Sql) {
         for (const r of expired) await notify(tx, r.project);
         if ((await tx`select paused from organization`)[0]?.paused !== false)
           return;
-        const [next] =
-          await tx`select r.id,r.project,p.retries from runs r join providers p on p.project=r.project join agents a on a.id=r.agent where r.state='queued' and a.enabled and (r.attempts=0 or r.updated<now()-interval '3 seconds') and (select count(*) from runs w where w.project=r.project and w.state='working' and w.lease is not null)<p.workers and not exists(select 1 from runs w where w.agent=r.agent and w.state='working') order by r.created limit 1 for update of r skip locked`;
-        if (next) {
+        const claimed: Row[] = [];
+        // Recheck project capacity and agent availability after every lease.
+        while (claimed.length < 8) {
+          const [next] =
+            await tx`select r.id,r.project,p.retries from runs r join providers p on p.project=r.project join agents a on a.id=r.agent where r.state='queued' and a.enabled and (r.attempts=0 or r.updated<now()-interval '3 seconds') and (select count(*) from runs w where w.project=r.project and w.state='working' and w.lease is not null)<p.workers and not exists(select 1 from runs w where w.agent=r.agent and w.state='working') order by r.created,r.id limit 1 for update of r skip locked`;
+          if (!next) break;
           const [r] =
             await tx`update runs set state='working',lease=gen_random_uuid(),attempts=attempts+1,error=null,updated=now() where id=${next.id} returning *`;
           await notify(tx, r.project);
-          return { ...r, retries: next.retries };
+          claimed.push({ ...r, retries: next.retries });
         }
+        if (claimed.length) return claimed;
         const [candidate] =
           await tx`select a.*,t.num,t.version,t.position from agents a join providers p on p.project=a.project join tasks t on t.project=a.project where a.enabled and a.mode in ('BDD','Refinement') and trigger_mode='Ready queue' and not t.archived and (select doing=0 or doing>(select count(*) from tasks w where w.project=t.project and w.status='In progress' and not archived) from projects where id=t.project) and ${agentReadyPredicate(tx)} and not exists(select 1 from runs r where r.project=a.project and ((r.num=t.num and r.state='review' and r.version=t.version) or ((r.num=t.num or r.agent=a.id) and r.state in ('queued','working')))) ${cursor ? tx`and (t.position,t.num,t.project) > (${cursor.position},${cursor.num},${cursor.project}::uuid)` : tx``} order by t.position,t.num,t.project,a.id limit 1`;
         // Resume after an invalid card on the next poll. Wrap at the end.
@@ -150,7 +154,7 @@ export async function startWorker(db: postgres.Sql) {
           cursor = undefined;
         }
       });
-      if (run) {
+      for (const run of batch ?? []) {
         const execution = execute(db, run, controllers).catch(() =>
           console.error("Agent execution failed"),
         );

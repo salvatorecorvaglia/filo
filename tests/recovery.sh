@@ -50,4 +50,5 @@ docker compose run --rm --no-deps -v "$PWD/tests:/app/tests:ro" -e PGDATABASE="$
 node apps/server/main.ts &
 node tests/ready.mjs
 node tests/performance.mjs
-node tests/concurrency.mjs'
+node tests/concurrency.mjs
+node tests/snapshot-scale.mjs'

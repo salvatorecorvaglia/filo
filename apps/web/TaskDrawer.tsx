@@ -6,6 +6,7 @@ import { priorities, type Task } from "../../packages/contracts/tasks.ts";
 import { AgentWork } from "./AgentWork.tsx";
 import { canDiscard, Dialog } from "./Dialog.tsx";
 import { ExtraFields } from "./ExtraFields.tsx";
+import { HistoryButtons } from "./HistoryButtons.tsx";
 import {
   activityLabel,
   localeFor,
@@ -41,7 +42,11 @@ export function TaskDrawer({
   const config = data.settings;
   const [dirty, markDirty] = useState(false);
   const [comment, setComment] = useState("");
-  const latest = data.tasks.find((t) => t.num === draft?.num);
+  const latest = agentProps.taskIndex.get(draft.num);
+  const description =
+    draft.description ??
+    (latest?.version === draft.version ? latest.description : undefined);
+  const waiting = description === undefined;
   return (
     <Dialog
       label={t("drawer.label")}
@@ -57,6 +62,7 @@ export function TaskDrawer({
         key={`${draft.num}-${draft.version}`}
         onSubmit={async (e) => {
           e.preventDefault();
+          if (waiting) return;
           if (!canDiscard(!!comment)) return;
           const form = new FormData(e.currentTarget);
           const values = Object.fromEntries(form);
@@ -98,7 +104,7 @@ export function TaskDrawer({
             edit(undefined);
         }}
       >
-        <fieldset disabled={viewer || busy}>
+        <fieldset disabled={viewer || busy || waiting}>
           <label>
             {t("drawer.title")}
             <input
@@ -153,7 +159,8 @@ export function TaskDrawer({
               name="description"
               rows={4}
               maxLength={4000}
-              defaultValue={draft.description}
+              key={String(waiting)}
+              defaultValue={description ?? ""}
             />
           </label>
           <div className="pair">
@@ -285,6 +292,7 @@ export function TaskDrawer({
               </button>
             </form>
           )}
+          <HistoryButtons {...agentProps} kind="activity" />
           {data.activity
             .filter((a) => a.num === draft.num)
             .map((a) => (

@@ -320,6 +320,8 @@ const en = {
     due: "Due {{date}}",
   },
   drawer: {
+    olderActivity: "Older activity",
+    newerActivity: "Newer activity",
     label: "Task details",
     newTask: "New task",
     title: "Title",

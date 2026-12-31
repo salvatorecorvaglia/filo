@@ -102,16 +102,37 @@ export function mutateTask(
                 : "updated this task";
       }
       if (command.type !== "edit" || old?.status !== status) {
-        const rows =
-          await tx`select num from tasks where project=${id} and status=${status} and num!=${num} order by position,num`;
-        const order = rows.map((r) => r.num);
-        const index =
-          command.type === "move" && command.before !== null
-            ? order.indexOf(command.before)
-            : order.length;
-        if (index < 0) fail(409, "destinationChanged");
-        order.splice(index, 0, num);
-        await tx`update tasks set position=x.pos from unnest(${order}::int[]) with ordinality as x(n,pos) where project=${id} and num=x.n and position!=x.pos`;
+        // The project lock serializes changes to lane order.
+        const before = command.type === "move" ? command.before : null;
+        const lane = tx`project=${id} and status=${status} and num!=${num}`;
+        const [target] =
+          before === null
+            ? []
+            : await tx`select position from tasks where ${lane} and num=${before}`;
+        if (before !== null && !target) fail(409, "destinationChanged");
+        const [left] =
+          await tx`select position from tasks where ${lane} ${target ? tx`and (position,num)<(${target.position},${before})` : tx``} order by position desc,num desc limit 1`;
+        const lower = left?.position ?? 0;
+        const rank = target
+          ? Math.floor((lower + target.position) / 2)
+          : lower + 1024;
+        if (rank > lower && rank < 2147000000) {
+          await tx`update tasks set position=${rank} where project=${id} and num=${num}`;
+        } else {
+          const rows =
+            await tx`select num from tasks where ${lane} order by position,num`;
+          const order = rows.map((r) => r.num);
+          order.splice(
+            before === null ? order.length : order.indexOf(before),
+            0,
+            num,
+          );
+          const step = Math.max(
+            1,
+            Math.min(1024, Math.floor(2147000000 / order.length)),
+          );
+          await tx`update tasks set position=x.pos*${step}::int from unnest(${order}::int[]) with ordinality as x(n,pos) where project=${id} and num=x.n and position!=x.pos*${step}::int`;
+        }
       }
     }
     await tx`insert into activity(project,num,actor,kind,body) values(${id},${num},${user.id},${command.type},${body})`;
