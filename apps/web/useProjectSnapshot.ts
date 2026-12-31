@@ -48,6 +48,10 @@ export function useProjectSnapshot(
   const [busy, wait] = useState(false);
   const selected = useRef<number>(0);
 
+  const [loadedOptions, setLoadedOptions] = useState({
+    archives: false,
+    descriptions: false,
+  });
   const options = useRef({ archives, descriptions });
   const request = useRef<Flight | null>(null);
   const mounted = useRef(true);
@@ -60,11 +64,12 @@ export function useProjectSnapshot(
 
       const task = selected.current;
       const pageRequest = history.current;
+      const requestedOptions = options.current;
       const params = new URLSearchParams({ view, compact: "1" });
       if (task) params.set("detail", "1");
       else {
-        if (options.current.archives) params.set("archives", "1");
-        if (options.current.descriptions) params.set("descriptions", "1");
+        if (requestedOptions.archives) params.set("archives", "1");
+        if (requestedOptions.descriptions) params.set("descriptions", "1");
       }
       const activity = pageRequest.activity?.at(-1);
       if (activity && task) params.set("beforeActivity", String(activity));
@@ -118,7 +123,10 @@ export function useProjectSnapshot(
               nextActivity: detail.nextActivity,
             };
           });
-        } else set(compactSnapshot.parse(snapshot));
+        } else {
+          set(compactSnapshot.parse(snapshot));
+          setLoadedOptions(requestedOptions);
+        }
         lastPage.current = pageRequest;
         setDisplayed(pageRequest);
         setPending(false);
@@ -284,6 +292,9 @@ export function useProjectSnapshot(
   }
 
   return {
+    missingResults:
+      (archives && !loadedOptions.archives) ||
+      (descriptions && !loadedOptions.descriptions),
     history: displayed,
     historyPending,
     changeHistory: (next: HistoryPage) => {

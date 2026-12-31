@@ -548,3 +548,9 @@ dialog > .toolbar button:hover:enabled {
 .sync-state:is([data-state="stale"], [data-state="disconnected"]) {
   color: var(--warn);
 }
+
+.result-notice[role="status"] {
+  color: var(--hint);
+  font-size: 14px;
+  line-height: 1.5;
+}

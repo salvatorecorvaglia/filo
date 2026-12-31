@@ -1,5 +1,5 @@
 import { Archive, Plus, Search } from "lucide-react";
-import { lazy, useEffect, useMemo, useState } from "react";
+import { lazy, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
@@ -57,6 +57,7 @@ export function Board({
   const [sprint, filter] = useState(
     () => sessionStorage.getItem(`${key}:sprint`) ?? "",
   );
+  const searchInput = useRef<HTMLInputElement>(null);
   const [query, search] = useState(
     () => sessionStorage.getItem(`${key}:query`) ?? "",
   );
@@ -78,6 +79,7 @@ export function Board({
     status,
     busy,
     history,
+    missingResults,
     historyPending,
     changeHistory,
     syncError,
@@ -275,6 +277,13 @@ export function Board({
         <label>
           <Search />
           <input
+            ref={searchInput}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.preventDefault();
+                search("");
+              }
+            }}
             aria-label={t("board.searchAria")}
             placeholder={t("board.searchPlaceholder")}
             value={query}
@@ -355,6 +364,7 @@ export function Board({
         <button
           type="button"
           onClick={() => {
+            searchInput.current?.focus();
             search("");
             filter("");
             show(false);
@@ -367,11 +377,18 @@ export function Board({
           {t("board.clearFilters")}
         </button>
       )}
-      {!planning &&
+      {missingResults && !syncError && (
+        <p className="result-notice" role="status">
+          {t(archive ? "board.loadingArchive" : "board.searching")}
+        </p>
+      )}
+      {!missingResults &&
+        !syncError &&
+        !planning &&
         !list &&
         !backlog &&
         !tasks.some((t) => visible.has(t.status)) && (
-          <p role="status">
+          <p className="result-notice" role="status">
             {query || scope || layout
               ? t("board.noMatch")
               : archive
@@ -389,6 +406,15 @@ export function Board({
       {planning || list || backlog ? (
         <TaskList
           {...props}
+          emptyMessage={
+            missingResults || syncError
+              ? undefined
+              : query || scope
+                ? t("list.noMatching")
+                : archive
+                  ? t("board.noArchived")
+                  : t("board.noTasks")
+          }
           tasks={tasks}
           open={edit}
           backlog={backlog}

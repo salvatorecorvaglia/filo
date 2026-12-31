@@ -57,13 +57,21 @@ export function TaskDrawer({
       dirty={dirty || !!comment}
       onDismiss={() => edit(undefined)}
     >
+      {syncAlert}
+      {alert}
+      {!!draft.num && !syncError && loadedTask !== draft.num && (
+        <p className="result-notice" role="status">
+          {t("drawer.loadingDetails")}
+        </p>
+      )}
       <form
+        aria-busy={waiting && !syncError}
         onChange={() => markDirty(true)}
         key={`${draft.num}-${draft.version}`}
         onSubmit={async (e) => {
           e.preventDefault();
           if (waiting) return;
-          if (!canDiscard(!!comment)) return;
+          if (comment && !window.confirm(t("drawer.discardComment"))) return;
           const form = new FormData(e.currentTarget);
           const values = Object.fromEntries(form);
           const extras = Object.fromEntries(
@@ -228,8 +236,6 @@ export function TaskDrawer({
           )}
         </fieldset>
       </form>
-      {syncAlert}
-      {alert}
       {latest && latest.version !== draft.version && (
         <button
           type="button"
@@ -245,9 +251,6 @@ export function TaskDrawer({
       )}
       {!!draft.num && (
         <>
-          {!syncError && loadedTask !== draft.num && (
-            <div role="status">{t("drawer.loadingDetails")}</div>
-          )}
           {latest && (
             <AgentWork
               {...agentProps}

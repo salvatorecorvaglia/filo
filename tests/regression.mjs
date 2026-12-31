@@ -102,6 +102,70 @@ try {
     await a.locator(".details").waitFor();
     assert.equal(await a.evaluate(() => performance.timeOrigin), origin);
   });
+  await test("Delayed search and archive requests do not announce empty results", async () => {
+    const page = await ctx.newPage();
+    try {
+      await page.goto("http://filo.test");
+      await page.locator(".details").waitFor();
+      const search = page.getByLabel("Search tasks");
+      for (const archive of [false, true]) {
+        const pattern = (url) =>
+          url.searchParams.has(archive ? "archives" : "descriptions");
+        const gate = Promise.withResolvers();
+        await page.route(pattern, async (route) => {
+          await gate.promise;
+          await route.fulfill({ json: data });
+        });
+        try {
+          if (archive)
+            await page
+              .getByRole("button", { name: "Archive", exact: true })
+              .click();
+          else await search.fill("missing");
+          await page
+            .getByText(archive ? "Loading archived tasks…" : "Searching tasks…")
+            .waitFor();
+          assert.equal(
+            await page.getByText(/No archived tasks|No tasks match/).count(),
+            0,
+          );
+        } finally {
+          gate.resolve();
+        }
+        await page
+          .getByText(
+            archive ? "No archived tasks." : "No tasks match these filters.",
+          )
+          .waitFor();
+        await page.unroute(pattern);
+        if (archive) await page.getByText("Clear filters").click();
+        else await search.press("Escape");
+        assert.equal(await search.inputValue(), "");
+        assert.ok(await search.evaluate((el) => el === document.activeElement));
+        await page.locator(".details").waitFor();
+      }
+    } finally {
+      await page.close();
+    }
+  });
+  await test("Cancelling save preserves the task and unsent comment", async () => {
+    await a.locator(".details").click();
+    await a.locator("[name=title]").fill("Local changes");
+    const comment = a.locator("[name=text]");
+    await comment.fill("Not posted");
+    let prompt;
+    a.once("dialog", async (d) => {
+      prompt = d.message();
+      await d.dismiss();
+    });
+    await a.getByText("Save changes").click();
+    assert.match(prompt, /unsent comment/);
+    assert.equal(await comment.inputValue(), "Not posted");
+    assert.equal(await a.locator("[name=title]").inputValue(), "Local changes");
+    a.once("dialog", (d) => d.accept());
+    await a.keyboard.press("Escape");
+    await a.locator("dialog").waitFor({ state: "detached" });
+  });
   await test("Escape preserves drafts on cancel and restores focus on discard", async () => {
     const card = a.locator(".details");
     await card.press("Enter");
@@ -232,6 +296,9 @@ try {
       assert.ok(await boxes.last().isDisabled());
       await boxes.first().uncheck();
       assert.ok(await boxes.last().isEnabled());
+      await a.getByText("Clear selection").click();
+      assert.equal(await a.locator(".taskrow input:checked").count(), 0);
+      await boxes.first().check();
       await a.getByLabel("Search tasks").fill("absent");
       await a.getByText("No matching tasks.").waitFor();
       assert.equal(
@@ -239,6 +306,8 @@ try {
         0,
       );
       await a.getByText("Clear filters").click();
+      await boxes.first().waitFor();
+      assert.equal(await boxes.first().isChecked(), false);
     } finally {
       data.tasks = original;
     }

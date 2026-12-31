@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp } from "lucide-react";
-import { memo, useCallback, useMemo, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { assignmentLimit } from "../../packages/contracts/api.ts";
 import { allowed } from "../../packages/contracts/config.ts";
@@ -54,13 +54,22 @@ export function TaskList({
   move,
   backlog,
   locked,
-}: Props & ListActions & { tasks: Task[] }) {
+  emptyMessage,
+}: Props & ListActions & { tasks: Task[]; emptyMessage?: string }) {
   const { t: tr } = useTranslation();
+  const destination = useRef<HTMLSelectElement>(null);
   const [selected, select] = useState<Task[]>([]);
   const versions = useMemo(
     () => new Map(tasks.map((t) => [t.num, t.version])),
     [tasks],
   );
+  // Hidden or changed tasks must not rejoin a later bulk action.
+  useEffect(() => {
+    select((previous) => {
+      const visible = previous.filter((t) => versions.get(t.num) === t.version);
+      return visible.length === previous.length ? previous : visible;
+    });
+  }, [versions]);
   const items = selected.filter((t) => versions.get(t.num) === t.version);
   const checked = new Set(items.map((t) => t.num));
   const index = useMemo(
@@ -97,11 +106,24 @@ export function TaskList({
               select([]);
           }}
         >
-          <b>
+          <b aria-live="polite">
             {tr("list.selected", { count: items.length })}
             {items.length === assignmentLimit ? tr("list.limitReached") : ""}
           </b>
+          {!!items.length && (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => {
+                select([]);
+                destination.current?.focus();
+              }}
+            >
+              {tr("list.clearSelection")}
+            </button>
+          )}
           <select
+            ref={destination}
             name="to"
             aria-label={tr("list.destination")}
             required
@@ -124,9 +146,9 @@ export function TaskList({
           </button>
         </form>
       )}
-      {!tasks.length && (
-        <div role="status" className="summary">
-          {tr("list.noMatching")}
+      {!tasks.length && emptyMessage && (
+        <div role="status" className="summary result-notice">
+          {emptyMessage}
         </div>
       )}
       {tasks.map((t) => (
