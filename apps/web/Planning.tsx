@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { stageLabel } from "./labels.ts";
 
@@ -19,6 +19,8 @@ function groupBySprint<T>(rows: T[], key: (value: T) => number | null) {
 export function Planning(props: Props) {
   const { t } = useTranslation();
   const { data, lead, busy, send } = props;
+  const [base, setBase] = useState<number>();
+  const stale = base !== undefined && base !== data.revision;
   const scope = useMemo(
     () =>
       groupBySprint(
@@ -99,17 +101,31 @@ export function Planning(props: Props) {
           <details>
             <summary>{t("planning.wipLimits")}</summary>
             <form
-              key={`${data.doing}-${data.review}`}
+              key={base ?? data.revision}
+              onChange={() => setBase(base ?? data.revision)}
               onSubmit={async (e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
-                await send({
-                  type: "limits",
-                  doing: Number(f.get("doing")),
-                  review: Number(f.get("review")),
-                });
+                if (stale || busy) return;
+                if (
+                  await send({
+                    type: "limits",
+                    revision: base ?? data.revision,
+                    doing: Number(f.get("doing")),
+                    review: Number(f.get("review")),
+                  })
+                )
+                  setBase(undefined);
               }}
             >
+              {stale && (
+                <div role="alert">
+                  {t("errors.server.settingsChangedReload")}{" "}
+                  <button type="button" onClick={() => setBase(undefined)}>
+                    {t("customize.resetDraft")}
+                  </button>
+                </div>
+              )}
               <small>{t("planning.wipHint")}</small>
               <div className="pair">
                 {(["doing", "review"] as const).map((k) => (
@@ -124,6 +140,7 @@ export function Planning(props: Props) {
                     <input
                       type="number"
                       name={k}
+                      disabled={busy}
                       defaultValue={data[k]}
                       min="0"
                       max="999"
@@ -132,7 +149,7 @@ export function Planning(props: Props) {
                   </label>
                 ))}
               </div>
-              <button type="submit" disabled={busy}>
+              <button type="submit" disabled={busy || stale}>
                 {t("planning.saveLimits")}
               </button>
             </form>

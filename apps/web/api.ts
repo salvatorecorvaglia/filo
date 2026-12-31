@@ -33,7 +33,7 @@ export const errorMessage = (e: unknown) =>
       ? translateServerError(e.message)
       : String(e);
 
-class ApiError extends Error {
+export class ApiError extends Error {
   readonly code: string;
   readonly status: number;
   constructor(status: number, message: string, code: string) {
@@ -42,16 +42,47 @@ class ApiError extends Error {
     this.code = code;
   }
 }
+let invalidated = false;
+const sessions =
+  typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
+    ? new BroadcastChannel("filo-session")
+    : null;
+function invalidate() {
+  if (invalidated) return;
+  invalidated = true;
+  location.reload();
+}
+sessions?.addEventListener("message", invalidate);
+export function notifySessionChange() {
+  sessions?.postMessage("changed");
+}
 export async function api(
   path: string,
   data?: object,
   signal?: AbortSignal,
 ): Promise<unknown> {
+  if (invalidated) throw Error(i18n.t("errors.server.signInAgain"));
+  const timeout = AbortSignal.timeout(data ? 30000 : 15000);
+  const bounded = signal ? AbortSignal.any([signal, timeout]) : timeout;
+  try {
+    return await request(path, data, bounded);
+  } catch (e) {
+    if (bounded.reason?.name === "TimeoutError")
+      throw Error(i18n.t(data ? "errors.writeTimeout" : "errors.readTimeout"));
+    throw e;
+  }
+}
+async function request(
+  path: string,
+  data: object | undefined,
+  signal: AbortSignal,
+) {
   const response = await fetch(
     `/api/v1/${path}`,
     data
       ? {
           method: "POST",
+          signal,
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(data),
         }
@@ -62,7 +93,7 @@ export async function api(
     !path.startsWith("auth/") &&
     path !== "session"
   )
-    location.reload();
+    invalidate();
   let result: unknown;
   try {
     result = await response.json();

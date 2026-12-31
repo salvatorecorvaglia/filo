@@ -7,6 +7,9 @@ const it = {
   errors: {
     unexpectedData:
       "Il server ha restituito dati incompleti o imprevisti. Aggiorna la pagina.",
+    readTimeout: "Richiesta scaduta. Prova ad aggiornare.",
+    writeTimeout:
+      "Richiesta scaduta. Aggiorna per verificare se la modifica è stata salvata prima di riprovare.",
     unexpectedResponse: "Risposta imprevista dal server.",
     requestFailed: "Richiesta non riuscita",
     server: {

@@ -8,7 +8,12 @@ export const calendarDate = z.iso
 const limit = z.int().min(0).max(999);
 export const assignmentLimit = 500;
 export const planningCommand = z.discriminatedUnion("type", [
-  z.object({ type: z.literal("limits"), doing: limit, review: limit }),
+  z.object({
+    type: z.literal("limits"),
+    revision: z.int().nonnegative(),
+    doing: limit,
+    review: limit,
+  }),
   z.object({
     type: z.literal("plan"),
     name: z.string().trim().min(1).max(80),

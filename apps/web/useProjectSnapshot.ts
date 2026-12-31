@@ -12,7 +12,7 @@ import {
   detailSnapshot,
   type Snapshot,
 } from "../../packages/contracts/tasks.ts";
-import { api, errorMessage } from "./api.ts";
+import { ApiError, api, errorMessage } from "./api.ts";
 export type HistoryPage = {
   activity?: number[];
 };
@@ -55,6 +55,7 @@ export function useProjectSnapshot(
   const [syncError, setSyncError] = useState("");
   const [loadedTask, setLoadedTask] = useState(0);
   const saved = useRef(0);
+  const revision = useRef<number>(-1);
   const refresh = useCallback(
     async function refresh(): Promise<boolean> {
       if (!mounted.current) return false;
@@ -101,23 +102,40 @@ export function useProjectSnapshot(
             )
           )
             throw Error("Task not found");
-          set((current) => {
-            if (!current) return current;
-            const incoming = new Map(detail.tasks.map((t) => [t.num, t]));
-            const tasks = current.tasks.map((t) => {
-              const fresh = incoming.get(t.num);
-              incoming.delete(t.num);
-              return fresh ? { ...t, ...fresh } : t;
+          if (
+            detail.revision !== undefined &&
+            detail.revision !== revision.current
+          ) {
+            params.delete("detail");
+            if (requestedOptions.archives) params.set("archives", "1");
+            if (requestedOptions.descriptions) params.set("descriptions", "1");
+            const full = compactSnapshot.parse(
+              await api(`${path}?${params}`, undefined, controller.signal),
+            );
+            if (controller.signal.aborted) return false;
+            revision.current = full.revision;
+            set(full);
+            setLoadedOptions(requestedOptions);
+          } else
+            set((current) => {
+              if (!current) return current;
+              const incoming = new Map(detail.tasks.map((t) => [t.num, t]));
+              const tasks = current.tasks.map((t) => {
+                const fresh = incoming.get(t.num);
+                incoming.delete(t.num);
+                return fresh ? { ...t, ...fresh } : t;
+              });
+              return {
+                ...current,
+                activity: detail.activity,
+                tasks: tasks.concat([...incoming.values()]),
+                nextActivity: detail.nextActivity,
+              };
             });
-            return {
-              ...current,
-              ...detail,
-              tasks: tasks.concat([...incoming.values()]),
-              nextActivity: detail.nextActivity,
-            };
-          });
         } else {
-          set(compactSnapshot.parse(snapshot));
+          const full = compactSnapshot.parse(snapshot);
+          revision.current = full.revision;
+          set(full);
           setLoadedOptions(requestedOptions);
         }
         lastPage.current = pageRequest;
@@ -264,7 +282,7 @@ export function useProjectSnapshot(
     if (history.current.activity?.length)
       history.current = { ...history.current, activity: [] };
     saved.current++;
-    await refresh();
+    return refresh();
   }
   async function mutate(
     payload: TaskCommand | PlanningCommand,
@@ -275,9 +293,11 @@ export function useProjectSnapshot(
     try {
       await api(endpoint, payload);
       await afterSave();
+      // A committed write must never be resubmitted on a read failure.
       return true;
     } catch (e) {
       warn(errorMessage(e));
+      if (e instanceof ApiError && e.status === 409) void refresh();
       return false;
     } finally {
       wait(false);

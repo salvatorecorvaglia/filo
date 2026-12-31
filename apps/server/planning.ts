@@ -29,6 +29,7 @@ export async function plan(
     const { type, ...values } = a;
     await tx`insert into sprints ${tx({ ...values, project: id })}`;
   } else if (a.type === "limits") {
+    if (a.revision !== project.revision) fail(409, "settingsChangedReload");
     await tx`update projects set revision=revision+1,doing=${a.doing},review=${a.review} where id=${id}`;
   } else if (a.type === "start") {
     if (active || !sprints.some((s) => s.id === a.sprint))

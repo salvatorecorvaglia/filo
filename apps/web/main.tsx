@@ -7,7 +7,7 @@ import {
   type Session,
   session as sessionSchema,
 } from "../../packages/contracts/api.ts";
-import { api, errorMessage } from "./api.ts";
+import { api, errorMessage, notifySessionChange } from "./api.ts";
 import { canDiscard } from "./Dialog.tsx";
 import { avatarInitials } from "./labels.ts";
 import { local, rememberProject, tabStore } from "./storage.ts";
@@ -143,6 +143,7 @@ function App() {
       const result = authResponse.parse(await api(action, data));
       if (!result.link) {
         if (action !== "auth/logout") history.replaceState(null, "", "/");
+        notifySessionChange();
         location.reload();
       }
     } catch (e) {

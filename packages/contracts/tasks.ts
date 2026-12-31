@@ -95,7 +95,11 @@ const target = z.object({
 });
 export const taskCommand = z.discriminatedUnion("type", [
   z.object({ type: z.literal("create"), fields }),
-  target.extend({ type: z.literal("edit"), fields: updates }),
+  target.extend({
+    type: z.literal("edit"),
+    revision: z.int().optional(),
+    fields: updates,
+  }),
   target.extend({
     type: z.literal("move"),
     status: z.string(),
@@ -110,8 +114,10 @@ export const taskCommand = z.discriminatedUnion("type", [
 
 export type TaskCommand = z.input<typeof taskCommand>;
 
-export const detailSnapshot = projectSnapshot.pick({
-  tasks: true,
-  activity: true,
-  nextActivity: true,
-});
+export const detailSnapshot = projectSnapshot
+  .pick({
+    tasks: true,
+    activity: true,
+    nextActivity: true,
+  })
+  .extend({ revision: z.int().optional() });

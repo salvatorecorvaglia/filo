@@ -67,7 +67,7 @@ export function snapshot(
           ? activity[activityPageSize - 1].id
           : undefined,
     };
-    if (single) return page;
+    if (single) return { ...page, revision: project.revision };
     return {
       ...project,
       admin,

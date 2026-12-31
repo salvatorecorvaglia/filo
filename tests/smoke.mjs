@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { apiError, session } from "../packages/contracts/api.ts";
-import { projectSnapshot } from "../packages/contracts/tasks.ts";
+import {
+  detailSnapshot,
+  projectSnapshot,
+} from "../packages/contracts/tasks.ts";
 
 const origin = "http://localhost:3000";
 let cookie = "";
@@ -15,6 +18,7 @@ async function call(path, body, status = 200) {
   cookie = r.headers.get("set-cookie")?.split(";")[0] ?? cookie;
   if (!r.ok) apiError.parse(data);
   else if (!body && path === "session") session.parse(data);
+  else if (!body && path.includes("detail=1")) detailSnapshot.parse(data);
   else if (!body && /^projects\/[^/?]+(?:\?.*)?$/.test(path))
     projectSnapshot.parse(data);
   return data;
@@ -155,7 +159,39 @@ await call(
 );
 await call(planning, { type: "start", sprint: first.id });
 await call(planning, { type: "start", sprint: next.id }, 409);
-await call(planning, { type: "limits", doing: 1, review: 1 });
+const limits = {
+  type: "limits",
+  revision: (await call(path)).revision,
+  doing: 1,
+  review: 1,
+};
+await call(planning, limits);
+assert.equal(
+  (
+    await call(
+      path,
+      {
+        type: "edit",
+        num: 3,
+        version: 2,
+        revision: limits.revision,
+        fields: { title: "Stale" },
+      },
+      409,
+    )
+  ).id,
+  "settingsChangedReload",
+);
+assert.equal(
+  (await call(`${path}?view=board&compact=1&task=3&detail=1`)).revision,
+  limits.revision + 1,
+);
+assert.equal(
+  (await call(planning, { ...limits, doing: 5 }, 409)).id,
+  "settingsChangedReload",
+);
+assert.equal((await call(path)).doing, 1);
+await call(planning, { type: "limits", doing: 5, review: 1 }, 400);
 const progress = {
   type: "move",
   status: "In progress",

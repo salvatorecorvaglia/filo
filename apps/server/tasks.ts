@@ -21,6 +21,12 @@ export function mutateTask(
       ProjectRow[]
     >`select id,counter,revision,settings,doing,review from projects where id=${id} for update`;
     if (!project) fail(404, "projectNotFound");
+    if (
+      command.type === "edit" &&
+      command.revision !== undefined &&
+      command.revision !== project.revision
+    )
+      fail(409, "settingsChangedReload");
     const num = command.type === "create" ? project.counter + 1 : command.num;
     const old =
       command.type === "create" ? undefined : await workflowTask(tx, id, num);

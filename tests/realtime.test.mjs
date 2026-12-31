@@ -41,6 +41,7 @@ test("backpressure closes only the slow subscriber and releases its heartbeat", 
       send: (msg) => messages.push(msg),
       ping: () => {},
       terminate() {
+        this.readyState = 3;
         this.emit("close", 1006);
       },
     });
@@ -60,6 +61,11 @@ test("backpressure closes only the slow subscriber and releases its heartbeat", 
   assert.deepEqual(slow.messages, ["refresh"]);
   assert.deepEqual(fast.messages, ["refresh", "refresh", "refresh"]);
   t.mock.timers.tick(30000);
+  assert.equal(checks, 1);
+  // The first access promise has not resumed. A second tick must not
+  // terminate the connection before its ping has even been sent.
+  t.mock.timers.tick(30000);
+  assert.equal(fast.socket.readyState, 1);
   assert.equal(checks, 1);
   fast.socket.terminate();
   notify("project");

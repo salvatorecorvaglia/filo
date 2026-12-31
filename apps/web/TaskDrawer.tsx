@@ -57,7 +57,10 @@ export function TaskDrawer({
   busy: boolean;
 }) {
   const { t, i18n } = useTranslation();
-  const config = data.settings;
+  const [base, setBase] = useState(data);
+  const stale = !!draft.num && base.revision !== data.revision;
+  const editor = stale ? base : data;
+  const config = editor.settings;
   const options = useMemo(
     () =>
       [
@@ -102,6 +105,24 @@ export function TaskDrawer({
       onDismiss={() => edit(undefined)}
     >
       {syncAlert}
+      {stale && (
+        <div role="alert">
+          {t("errors.server.settingsChangedReload")}{" "}
+          <button
+            type="button"
+            disabled={busy || !latest}
+            onClick={() => {
+              if (!latest || !canDiscard(dirty)) return;
+              setBase(data);
+              edit(latest);
+              markDirty(false);
+              warn("");
+            }}
+          >
+            {t("customize.resetDraft")}
+          </button>
+        </div>
+      )}
       {alert}
       {created > 0 && (
         <p role="status">{t("ui.created", { count: created })}</p>
@@ -127,10 +148,10 @@ export function TaskDrawer({
         }}
         aria-busy={waiting && !syncError}
         onChange={() => markDirty(true)}
-        key={`${draft.num}-${draft.version}-${created}`}
+        key={`${draft.num ? editor.revision : 0}-${draft.num}-${draft.version}-${created}`}
         onSubmit={async (e) => {
           e.preventDefault();
-          if (waiting) return;
+          if (waiting || stale) return;
           if (comment && !window.confirm(t("drawer.discardComment"))) return;
           const form = new FormData(e.currentTarget);
           const another = form.has("another");
@@ -187,6 +208,7 @@ export function TaskDrawer({
               await send({
                 type: "edit",
                 fields: patch,
+                revision: editor.revision,
                 num: draft.num,
                 version: draft.version,
               })
@@ -202,7 +224,7 @@ export function TaskDrawer({
           }
         }}
       >
-        <fieldset disabled={viewer || busy || waiting}>
+        <fieldset disabled={viewer || busy || waiting || stale}>
           <label>
             {t("drawer.title")}
             <input
@@ -270,13 +292,13 @@ export function TaskDrawer({
                 />
               </label>
             </div>
-            <ExtraFields data={data} task={draft} />
+            <ExtraFields data={editor} task={draft} />
             <div className="pair">
               <label>
                 {t("drawer.assignee")}
                 <select name="assignee" defaultValue={draft.assignee ?? ""}>
                   <option value="">{t("drawer.unassigned")}</option>
-                  {data.people.map((p) => (
+                  {editor.people.map((p) => (
                     <option key={p.id} value={p.id}>
                       {p.name}
                     </option>
@@ -346,7 +368,7 @@ export function TaskDrawer({
           )}
         </fieldset>
       </form>
-      {latest && latest.version !== draft.version && (
+      {!stale && latest && latest.version !== draft.version && (
         <button
           type="button"
           onClick={() => {

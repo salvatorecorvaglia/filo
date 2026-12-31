@@ -7,6 +7,9 @@ const en = {
   errors: {
     unexpectedData:
       "The server returned incomplete or unexpected data. Please refresh.",
+    readTimeout: "Request timed out. Try refreshing.",
+    writeTimeout:
+      "Request timed out. Refresh to check whether the change was saved before retrying.",
     unexpectedResponse: "Unexpected response from the server.",
     requestFailed: "Request failed",
     server: {

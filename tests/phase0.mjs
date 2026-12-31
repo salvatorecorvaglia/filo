@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 import { after, before, test } from "node:test";
 import { chromium } from "playwright";
 import { validateValues } from "../apps/server/customize.ts";
-import { boardPage, fixture } from "./fixture.mjs";
+import { boardPage, fixture, serveAsset } from "./fixture.mjs";
 
 let browser;
 before(async () => {
@@ -154,4 +154,97 @@ test("board remains usable without browser storage", async (t) => {
   await page.locator("aside .theme").click();
   await page.locator(".projectPicker select").selectOption("B");
   await page.getByRole("heading", { name: "Project B" }).waitFor();
+});
+
+test("remote settings preserve task and WIP drafts until explicit reset", async (t) => {
+  const { data } = fixture();
+  const page = await board(t, data);
+  const focus = () =>
+    page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.locator(".details").click();
+  const title = page.locator("dialog input[name=title]");
+  await title.fill("Local change");
+  data.revision++;
+  await focus();
+  const reset = page.getByText("Reset draft", { exact: true });
+  await reset.waitFor();
+  assert.equal(await title.inputValue(), "Local change");
+  assert.ok(await title.isDisabled());
+  page.once("dialog", (d) => d.accept());
+  await reset.click();
+  assert.equal(await title.inputValue(), "Initial");
+  await page.keyboard.press("Escape");
+  await page
+    .locator("aside nav")
+    .getByRole("button", { name: "Planning", exact: true })
+    .click();
+  await page.getByText("WIP limits", { exact: true }).click();
+  const limit = page.locator("input[name=doing]");
+  await limit.fill("7");
+  data.doing = 4;
+  data.revision++;
+  await focus();
+  await reset.waitFor();
+  assert.equal(await limit.inputValue(), "7");
+  assert.ok(await page.getByText("Save limits").isDisabled());
+  await reset.click();
+  assert.equal(await limit.inputValue(), "4");
+});
+test("retry after a committed create only repeats the read", async (t) => {
+  const page = await board(t, fixture().data);
+  let writes = 0,
+    failed = false;
+  await page.route("**/projects/A*", (r) => {
+    if (r.request().method() === "POST") {
+      writes++;
+      failed = true;
+      return r.fulfill({ json: { num: 2 } });
+    }
+    if (failed)
+      return r.fulfill({ status: 503, json: { message: "Unavailable" } });
+    return r.fallback();
+  });
+  await page.locator("#create-task").click();
+  await page.locator("dialog input[name=title]").fill("Saved");
+  await page.locator("dialog button[type=submit]").click();
+  const retry = page.getByText("Retry refresh");
+  await retry.waitFor();
+  assert.match(await page.getByRole("alert").innerText(), /Saved/);
+  failed = false;
+  await retry.click();
+  await retry.waitFor({ state: "detached" });
+  assert.equal(writes, 1);
+});
+test("logout refreshes another tab sharing the session", async (t) => {
+  const context = await browser.newContext({ locale: "en-US" });
+  t.after(() => context.close());
+  await context.addInitScript(() => localStorage.setItem("language", "en"));
+  const page = await context.newPage();
+  const other = await context.newPage();
+  other.setDefaultTimeout(5000);
+  let signedIn = true;
+  const { data, session } = fixture();
+  await context.routeWebSocket("**/*", () => {});
+  await context.route("**/*", (r) => {
+    const path = new URL(r.request().url()).pathname;
+    if (path === "/" || path.startsWith("/assets/")) return serveAsset(r, path);
+    if (path.endsWith("/logout")) {
+      signedIn = false;
+      return r.fulfill({ json: {} });
+    }
+    return r.fulfill({
+      json: path.endsWith("/session")
+        ? signedIn
+          ? session
+          : { setup: false }
+        : data,
+    });
+  });
+  await page.goto("http://filo.test");
+  await page.locator(".details").waitFor();
+  await other.goto("http://filo.test");
+  await other.locator(".details").waitFor();
+  await page.locator(".userChip").click();
+  await page.getByText("Sign out", { exact: true }).click();
+  await other.locator("input[name=password]").waitFor();
 });

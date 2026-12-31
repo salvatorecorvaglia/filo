@@ -55,7 +55,8 @@ export async function registerRealtime(
         }
         socket.send("refresh");
       };
-      let alive = true;
+      let alive = true,
+        checking = false;
       socket.on("pong", () => {
         alive = true;
       });
@@ -64,6 +65,8 @@ export async function registerRealtime(
       group.add(send);
       req.log.debug({ connections: group.size }, "Board connection opened");
       const timer = setInterval(async () => {
+        if (checking || socket.readyState !== 1) return;
+        checking = true;
         try {
           if (!alive) {
             socket.terminate();
@@ -74,6 +77,8 @@ export async function registerRealtime(
           if (socket.readyState === 1) socket.ping();
         } catch {
           socket.close();
+        } finally {
+          checking = false;
         }
       }, 30000);
       socket.once("close", (code) => {

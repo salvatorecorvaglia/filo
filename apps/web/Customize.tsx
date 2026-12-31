@@ -33,7 +33,7 @@ export function Customize({
   onDirtyChange: (value: boolean) => void;
   data: Snapshot;
   path: string;
-  refresh: () => Promise<void>;
+  refresh: () => Promise<boolean>;
 }) {
   const { t: tr } = useTranslation();
   const [dragged, drag] = useState<number>();
@@ -99,9 +99,9 @@ export function Customize({
         settings: draft,
         migrate,
       } satisfies SettingsCommand);
-      await refresh();
+      const refreshed = await refresh();
       mark(true);
-      note(tr("customize.saved"));
+      if (refreshed) note(tr("customize.saved"));
     } catch (e) {
       note(errorMessage(e));
     } finally {

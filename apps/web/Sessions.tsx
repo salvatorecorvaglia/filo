@@ -6,7 +6,7 @@ import {
   sessionChanged,
   sessions as sessionList,
 } from "../../packages/contracts/api.ts";
-import { api, errorMessage } from "./api.ts";
+import { api, errorMessage, notifySessionChange } from "./api.ts";
 import { localeFor } from "./labels.ts";
 
 export function Sessions() {
@@ -22,6 +22,7 @@ export function Sessions() {
         command &&
         sessionChanged.parse(await api("sessions", command)).logout
       ) {
+        notifySessionChange();
         location.reload();
         return;
       }
