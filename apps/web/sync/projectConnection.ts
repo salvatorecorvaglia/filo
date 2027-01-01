@@ -52,8 +52,16 @@ export function subscribeToProject(
         failures = 0;
       }, 10000);
     };
-    // The server sends a refresh on every connection, including reconnects.
-    client.onmessage = () => {
+    // Older servers send "refresh" as their handshake. A late handshake
+    // after HTTP fallback must reconcile any changes before subscription.
+    let subscribed = false;
+    client.onmessage = (event) => {
+      if (event?.data === "catalog") {
+        window.dispatchEvent(new Event("filo-catalog"));
+        return;
+      }
+      if (event?.data === "ready" && subscribed) return;
+      subscribed = true;
       if (initial) {
         clearTimeout(initial);
         initial = 0;
@@ -86,7 +94,7 @@ export function subscribeToProject(
   let initial = window.setTimeout(() => {
     initial = 0;
     void refresh();
-  }, 12);
+  }, 150);
   start();
   window.addEventListener("focus", refresh);
   window.addEventListener("online", online);

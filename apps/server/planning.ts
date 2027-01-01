@@ -1,5 +1,5 @@
 import type postgres from "postgres";
-import { planningCommand } from "../../packages/contracts/api.ts";
+import type { PlanningCommand } from "../../packages/contracts/api.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
 import type { ProjectRow } from "./projectQueries.ts";
@@ -18,10 +18,10 @@ export async function plan(
   tx: Tx,
   project: ProjectRow,
   actor: string,
-  input: unknown,
+  a: PlanningCommand,
 ) {
   const id = project.id;
-  const a = planningCommand.parse(input);
+
   if (a.type === "limits") {
     if (a.revision !== project.revision) fail(409, "settingsChangedReload");
     await tx`update projects set revision=revision+1,doing=${a.doing},review=${a.review} where id=${id}`;

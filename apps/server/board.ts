@@ -1,9 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import {
+  acknowledged,
   burnQuery,
   membership,
   newProject,
+  planningCommand,
 } from "../../packages/contracts/api.ts";
 import {
   type Authorization,
@@ -19,6 +21,7 @@ import { registerManagement } from "./manage.ts";
 import { plan } from "./planning.ts";
 import type { ProjectRow } from "./projectQueries.ts";
 import { registerRealtime } from "./realtime.ts";
+import { receipt } from "./receipts.ts";
 import { audit } from "./security.ts";
 import { snapshot } from "./snapshot.ts";
 import { mutateTask } from "./tasks.ts";
@@ -76,6 +79,7 @@ export async function registerBoard(
         await tx`insert into memberships values(${account.id},${id},${role}) on conflict do nothing returning account`;
       if (!result.length) fail(409, "alreadyMember");
       await audit(tx, user.id, `member.${role}`, id, account.id);
+      await tx`select pg_notify('filo_board',${`access:${account.id}`})`;
       await tx`select pg_notify('filo_board',${id})`;
     });
     return { ok: true };
@@ -97,13 +101,34 @@ export async function registerBoard(
         await checkWriter(tx, id, user, true);
         if (endpoint === "settings")
           await customize(tx, id, user.id, project, req.body);
-        else await plan(tx, project, user.id, req.body);
+        else {
+          const command = planningCommand.parse(req.body);
+          const operation =
+            command.type === "plan"
+              ? await receipt(
+                  tx,
+                  id,
+                  user.id,
+                  req.headers["idempotency-key"],
+                  command,
+                  acknowledged,
+                )
+              : undefined;
+          if (operation?.result) return operation.result;
+          await plan(tx, project, user.id, command);
+          await operation?.save({ ok: true });
+        }
 
         await tx`select pg_notify('filo_board',${id})`;
         return { ok: true };
       });
     });
   app.post(route, async (req) =>
-    mutateTask(db, await access(req.params, req.cookies.sid, true), req.body),
+    mutateTask(
+      db,
+      await access(req.params, req.cookies.sid, true),
+      req.body,
+      req.headers["idempotency-key"],
+    ),
   );
 }

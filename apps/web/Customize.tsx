@@ -1,7 +1,10 @@
 import { ArrowDown, ArrowUp, GripVertical, Plus } from "lucide-react";
 import { type ReactNode, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import type { SettingsCommand } from "../../packages/contracts/api.ts";
+import {
+  acknowledged,
+  type SettingsCommand,
+} from "../../packages/contracts/api.ts";
 import { type Config, core } from "../../packages/contracts/config.ts";
 import type { Snapshot } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage } from "./api.ts";
@@ -60,14 +63,14 @@ export function Customize({
     mark(false);
   }
   useEffect(() => {
-    if (saved && base.revision !== data.revision) {
+    if (!dirty && base.revision !== data.revision) {
       reset(data);
       set(data.settings);
       map({});
       mark(false);
     }
-  }, [saved, data, base]);
-  const stale = base.revision !== data.revision && !saved;
+  }, [dirty, data, base]);
+  const stale = base.revision !== data.revision && dirty;
   function reload() {
     if (!canDiscard(dirty)) return;
     reset(data);
@@ -94,11 +97,13 @@ export function Customize({
     wait(true);
     note("");
     try {
-      await api(`${path}/settings`, {
-        revision: base.revision,
-        settings: draft,
-        migrate,
-      } satisfies SettingsCommand);
+      acknowledged.parse(
+        await api(`${path}/settings`, {
+          revision: base.revision,
+          settings: draft,
+          migrate,
+        } satisfies SettingsCommand),
+      );
       const refreshed = await refresh();
       mark(true);
       if (refreshed) note(tr("customize.saved"));

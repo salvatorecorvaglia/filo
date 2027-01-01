@@ -8,6 +8,7 @@ export function useTaskWorkspace(
   path: string,
   page: string,
   role: string,
+  user: string,
   archives = false,
   descriptions = false,
 ) {
@@ -18,6 +19,7 @@ export function useTaskWorkspace(
   const snapshot = useProjectSnapshot(
     path,
     page,
+    user,
     draft?.num,
     archives,
     descriptions,

@@ -156,8 +156,11 @@ test("connection cleanup cancels scheduled fetches and detaches listeners", (t) 
     () => {},
   );
   socket.onopen();
-  socket.onmessage();
-  t.mock.timers.tick(20);
+  t.mock.timers.tick(55);
+  assert.equal(reads, 0);
+  socket.onmessage({ data: "ready" });
+  socket.onmessage({ data: "ready" });
+  t.mock.timers.tick(250);
   assert.equal(reads, 1);
   socket.onmessage();
   socket.onmessage();

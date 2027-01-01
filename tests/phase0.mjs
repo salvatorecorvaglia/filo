@@ -469,3 +469,67 @@ test("session actions describe the device, support older sessions and refresh af
     ),
   );
 });
+
+test("lost creation response reuses the key only until success", async (t) => {
+  const page = await board(t, fixture().data);
+  const keys = [];
+  await page.route("**/projects/A", (route) => {
+    const request = route.request();
+    keys.push(request.headers()["idempotency-key"]);
+    if (keys.length === 1) return route.abort("failed");
+    return route.fulfill({ json: { num: 2 } });
+  });
+  const open = async () => {
+    await page.locator("#create-task").click();
+    await page.locator("dialog input[name=title]").fill("Retry me");
+  };
+  const save = page.locator("dialog button[type=submit]");
+  await open();
+  await save.click();
+  await page.locator("dialog [role=alert]").waitFor();
+  await save.click();
+  await save.waitFor({ state: "detached" });
+  await open();
+  await save.click();
+  await save.waitFor({ state: "detached" });
+  assert.equal(keys.length, 3);
+  assert.match(keys[0], /^[a-f0-9-]{36}$/);
+  assert.equal(keys[0], keys[1]);
+  assert.notEqual(keys[1], keys[2]);
+});
+
+test("focus refresh keeps the current project and draft when membership grows", async (t) => {
+  const { session, data } = fixture();
+  const page = await board(t, data, session);
+  await page.locator(".details").click();
+  const title = page.locator("dialog input[name=title]");
+  await title.fill("Unsent draft");
+  session.projects.unshift({ id: "C", name: "Additional", role: "Viewer" });
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page
+    .locator('select[aria-label="Current project"] option[value=C]')
+    .waitFor({ state: "attached" });
+  assert.equal(await page.getByLabel("Current project").inputValue(), "A");
+  assert.equal(await title.inputValue(), "Unsent draft");
+});
+test("clean settings adopt remote updates and dirty settings retain the local draft", async (t) => {
+  const { data } = fixture();
+  const page = await board(t, data);
+  await page.getByRole("button", { name: "Customize", exact: true }).click();
+  const input = page.locator(".custom [aria-label=Name]").first();
+  await input.waitFor();
+  async function update(name) {
+    data.settings.columns[0].name = name;
+    data.revision++;
+    await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  }
+  await update("Remote");
+  await page.waitForFunction(
+    () =>
+      document.querySelector(".custom [aria-label=Name]").value === "Remote",
+  );
+  await input.fill("Local");
+  await update("Newer");
+  await page.locator(".custom [role=alert]").waitFor();
+  assert.equal(await input.inputValue(), "Local");
+});

@@ -1,5 +1,7 @@
 // The message remains available to v1 clients that do not localize by ID.
 export const messages = {
+  operationConflict:
+    "This operation is already associated with a different request.",
   planningLeadRequired: "Project lead required",
   emailTaken: "This email is already registered.",
   projectNameTaken: "This project name is already in use.",

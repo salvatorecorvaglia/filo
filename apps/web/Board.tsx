@@ -73,6 +73,7 @@ export function Board({
     path,
     page,
     project.role,
+    user,
     archive || page === "Customize",
     !!query,
   );

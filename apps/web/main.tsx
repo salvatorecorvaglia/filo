@@ -7,7 +7,13 @@ import {
   type Session,
   session as sessionSchema,
 } from "../../packages/contracts/api.ts";
-import { api, errorMessage, notifySessionChange } from "./api.ts";
+import {
+  api,
+  errorMessage,
+  invalidate,
+  notifySessionChange,
+  sessionBlocked,
+} from "./api.ts";
 import { canDiscard } from "./Dialog.tsx";
 import { avatarInitials } from "./labels.ts";
 import { local, rememberProject, tabStore } from "./storage.ts";
@@ -94,8 +100,56 @@ function App() {
     session?.projects?.find((p: { id: string }) => p.id === preferredProject) ??
     session?.projects?.[0];
   useEffect(() => {
-    if (project) tabStore.setItem("project", project.id);
+    if (project) {
+      tabStore.setItem("project", project.id);
+      selectProject(project.id);
+    }
   }, [project]);
+  useEffect(() => {
+    if (!session?.user) return;
+    let active: AbortController | undefined;
+    const refresh = async () => {
+      if (sessionBlocked()) return;
+      active?.abort();
+      const request = new AbortController();
+      active = request;
+      try {
+        const next = sessionSchema.parse(
+          await api("session", undefined, request.signal),
+        );
+        if (request.signal.aborted || sessionBlocked()) return;
+        if (
+          !next.user ||
+          next.user.id !== session.user?.id ||
+          next.user.role !== session.user.role ||
+          (project &&
+            !next.projects.some(
+              (p) => p.id === project.id && p.role === project.role,
+            ))
+        ) {
+          invalidate();
+          return;
+        }
+        if (!Board && next.projects.length) {
+          const module = await import("./Board.tsx");
+          if (request.signal.aborted || sessionBlocked()) return;
+          loadBoard(() => module.Board);
+        }
+        set(next);
+      } catch {
+        // Keep the current workspace during transient network failures.
+      }
+    };
+    window.addEventListener("focus", refresh);
+    window.addEventListener("filo-catalog", refresh);
+    const timer = !project ? window.setInterval(refresh, 30000) : undefined;
+    return () => {
+      active?.abort();
+      clearInterval(timer);
+      window.removeEventListener("focus", refresh);
+      window.removeEventListener("filo-catalog", refresh);
+    };
+  }, [session, project, Board]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (
@@ -141,12 +195,10 @@ function App() {
     warn("");
 
     try {
-      const result = authResponse.parse(await api(action, data));
-      if (!result.link) {
-        if (action !== "auth/logout") history.replaceState(null, "", "/");
-        notifySessionChange();
-        location.reload();
-      }
+      authResponse.parse(await api(action, data));
+      if (action !== "auth/logout") history.replaceState(null, "", "/");
+      notifySessionChange();
+      location.reload();
     } catch (e) {
       warn(errorMessage(e));
     } finally {

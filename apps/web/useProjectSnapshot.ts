@@ -11,6 +11,7 @@ import {
   type Snapshot,
 } from "../../packages/contracts/tasks.ts";
 import { api, errorMessage, invalidate } from "./api.ts";
+import i18n from "./i18n.ts";
 import {
   type Connection,
   subscribeToProject,
@@ -29,6 +30,7 @@ type Flight = {
 export function useProjectSnapshot(
   path: string,
   page: string,
+  user: string,
   taskNum?: number,
   archives = false,
   descriptions = false,
@@ -92,24 +94,20 @@ export function useProjectSnapshot(
           AbortSignal.any([controller.signal, AbortSignal.timeout(15000)]),
         );
         if (controller.signal.aborted) return false;
-        if (
-          expectedRole &&
-          snapshot &&
-          typeof snapshot === "object" &&
-          "projectRole" in snapshot &&
-          snapshot.projectRole !== expectedRole
-        ) {
+        function changed(role?: string) {
+          if (!expectedRole || !role || role === expectedRole) return false;
           invalidate();
-          return false;
+          return true;
         }
         if (task) {
           const detail = detailSnapshot.parse(snapshot);
+          if (changed(detail.projectRole)) return false;
           if (
             !detail.tasks.some(
               (t) => t.num === task && t.description !== undefined,
             )
           )
-            throw Error("Task not found");
+            throw Error(i18n.t("errors.server.taskNotFound"));
           if (
             detail.revision !== undefined &&
             detail.revision !== revision.current
@@ -121,12 +119,14 @@ export function useProjectSnapshot(
               await api(`${path}?${params}`, undefined, controller.signal),
             );
             if (controller.signal.aborted) return false;
+            if (changed(full.projectRole)) return false;
             revision.current = full.revision;
             setData(full);
             setLoadedOptions(requestedOptions);
           } else setData((current) => mergeDetail(current, detail));
         } else {
           const full = compactSnapshot.parse(snapshot);
+          if (changed(full.projectRole)) return false;
           revision.current = full.revision;
           setData(full);
           setLoadedOptions(requestedOptions);
@@ -204,6 +204,7 @@ export function useProjectSnapshot(
   }
   const { busy, error, warn, send, sendPlanning } = useProjectMutations(
     path,
+    user,
     afterSave,
     refresh,
   );

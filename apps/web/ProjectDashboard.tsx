@@ -22,6 +22,7 @@ export function ProjectDashboard({
     `projects/${project}`,
     "Board",
     role,
+    user,
   );
   if (!data) return syncAlert || <p role="status">{t("auth.opening")}</p>;
   const open = data.tasks.filter((task) => !task.complete && !task.archived);

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { chromium } from "playwright";
-import { fixture, serveAsset } from "./fixture.mjs";
+import { fixture, mutationResponse, serveAsset } from "./fixture.mjs";
 
 const b = await chromium.launch();
 try {
@@ -18,7 +18,7 @@ try {
     if (u.hostname !== "filo.test") return route.abort();
     if (p === "/" || p.startsWith("/assets/")) return serveAsset(route, p);
     if (r.method() === "POST") {
-      return route.fulfill({ json: { ok: true } });
+      return route.fulfill({ json: mutationResponse(r) });
     }
     if (u.search.includes("task=") && failDetail)
       return route.fulfill({

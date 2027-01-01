@@ -58,8 +58,8 @@ test("backpressure closes only the slow subscriber and releases its heartbeat", 
   notify("project");
   slow.socket.bufferedAmount = 0;
   notify("project");
-  assert.deepEqual(slow.messages, ["refresh"]);
-  assert.deepEqual(fast.messages, ["refresh", "refresh", "refresh"]);
+  assert.deepEqual(slow.messages, ["ready"]);
+  assert.deepEqual(fast.messages, ["ready", "refresh", "refresh"]);
   t.mock.timers.tick(30000);
   assert.equal(checks, 1);
   // The first access promise has not resumed. A second tick must not
@@ -130,7 +130,7 @@ test("access notification rechecks only affected sockets and cleans up", async (
   checked.length = 0;
   revoked = true;
   notify("access:a");
-  await Promise.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
   assert.deepEqual(checked, ["expired", "valid"]);
   assert.deepEqual(closed, [["expired", 4001]]);
   checked.length = 0;

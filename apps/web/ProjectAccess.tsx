@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import {
   type AccessChange,
   type AccessList,
+  acknowledged,
   projectAccessList,
   projectRole,
 } from "../../packages/contracts/api.ts";
@@ -27,7 +28,7 @@ export function ProjectAccess({
     setError("");
     try {
       if (change) {
-        await api(path, change);
+        acknowledged.parse(await api(path, change));
         if (change.action === "revoke") onRevoke();
         setData(undefined);
       }

@@ -102,13 +102,14 @@ export async function api(
   path: string,
   data?: object,
   signal?: AbortSignal,
+  operation?: string,
 ): Promise<unknown> {
   if (invalidated) throw Error(i18n.t("errors.server.signInAgain"));
   const timeout = AbortSignal.timeout(data ? 30000 : 15000);
   const bounded = signal ? AbortSignal.any([signal, timeout]) : timeout;
   try {
     const started = generation;
-    const result = await request(path, data, bounded);
+    const result = await request(path, data, bounded, operation);
     if (started !== generation)
       throw Error(i18n.t("errors.server.signInAgain"));
     return result;
@@ -122,6 +123,7 @@ async function request(
   path: string,
   data: object | undefined,
   signal: AbortSignal,
+  operation?: string,
 ) {
   const response = await fetch(
     `/api/v1/${path}`,
@@ -129,7 +131,10 @@ async function request(
       ? {
           method: "POST",
           signal,
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(operation ? { "Idempotency-Key": operation } : {}),
+          },
           body: JSON.stringify(data),
         }
       : { signal },
@@ -152,34 +157,35 @@ async function request(
       "INVALID_RESPONSE",
     );
   }
-  if (!response.ok) {
-    const parsed = apiError.safeParse(result);
-    if (
-      parsed.success &&
-      parsed.data.id &&
-      Object.hasOwn(messages, parsed.data.id)
-    ) {
-      const { id, params, code } = parsed.data;
-      const name =
-        id === "wipLimit" && params
-          ? stageLabel({ id: params.name, name: params.name }, i18n.t)
-          : params?.name;
-      throw new ApiError(
-        response.status,
-        i18n.t(`errors.server.${id}`, { ...params, name }),
-        code,
-      );
-    }
-    const details = result && typeof result === "object" ? result : {};
-    const message =
-      "message" in details && typeof details.message === "string"
-        ? translateServerError(details.message)
-        : i18n.t("errors.requestFailed");
-    const code =
-      "code" in details && typeof details.code === "string"
-        ? details.code
-        : "REQUEST_ERROR";
-    throw new ApiError(response.status, message, code);
-  }
+  if (!response.ok) throw responseError(response.status, result);
   return result;
+}
+function responseError(status: number, result: unknown) {
+  const parsed = apiError.safeParse(result);
+  if (
+    parsed.success &&
+    parsed.data.id &&
+    Object.hasOwn(messages, parsed.data.id)
+  ) {
+    const { id, params, code } = parsed.data;
+    const name =
+      id === "wipLimit" && params
+        ? stageLabel({ id: params.name, name: params.name }, i18n.t)
+        : params?.name;
+    return new ApiError(
+      status,
+      i18n.t(`errors.server.${id}`, { ...params, name }),
+      code,
+    );
+  }
+  const details = result && typeof result === "object" ? result : {};
+  const message =
+    "message" in details && typeof details.message === "string"
+      ? translateServerError(details.message)
+      : i18n.t("errors.requestFailed");
+  const code =
+    "code" in details && typeof details.code === "string"
+      ? details.code
+      : "REQUEST_ERROR";
+  return new ApiError(status, message, code);
 }

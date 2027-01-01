@@ -2,7 +2,8 @@ import { Check, Columns3, LockKeyhole, UserPlus } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
-  authResponse,
+  acknowledged,
+  invitationCreated,
   projectCreated,
   type Session,
 } from "../../packages/contracts/api.ts";
@@ -34,9 +35,11 @@ function MemberForm({
         confirmAdded(false);
         warn("");
         try {
-          await api(
-            `projects/${project.id}/members`,
-            Object.fromEntries(new FormData(e.currentTarget)),
+          acknowledged.parse(
+            await api(
+              `projects/${project.id}/members`,
+              Object.fromEntries(new FormData(e.currentTarget)),
+            ),
           );
           confirmAdded(true);
           changed();
@@ -107,13 +110,11 @@ function InviteForm({
         share(undefined);
         warn("");
         try {
-          const result = authResponse.parse(
+          const result = invitationCreated.parse(
             await api("invites", { project: project.id, role }),
           );
-          if (result.link) {
-            share({ link: result.link, role, project: project.name });
-            changed();
-          } else warn(t("errors.unexpectedResponse"));
+          share({ link: result.link, role, project: project.name });
+          changed();
         } catch (err) {
           warn(errorMessage(err));
         } finally {

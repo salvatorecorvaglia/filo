@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { calendarDate, positiveId } from "./api.ts";
+import { calendarDate, positiveId, projectRole } from "./api.ts";
 import { priorities, schema } from "./config.ts";
 
 export { priorities };
@@ -48,6 +48,7 @@ const summaryTask = task.extend({ description: input.description.optional() });
 export type Task = z.infer<typeof summaryTask>;
 export const projectSnapshot = z.object({
   nextActivity: positiveId.optional(),
+  projectRole: projectRole.optional(),
   admin: z.boolean(),
   settings: schema,
   revision: z.int(),
@@ -119,6 +120,7 @@ export type TaskCommand = z.input<typeof taskCommand>;
 
 export const detailSnapshot = projectSnapshot
   .pick({
+    projectRole: true,
     tasks: true,
     activity: true,
     nextActivity: true,

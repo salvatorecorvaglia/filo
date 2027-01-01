@@ -62,6 +62,8 @@ const en = {
       invalidSprintDestination: "Invalid sprint destination.",
       onlyActiveSprintComplete: "Only the active sprint can be completed.",
       selectionChanged: "Selection changed. Reselect unfinished tasks.",
+      operationConflict:
+        "This operation is already associated with a different request.",
       planningLeadRequired: "Project lead required.",
       settingsChangedReload: "Settings changed. Reload the latest version.",
       uniqueNames: "Names and identifiers must be unique in each section.",

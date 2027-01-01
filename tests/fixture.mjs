@@ -54,14 +54,22 @@ export async function boardPage(browser, data, session, viewport) {
     timezoneId: "UTC",
   });
   await page.addInitScript(() => localStorage.setItem("language", "en"));
-  await page.routeWebSocket("**/*", () => {});
+  await page.routeWebSocket("**/*", (socket) => socket.send("ready"));
   await page.route("**/*", (route) => {
     const url = new URL(route.request().url());
     if (url.hostname !== "filo.test") return route.abort();
     const path = url.pathname;
     if (path === "/" || path.startsWith("/assets/"))
       return serveAsset(route, path);
+    if (route.request().method() === "POST")
+      return route.fulfill({ json: mutationResponse(route.request()) });
     return route.fulfill({ json: path.endsWith("/session") ? session : data });
   });
   return page;
+}
+
+export function mutationResponse(request) {
+  if (/^\/api\/v1\/projects\/[^/]+$/.test(new URL(request.url()).pathname))
+    return { num: request.postDataJSON().num ?? 2 };
+  return { ok: true };
 }

@@ -7,10 +7,15 @@ import {
 
 const origin = "http://localhost:3000";
 let cookie = "";
-async function call(path, body, status = 200) {
+async function call(path, body, status = 200, key) {
   const r = await fetch(`${origin}/api/v1/${path}`, {
     method: body ? "POST" : "GET",
-    headers: { cookie, origin, "Content-Type": "application/json" },
+    headers: {
+      cookie,
+      origin,
+      "Content-Type": "application/json",
+      ...(key ? { "Idempotency-Key": key } : {}),
+    },
     body: JSON.stringify(body),
   });
   const data = await r.json();
@@ -76,7 +81,23 @@ const message = () =>
   once(socket, "message", { signal: AbortSignal.timeout(4000) });
 await message();
 const notification = message();
-await call(path, create);
+const creationKey = crypto.randomUUID();
+const created = await Promise.all([
+  call(path, create, 200, creationKey),
+  call(path, create, 200, creationKey),
+]);
+assert.deepEqual(created, [{ num: 1 }, { num: 1 }]);
+assert.equal(
+  (
+    await call(
+      path,
+      { type: "create", fields: { title: "Different" } },
+      409,
+      creationKey,
+    )
+  ).id,
+  "operationConflict",
+);
 await notification;
 socket.close();
 await call(path, create);
@@ -127,9 +148,15 @@ await call(path, {
   version: 3,
   fields: { title: "Updated", due: "2027-01-03", archived: true },
 });
-await call(path, { type: "comment", num: 1, text: "Hello" });
+const commentKey = crypto.randomUUID();
+for (let i = 0; i < 2; i++)
+  await call(path, { type: "comment", num: 1, text: "Hello" }, 200, commentKey);
 const board = await call(path);
 assert.equal(board.activity[0].body, "Hello");
+assert.equal(
+  board.activity.filter((entry) => entry.kind === "comment").length,
+  1,
+);
 assert.equal(board.tasks.find((t) => t.num === 2).due, "2027-01-03");
 assert.equal(board.tasks.find((t) => t.num === 2).archived, true);
 cookie = viewerCookie;
@@ -155,7 +182,9 @@ await call(planning, sprint, 403);
 await call(`projects/${second.id}/planning`, sprint, 403);
 await call("auth/login", owner);
 await call(planning, { ...sprint, ends: "2026-01-01" }, 409);
-await call(planning, sprint);
+const planKey = crypto.randomUUID();
+for (let i = 0; i < 2; i++) await call(planning, sprint, 200, planKey);
+assert.equal((await call(path)).sprints.length, 1);
 await call(planning, { ...sprint, name: "Next" });
 const [first, next] = (await call(path)).sprints;
 await call(path, {

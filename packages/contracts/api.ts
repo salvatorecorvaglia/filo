@@ -104,7 +104,10 @@ export const session = z.union([
     org: z.undefined().optional(),
   }),
 ]);
-export const authResponse = z.object({ link: z.string().optional() });
+export const authResponse = z.strictObject({});
+export const invitationCreated = z.object({ link: z.url() });
+export const acknowledged = z.object({ ok: z.literal(true) });
+export const taskChanged = z.object({ num: positiveId });
 export const projectCreated = z.object({ id: z.uuid() });
 export const sessionChanged = z.object({ logout: z.boolean() });
 export type Session = z.infer<typeof session>;

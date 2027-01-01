@@ -52,7 +52,7 @@ export async function registerRealtime(
       const { id } = req.params as { id: string };
       const group = listeners.get(id) ?? new Set();
       listeners.set(id, group);
-      const send = () => {
+      const send = (message = "refresh") => {
         if (socket.readyState !== 1) return;
         if (socket.bufferedAmount >= 65536) {
           req.log.warn(
@@ -62,7 +62,7 @@ export async function registerRealtime(
           socket.terminate();
           return;
         }
-        socket.send("refresh");
+        socket.send(message);
       };
       let alive = true,
         checking = false;
@@ -73,9 +73,11 @@ export async function registerRealtime(
       socket.on("error", () => socket.terminate());
       const account = accounts.get(req);
       const recheck = () => {
-        void access(req.params, req.cookies.sid).catch(() =>
-          socket.close(4001, "Access changed"),
-        );
+        void access(req.params, req.cookies.sid)
+          .then(() => {
+            send("catalog");
+          })
+          .catch(() => socket.close(4001, "Access changed"));
       };
       if (account) {
         const clients = checks.get(account) ?? new Set();
@@ -115,7 +117,7 @@ export async function registerRealtime(
           "Board connection closed",
         );
       });
-      send();
+      send("ready");
     },
   );
 }

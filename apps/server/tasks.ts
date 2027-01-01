@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { taskChanged } from "../../packages/contracts/api.ts";
 import { taskCommand } from "../../packages/contracts/tasks.ts";
 import { checkSession, checkWriter, type ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
@@ -9,12 +10,14 @@ import {
   projectPeople,
   workflowTask,
 } from "./projectQueries.ts";
+import { receipt } from "./receipts.ts";
 import { positionTask } from "./taskOrder.ts";
 import { checkTransition } from "./workflow.ts";
 export function mutateTask(
   db: postgres.Sql,
   { id, user, sessionHash }: ProjectAccess,
   body: unknown,
+  key?: unknown,
 ) {
   const command = taskCommand.parse(body);
   return db.begin(async (tx) => {
@@ -24,6 +27,11 @@ export function mutateTask(
     if (!project) fail(404, "projectNotFound");
     await checkSession(tx, user, sessionHash);
     await checkWriter(tx, id, user);
+    const operation =
+      command.type === "create" || command.type === "comment"
+        ? await receipt(tx, id, user.id, key, command, taskChanged)
+        : undefined;
+    if (operation?.result) return operation.result;
     if (
       command.type === "edit" &&
       command.revision !== undefined &&
@@ -126,6 +134,7 @@ export function mutateTask(
     await tx`insert into activity(project,num,actor,kind,body) values(${id},${num},${user.id},${command.type},${body})`;
     await tx`select pg_notify('filo_board',${id})`;
     if (burnChanged) await recordBurn(tx, id);
+    await operation?.save({ num });
     return { num };
   });
 }

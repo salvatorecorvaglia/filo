@@ -11,6 +11,7 @@ export async function audit(
 }
 
 export async function cleanup(db: postgres.Sql) {
+  await db`delete from mutation_receipts where (project,actor,operation) in (select project,actor,operation from mutation_receipts where recorded<now()-interval '24 hours' order by recorded limit 5000)`;
   await db`delete from sessions where token in (select token from sessions where expires<=now() order by expires limit 500)`;
   await db`delete from invites where token in (select token from invites where expires<=now() order by expires limit 500)`;
 }
