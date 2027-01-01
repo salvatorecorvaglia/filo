@@ -62,6 +62,7 @@ const en = {
       invalidSprintDestination: "Invalid sprint destination.",
       onlyActiveSprintComplete: "Only the active sprint can be completed.",
       selectionChanged: "Selection changed. Reselect unfinished tasks.",
+      databaseBusy: "Database busy. Try again shortly.",
       operationConflict:
         "This operation is already associated with a different request.",
       planningLeadRequired: "Project lead required.",

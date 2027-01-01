@@ -23,7 +23,7 @@ import type { ProjectRow } from "./projectQueries.ts";
 import { registerRealtime } from "./realtime.ts";
 import { receipt } from "./receipts.ts";
 import { audit } from "./security.ts";
-import { snapshot } from "./snapshot.ts";
+import { projectActivity, snapshot } from "./snapshot.ts";
 import { mutateTask } from "./tasks.ts";
 
 export async function registerBoard(
@@ -46,6 +46,9 @@ export async function registerBoard(
         projectRole: context.role,
       };
     },
+  );
+  app.get(`${route}/activity`, async (req) =>
+    projectActivity(db, await access(req.params, req), req.query),
   );
   app.get(`${route}/burn`, async (req) => {
     const { id } = await access(req.params, req);

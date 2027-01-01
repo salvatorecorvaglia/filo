@@ -38,3 +38,13 @@ export function mergeDetail(
     nextActivity: detail.nextActivity,
   };
 }
+
+// Parsed snapshots are JSON data. Revisions alone can miss changes to comments or people.
+export function reuseSnapshot(
+  current: Snapshot | undefined,
+  incoming: Snapshot,
+) {
+  return current && JSON.stringify(current) === JSON.stringify(incoming)
+    ? current
+    : incoming;
+}

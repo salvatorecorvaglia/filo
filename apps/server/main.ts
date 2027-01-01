@@ -1,15 +1,32 @@
 import postgres from "postgres";
 import { buildApp } from "./app.ts";
+import { config } from "./config.ts";
 import { migrate, schemaCurrent } from "./migrations.ts";
 import { cleanup } from "./security.ts";
 
-const db = postgres();
-if (process.env.FILO_MIGRATED !== "1") await migrate(db);
+if (process.env.FILO_MIGRATED !== "1") {
+  const migrations = postgres({ max: 1 });
+  try {
+    await migrate(migrations);
+  } finally {
+    await migrations.end();
+  }
+}
+const db = postgres(config.database);
 if (!(await schemaCurrent(db))) throw Error("Database migration required");
 
 const app = await buildApp(db);
-const cleanupTimer = setInterval(() => {
-  void cleanup(db).catch(() => app.log.error("Session cleanup failed"));
+let cleaning = false;
+const cleanupTimer = setInterval(async () => {
+  if (cleaning) return;
+  cleaning = true;
+  try {
+    await cleanup(db);
+  } catch {
+    app.log.error("Session cleanup failed");
+  } finally {
+    cleaning = false;
+  }
 }, 600000).unref();
 app.addHook("preClose", async () => {
   clearInterval(cleanupTimer);

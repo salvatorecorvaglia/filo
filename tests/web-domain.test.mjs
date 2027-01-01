@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyFilters, selectTasks } from "../apps/web/board/filters.ts";
 import { subscribeToProject } from "../apps/web/sync/projectConnection.ts";
-import { mergeDetail, snapshotParams } from "../apps/web/sync/snapshotData.ts";
+import {
+  mergeDetail,
+  reuseSnapshot,
+  snapshotParams,
+} from "../apps/web/sync/snapshotData.ts";
 import { availableLabels } from "../apps/web/tasks/labels.ts";
 import { taskFormCommand } from "../apps/web/tasks/taskForm.ts";
 import { fixture } from "./fixture.mjs";
@@ -173,4 +177,13 @@ test("connection cleanup cancels scheduled fetches and detaches listeners", (t) 
   assert.equal(reads, 2);
   assert.equal(socket.closed, true);
   assert.equal(socket.onmessage, null);
+});
+
+test("unchanged snapshots retain identity but comment changes invalidate the board", () => {
+  const data = { tasks: [{ num: 1, comments: 0 }], revision: 1 };
+  const copy = structuredClone(data);
+  assert.equal(reuseSnapshot(undefined, data), data);
+  assert.equal(reuseSnapshot(data, copy), data);
+  copy.tasks[0].comments++;
+  assert.equal(reuseSnapshot(data, copy), copy);
 });

@@ -59,6 +59,13 @@ export function registerErrors(app: FastifyInstance) {
       message?: string;
       name?: string;
     };
+    if (failure.code === "55P03" || failure.code === "57014") {
+      return res.code(503).send({
+        code: "DATABASE_BUSY",
+        id: "databaseBusy",
+        message: messages.databaseBusy,
+      });
+    }
     if (failure.code === "23505") {
       const id =
         conflicts.get(failure.constraint_name ?? "") ?? "alreadyRegistered";

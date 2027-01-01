@@ -67,6 +67,7 @@ const it = {
       onlyActiveSprintComplete: "Puoi completare solo lo sprint attivo.",
       selectionChanged:
         "La selezione è cambiata. Riseleziona le attività non completate.",
+      databaseBusy: "Database occupato. Riprova tra poco.",
       operationConflict:
         "Questa operazione è già associata a una richiesta diversa.",
       planningLeadRequired: "Accesso responsabile di progetto richiesto.",

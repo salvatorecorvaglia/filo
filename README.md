@@ -54,23 +54,3 @@ Distributed under the MIT License. See [LICENSE](LICENSE) for more information.
 ## Author ✍️
 
 [Salvatore Corvaglia](https://github.com/salvatorecorvaglia)
-
-## HTTPS reverse proxy
-
-For a host-based Caddy deployment, replace the example hostname in
-[deploy/Caddyfile](deploy/Caddyfile) and set `PUBLIC_URL` to the same external
-HTTPS origin, for example `https://board.example.org`. Keep the app bound to
-loopback. Match the upstream port in Caddy to `PORT`. The external origin
-controls cookie security, invitation links and HTTP and WebSocket origin checks.
-
-Leave `TRUSTED_PROXIES` empty for direct access. Behind a proxy, check the
-incoming request's `remoteAddress` in the app logs before enabling forwarded
-client addresses. Docker may present a bridge gateway instead of loopback.
-Trust only verified proxy hops that overwrite untrusted forwarding headers.
-For example, use `TRUSTED_PROXIES=127.0.0.1,::1` only when those are the actual
-proxy peers and direct clients cannot reach the upstream through them.
-Leaving it empty behind a proxy shares IP-based login limits across clients.
-
-Recreate the app after configuration changes. Verify `/ready` through HTTPS,
-sign in, and confirm the board connects over WSS and reflects a second
-browser's changes. Rate limits are maintained separately by each app process.

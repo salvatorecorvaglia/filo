@@ -16,7 +16,11 @@ import {
   type Connection,
   subscribeToProject,
 } from "./sync/projectConnection.ts";
-import { mergeDetail, snapshotParams } from "./sync/snapshotData.ts";
+import {
+  mergeDetail,
+  reuseSnapshot,
+  snapshotParams,
+} from "./sync/snapshotData.ts";
 import { useProjectMutations } from "./sync/useProjectMutations.ts";
 export type HistoryPage = {
   activity?: number[];
@@ -121,14 +125,14 @@ export function useProjectSnapshot(
             if (controller.signal.aborted) return false;
             if (changed(full.projectRole)) return false;
             revision.current = full.revision;
-            setData(full);
+            setData((current) => reuseSnapshot(current, full));
             setLoadedOptions(requestedOptions);
           } else setData((current) => mergeDetail(current, detail));
         } else {
           const full = compactSnapshot.parse(snapshot);
           if (changed(full.projectRole)) return false;
           revision.current = full.revision;
-          setData(full);
+          setData((current) => reuseSnapshot(current, full));
           setLoadedOptions(requestedOptions);
         }
         lastPage.current = pageRequest;
@@ -196,12 +200,12 @@ export function useProjectSnapshot(
       unsubscribe();
     };
   }, [path, refresh]);
-  async function afterSave() {
+  const afterSave = useCallback(async () => {
     if (history.current.activity?.length)
       history.current = { ...history.current, activity: [] };
     saved.current++;
     return refresh();
-  }
+  }, [refresh]);
   const { busy, error, warn, send, sendPlanning } = useProjectMutations(
     path,
     user,

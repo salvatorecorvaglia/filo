@@ -1,4 +1,4 @@
-import { lazy, useMemo, useState } from "react";
+import { lazy, useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
@@ -122,6 +122,38 @@ export function Board({
       {t(`board.${status}`)}
     </small>
   );
+  const add = useCallback(
+    (status: Status, template?: Config["templates"][number], row = "") =>
+      setDraft({
+        num: 0,
+        complete: false,
+        extras: {},
+        sprint: null,
+        version: 0,
+        title: template?.title ?? "",
+        description: template?.description ?? "",
+        priority:
+          layout?.group === "Priority" && row
+            ? (row as Task["priority"])
+            : (template?.priority ??
+              (layout && layout.priority !== "All"
+                ? layout.priority
+                : "Medium")),
+        status,
+        labels: template?.labels ?? "",
+        due: null,
+        assignee:
+          layout?.group === "Assignee" && row
+            ? row === "Unassigned"
+              ? null
+              : row
+            : mine || layout?.mine
+              ? user
+              : null,
+        archived: false,
+      }),
+    [layout, mine, user, setDraft],
+  );
   if (!data)
     return (
       <div className="content">
@@ -153,38 +185,6 @@ export function Board({
         />
       </>
     );
-
-  const add = (
-    status: Status,
-    template?: Config["templates"][number],
-    row = "",
-  ) =>
-    setDraft({
-      num: 0,
-      complete: false,
-      extras: {},
-      sprint: null,
-      version: 0,
-      title: template?.title ?? "",
-      description: template?.description ?? "",
-      priority:
-        layout?.group === "Priority" && row
-          ? (row as Task["priority"])
-          : (template?.priority ??
-            (layout && layout.priority !== "All" ? layout.priority : "Medium")),
-      status,
-      labels: template?.labels ?? "",
-      due: null,
-      assignee:
-        layout?.group === "Assignee" && row
-          ? row === "Unassigned"
-            ? null
-            : row
-          : mine || layout?.mine
-            ? user
-            : null,
-      archived: false,
-    });
 
   return (
     <div className="board">

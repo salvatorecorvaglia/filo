@@ -112,6 +112,39 @@ try {
   const [sprint] =
     await probe`insert into sprints(project,name,goal,starts,ends,capacity,state) values(${project.id},'Test','History',current_date,current_date,100,'active') returning id`;
   await probe`insert into burn(sprint,remaining) select ${sprint.id},n from generate_series(1,1000)n`;
+  const first = await measure("?history=paged");
+  assert.equal(first.data.burn.length, 0);
+  assert.equal(first.data.activity.length, 50);
+  assert.equal(first.data.nextActivity, first.data.activity.at(-1).id);
+  const next = await measure(
+    `/activity?beforeActivity=${first.data.nextActivity}`,
+  );
+  assert.equal(next.data.tasks, undefined);
+  assert.equal(next.data.activity.length, 50);
+  assert.ok(
+    next.data.activity.every((row) => row.id < first.data.nextActivity),
+  );
+  const one = await measure("/activity?task=1");
+  assert.equal(one.data.activity.length, 20);
+  assert.ok(one.data.activity.every((row) => row.num === 1));
+  await probe.begin(async (holder) => {
+    await holder`select id from projects where id=${project.id} for update`;
+    await assert.rejects(
+      probe.begin(async (waiter) => {
+        await waiter`set local lock_timeout='75ms'`;
+        const start = performance.now();
+        try {
+          await waiter`select id from projects where id=${project.id} for update`;
+        } finally {
+          console.log(
+            "Contended project lock ms",
+            Math.round(performance.now() - start),
+          );
+        }
+      }),
+      { code: "55P03" },
+    );
+  });
   const planning = await measure("?view=planning&compact=1");
   const lazy = await measure("?view=planning&compact=1&history=lazy");
   assert.equal(planning.data.burn.length, 1000);

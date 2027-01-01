@@ -85,3 +85,13 @@ test("task and sprint dates reject year zero", () => {
   );
   assert.ok(fields.safeParse({ title: "valid", due: "2028-02-29" }).success);
 });
+
+test("pool and query limits reject unsafe configuration", () => {
+  for (const env of [
+    { DB_POOL_MAX: "0" },
+    { DB_LOCK_TIMEOUT_MS: "12000" },
+    { DB_STATEMENT_TIMEOUT_MS: "3s" },
+  ])
+    assert.throws(() => readConfig(env));
+  assert.equal(readConfig({ DB_POOL_MAX: "4" }).database.max, 4);
+});

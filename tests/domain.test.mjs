@@ -155,3 +155,32 @@ test("changed member fields batch lookups and report the unavailable field", asy
   );
   assert.equal(reads, 2);
 });
+
+test("database timeouts return a localized retryable error without SQL details", () => {
+  let handle;
+  registerErrors({
+    setErrorHandler(handler) {
+      handle = handler;
+    },
+  });
+  for (const code of ["55P03", "57014"]) {
+    const result = handle(
+      { code, message: "private query" },
+      {},
+      {
+        code(status) {
+          assert.equal(status, 503);
+          return this;
+        },
+        send(body) {
+          return body;
+        },
+      },
+    );
+    assert.deepEqual(apiError.parse(result), {
+      code: "DATABASE_BUSY",
+      id: "databaseBusy",
+      message: messages.databaseBusy,
+    });
+  }
+});

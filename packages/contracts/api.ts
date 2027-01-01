@@ -141,7 +141,7 @@ export const membership = z.object({
 
 export const activityPageSize = 50;
 export const snapshotQuery = z.object({
-  history: z.literal("lazy").optional(),
+  history: z.enum(["lazy", "paged"]).optional(),
   compact: z.literal("1").optional(),
   detail: z.literal("1").optional(),
   archives: z.literal("1").optional(),
@@ -151,6 +151,10 @@ export const snapshotQuery = z.object({
   task: z.coerce.number().int().positive().max(2147483647).optional(),
 });
 
+export const activityQuery = snapshotQuery.pick({
+  task: true,
+  beforeActivity: true,
+});
 export type PlanningCommand = z.input<typeof planningCommand>;
 export type SettingsCommand = z.input<typeof settingsCommand>;
 export type SessionCommand = z.input<typeof sessionAction>;

@@ -89,6 +89,10 @@ export const projectSnapshot = z.object({
     }),
   ),
 });
+export const activityPage = projectSnapshot.pick({
+  activity: true,
+  nextActivity: true,
+});
 export const compactSnapshot = projectSnapshot.extend({
   tasks: z.array(summaryTask),
 });

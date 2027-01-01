@@ -7,7 +7,7 @@ import {
   useSensors,
 } from "@dnd-kit/core";
 import { CalendarDays, MessageSquare, UserRound } from "lucide-react";
-import { type CSSProperties, Fragment, useMemo, useState } from "react";
+import { type CSSProperties, Fragment, memo, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type {
@@ -21,7 +21,7 @@ import { avatarInitials, priorityLabel, stageLabel } from "./labels.ts";
 
 type Status = Task["status"];
 
-export function BoardGrid({
+export const BoardGrid = memo(function BoardGrid({
   data,
   tasks,
   layout,
@@ -307,4 +307,4 @@ export function BoardGrid({
       </DragOverlay>
     </DndContext>
   );
-}
+});
