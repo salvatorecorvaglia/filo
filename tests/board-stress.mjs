@@ -59,11 +59,17 @@ try {
     );
   }
   data.tasks = data.tasks.slice(0, 1000);
+  // Changing the fixture only affects subsequent requests. Start navigation
+  // with the same 1,000 mounted cards used for every heap sample.
+  await page.reload();
+  await page.locator("#grip-1000").waitFor({ state: "attached" });
+  assert.equal(await page.locator(".details").count(), 1000);
+  const picker = page.locator('aside select[aria-label="Current project"]');
   const samples = [];
   for (let i = 0; i < 16; i++) {
     const id = i % 2 ? "A" : "B";
-    await page.getByLabel("Current project").selectOption(id);
-    await page.getByRole("heading", { name: `Project ${id}` }).waitFor();
+    await picker.selectOption(id);
+    await page.locator("h1", { hasText: `Project ${id}` }).waitFor();
     await page.locator(".details").first().press("Enter");
     await page.locator("dialog").waitFor();
     await page.keyboard.press("Escape");
