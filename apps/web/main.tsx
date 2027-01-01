@@ -1,22 +1,13 @@
-import { ChevronUp, LogOut, Moon, PanelLeft, Search, Sun } from "lucide-react";
+import { Moon, PanelLeft, Search, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
-import {
-  authResponse,
-  type Session,
-  session as sessionSchema,
-} from "../../packages/contracts/api.ts";
-import {
-  api,
-  errorMessage,
-  invalidate,
-  notifySessionChange,
-  sessionBlocked,
-} from "./api.ts";
+import { authResponse } from "../../packages/contracts/api.ts";
+import { api, errorMessage, notifySessionChange } from "./api.ts";
 import { canDiscard } from "./Dialog.tsx";
-import { avatarInitials } from "./labels.ts";
-import { local, rememberProject, tabStore } from "./storage.ts";
+import { ProfileActions } from "./ProfileActions.tsx";
+import { local, rememberProject } from "./storage.ts";
+import { useWorkspaceSession } from "./useWorkspaceSession.ts";
 import "./i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
 import { pageLabel } from "./labels.ts";
@@ -43,8 +34,8 @@ function systemDark() {
 }
 function App() {
   const { t } = useTranslation();
-  const [Board, loadBoard] = useState<typeof import("./Board.tsx").Board>();
-  const [session, set] = useState<Session>();
+  const { session, project, selectProject, Board, startupError, retry } =
+    useWorkspaceSession();
   const [error, warn] = useState("");
 
   const [dark, toggle] = useState(() => {
@@ -52,18 +43,6 @@ function App() {
     return theme ? theme === "dark" : systemDark();
   });
   const [busy, wait] = useState(false);
-  useEffect(() => {
-    api("session")
-      .then(async (v) => {
-        const result = sessionSchema.parse(v);
-        if (result.user && result.projects?.length) {
-          const board = await import("./Board.tsx");
-          loadBoard(() => board.Board);
-        }
-        set(result);
-      })
-      .catch((e) => warn(errorMessage(e)));
-  }, []);
   useEffect(() => {
     const query = window.matchMedia("(prefers-color-scheme: dark)");
     const sync = () => {
@@ -91,65 +70,7 @@ function App() {
     () => local.getItem("sidebar") === "compact",
   );
   const [commands, palette] = useState(false);
-  const [profile, menu] = useState(false);
   const [dirty, markDirty] = useState(false);
-  const [preferredProject, selectProject] = useState(
-    () => tabStore.getItem("project") ?? local.getItem("project"),
-  );
-  const project =
-    session?.projects?.find((p: { id: string }) => p.id === preferredProject) ??
-    session?.projects?.[0];
-  useEffect(() => {
-    if (project) {
-      tabStore.setItem("project", project.id);
-      selectProject(project.id);
-    }
-  }, [project]);
-  useEffect(() => {
-    if (!session?.user) return;
-    let active: AbortController | undefined;
-    const refresh = async () => {
-      if (sessionBlocked()) return;
-      active?.abort();
-      const request = new AbortController();
-      active = request;
-      try {
-        const next = sessionSchema.parse(
-          await api("session", undefined, request.signal),
-        );
-        if (request.signal.aborted || sessionBlocked()) return;
-        if (
-          !next.user ||
-          next.user.id !== session.user?.id ||
-          next.user.role !== session.user.role ||
-          (project &&
-            !next.projects.some(
-              (p) => p.id === project.id && p.role === project.role,
-            ))
-        ) {
-          invalidate();
-          return;
-        }
-        if (!Board && next.projects.length) {
-          const module = await import("./Board.tsx");
-          if (request.signal.aborted || sessionBlocked()) return;
-          loadBoard(() => module.Board);
-        }
-        set(next);
-      } catch {
-        // Keep the current workspace during transient network failures.
-      }
-    };
-    window.addEventListener("focus", refresh);
-    window.addEventListener("filo-catalog", refresh);
-    const timer = !project ? window.setInterval(refresh, 30000) : undefined;
-    return () => {
-      active?.abort();
-      clearInterval(timer);
-      window.removeEventListener("focus", refresh);
-      window.removeEventListener("filo-catalog", refresh);
-    };
-  }, [session, project, Board]);
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
       if (
@@ -159,7 +80,6 @@ function App() {
         document.querySelector("dialog[open]")
       )
         return;
-      if (e.key === "Escape") menu(false);
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
         e.preventDefault();
         palette(true);
@@ -207,13 +127,11 @@ function App() {
   }
   const alert = error && <p role="alert">{error}</p>;
   function openPage(title: string) {
-    menu(false);
     if (page !== title && canDiscard(dirty)) {
       markDirty(false);
       navigate(title);
     }
   }
-  const initials = avatarInitials(user?.name ?? "") || "U";
   return (
     <main className={dark ? "dark" : ""}>
       {(!user || !project) && (
@@ -223,7 +141,18 @@ function App() {
         </div>
       )}
       {!session ? (
-        <section>{alert || t("auth.opening")}</section>
+        <section>
+          {startupError ? (
+            <div>
+              <p role="alert">{startupError}</p>
+              <button type="button" onClick={retry}>
+                {t("board.retryRefresh")}
+              </button>
+            </div>
+          ) : (
+            <span role="status">{t("auth.opening")}</span>
+          )}
+        </section>
       ) : !user ? (
         <AuthForm
           busy={busy}
@@ -301,38 +230,14 @@ function App() {
               onNavigate={openPage}
             />
             <div className="sidebarFooter">
-              {profile && (
-                <div className="profile-options">
-                  <button type="button" onClick={() => openPage("Account")}>
-                    {t("ui.account")}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      menu(false);
-                      if (canDiscard(dirty)) void submit("auth/logout");
-                    }}
-                    disabled={busy}
-                  >
-                    <LogOut />
-                    {t("auth.signOut")}
-                  </button>
-                </div>
-              )}
-              <button
-                className="userChip"
-                type="button"
-                aria-expanded={profile}
-                onClick={() => menu(!profile)}
-              >
-                <span className="avatar">{initials}</span>
-                <span className="profile-text">
-                  <b>{user.name}</b>
-                  <small>{user.email}</small>
-                </span>
-                <span className="sr-only">{t("ui.profile")}</span>
-                <ChevronUp />
-              </button>
+              <ProfileActions
+                user={user}
+                busy={busy}
+                account={() => openPage("Account")}
+                logout={() => {
+                  if (canDiscard(dirty)) void submit("auth/logout");
+                }}
+              />
               <div className="sidebarActions">
                 <LanguageSwitch />
                 {theme}
@@ -357,7 +262,6 @@ function App() {
                 onClick={() => {
                   local.setItem("sidebar", collapsed ? "full" : "compact");
                   fold(!collapsed);
-                  menu(false);
                 }}
               >
                 <PanelLeft />

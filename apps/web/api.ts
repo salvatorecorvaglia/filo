@@ -7,6 +7,7 @@ import {
 import { messages } from "../../packages/contracts/errors.ts";
 import i18n from "./i18n.ts";
 import { stageLabel } from "./labels.ts";
+import { retainsAccess } from "./sessionAccess.ts";
 
 // Legacy responses have only a message.
 const serverErrors = new Map(
@@ -67,15 +68,7 @@ export async function recoverSession(previous: Session | undefined) {
     await request("session", undefined, AbortSignal.timeout(15000)),
   );
   if (attempt !== generation) return;
-  if (
-    !previous?.user ||
-    !next.user ||
-    previous.user.id !== next.user.id ||
-    previous.user.role !== next.user.role ||
-    previous.projects.some(
-      (p) => !next.projects.some((n) => n.id === p.id && n.role === p.role),
-    )
-  ) {
+  if (!retainsAccess(previous, next, previous?.projects ?? [])) {
     location.reload();
     return;
   }

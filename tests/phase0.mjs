@@ -533,3 +533,46 @@ test("clean settings adopt remote updates and dirty settings retain the local dr
   await page.locator(".custom [role=alert]").waitFor();
   assert.equal(await input.inputValue(), "Local");
 });
+
+test("failed startup can retry without reloading the document", async (t) => {
+  const { session, data } = fixture();
+  const page = await boardPage(browser, data, session, {
+    width: 1200,
+    height: 800,
+  });
+  t.after(() => page.close());
+  page.setDefaultTimeout(5000);
+  await page.route(
+    "**/session",
+    (route) =>
+      route.fulfill({
+        status: 503,
+        json: { message: "Session temporarily unavailable" },
+      }),
+    { times: 1 },
+  );
+  await page.goto("http://filo.test");
+  assert.equal(
+    await page.getByRole("alert").innerText(),
+    "Session temporarily unavailable",
+  );
+  const origin = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("button", { name: "Retry refresh" }).click();
+  await page.locator(".details").first().waitFor();
+  assert.equal(await page.evaluate(() => performance.timeOrigin), origin);
+});
+
+test("profile actions support keyboard entry, focus restoration and outside dismissal", async (t) => {
+  const page = await board(t, fixture().data);
+  const trigger = page.locator(".userChip");
+  await trigger.press("Enter");
+  await page.waitForSelector("#profile-options button:first-child:focus");
+  await page.keyboard.press("Tab");
+  assert.equal(await page.locator(":focus").innerText(), "Sign out");
+  await page.keyboard.press("Escape");
+  await page.waitForSelector(".userChip:focus");
+  assert.equal(await trigger.getAttribute("aria-expanded"), "false");
+  await trigger.click();
+  await page.locator("h1").click();
+  await page.locator("#profile-options").waitFor({ state: "detached" });
+});

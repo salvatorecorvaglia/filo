@@ -187,3 +187,25 @@ test("unchanged snapshots retain identity but comment changes invalidate the boa
   copy.tasks[0].comments++;
   assert.equal(reuseSnapshot(data, copy), copy);
 });
+
+import { retainsAccess } from "../apps/web/sessionAccess.ts";
+
+test("session refresh checks the active project and recovery checks every prior grant", () => {
+  const { session } = fixture();
+  const active = [session.projects[0]];
+  const next = structuredClone(session);
+  next.projects.pop();
+  assert.ok(retainsAccess(session, next, active));
+  assert.equal(retainsAccess(session, next, session.projects), false);
+  next.projects[0].role = "Viewer";
+  assert.equal(retainsAccess(session, next, active), false);
+  for (const user of [
+    undefined,
+    { ...session.user, id: "other" },
+    { ...session.user, role: "Member" },
+  ]) {
+    assert.equal(retainsAccess(session, { ...session, user }, []), false);
+  }
+  assert.equal(retainsAccess(undefined, session, []), false);
+  assert.ok(retainsAccess(session, structuredClone(session), session.projects));
+});

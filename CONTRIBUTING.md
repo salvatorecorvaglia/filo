@@ -71,9 +71,24 @@ pnpm exec playwright install --with-deps chromium firefox webkit
 pnpm test:regression
 pnpm test:interface
 pnpm test:scale
+pnpm test:stress
 pnpm test:baseline
 sh tests/browser-isolated.sh
 ```
+
+The stress test loads the production build in Chromium. It checks mounted card counts, keyboard focus and retained heap after switching projects. Compare refresh and mount timings on the same machine under similar load. CI records timings for diagnosis and only enforces the functional checks and heap growth limit.
+
+### Where to verify changes
+
+| Change                       | Behavior to preserve                                                                                                                                             | Checks                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Session and project access   | A background refresh preserves the active project and drafts. Recovery rechecks all prior grants. The server verifies access again after acquiring a write lock. | `tests/web-domain.test.mjs`, `tests/access.test.mjs`, `tests/stabilization.mjs`            |
+| Mutations and live updates   | Retries after uncertain writes reuse the operation key. Disconnected clients release subscriptions and timers.                                                   | `tests/receipts.test.mjs`, `tests/realtime.test.mjs`, `tests/phase0.mjs`                   |
+| API contracts and migrations | Validate requests and responses with the shared schemas in `packages/contracts`. Exercise clean installs and upgrades in disposable databases.                   | `tests/contracts.test.mjs`, `tests/upgrades.sh`, `tests/performance.mjs`                   |
+| Board performance            | Keep keyboard and drag targets mounted. Compare compact and legacy payload sizes, concurrent reads and browser memory.                                           | `tests/board-scale.mjs`, `tests/board-stress.mjs`, `tests/snapshot-scale.mjs`              |
+| Interface and localization   | Check focus, dialog dismissal, English and Italian text, narrow screens and long labels.                                                                         | `tests/phase0.mjs`, `tests/interface.mjs`, `tests/visual.mjs`, `tests/browser-isolated.sh` |
+
+Node coverage measures the TypeScript files selected by the package script. It excludes React TSX components. Use the browser suites to verify interactions and review their bundle coverage separately.
 
 ## Submitting a pull request
 
