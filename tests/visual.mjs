@@ -1,5 +1,4 @@
 import assert from "node:assert/strict";
-import { createHash } from "node:crypto";
 import { chromium } from "playwright";
 import { boardPage, fixture } from "./fixture.mjs";
 
@@ -172,25 +171,36 @@ try {
   await page.locator(".dashboard-link").first().click();
   await page.locator(".details").waitFor();
   const toggle = page.locator("aside .theme");
-  const capture = async () => {
+  await page.locator('.sync-state[data-state="live"]').waitFor();
+  // Compare rendered styles and dimensions independently of font rasterization.
+  async function switchTheme(theme) {
+    await toggle.click();
+    await page
+      .locator(theme === "dark" ? "main.dark" : "main:not(.dark)")
+      .waitFor();
     await page.mouse.move(0, 0);
-    await page.evaluate(async () => {
+    const state = await page.evaluate(async () => {
       await document.fonts.ready;
-      window.scrollTo(0, 0);
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      const surfaces = {};
+      for (const selector of ["main", "aside", ".lane", ".card", ".details"]) {
+        const element = document.querySelector(selector);
+        const { backgroundColor, color, borderColor } =
+          getComputedStyle(element);
+        const { width, height } = element.getBoundingClientRect();
+        surfaces[selector] = {
+          backgroundColor,
+          color,
+          borderColor,
+          width,
+          height,
+        };
+      }
+      return { saved: localStorage.getItem("theme"), surfaces };
     });
-    // Font swaps and layout after a viewport change may span several frames.
-    let previous;
-    for (let frame = 0; frame < 6; frame++) {
-      const shot = await page.screenshot({
-        animations: "disabled",
-        caret: "hide",
-      });
-      const hash = createHash("sha256").update(shot).digest("hex");
-      if (previous === hash) return hash;
-      previous = hash;
-    }
-    assert.fail("Board rendering did not settle");
-  };
+    assert.equal(state.saved, theme);
+    return state.surfaces;
+  }
   for (const locale of ["EN", "IT"]) {
     await page
       .locator("aside .languageOption")
@@ -199,18 +209,31 @@ try {
     await page.locator(`html[lang="${locale.toLowerCase()}"]`).waitFor();
     for (const width of [1366, 761, 760, 390, 320]) {
       await page.setViewportSize({ width, height: 850 });
-      await toggle.click();
-      const dark = await capture();
-      await toggle.click();
-      const light = await capture();
-      assert.notEqual(dark, light, `Theme did not change at ${width}px`);
-      await toggle.click();
-      assert.equal(
-        await capture(),
-        dark,
-        `Theme did not restore at ${width}px in ${locale}`,
+      const context = `${width}px in ${locale}`;
+      const dark = await switchTheme("dark");
+      const light = await switchTheme("light");
+      for (const selector of ["main", ".lane", ".card"]) {
+        assert.notEqual(
+          dark[selector].backgroundColor,
+          light[selector].backgroundColor,
+          `${selector} background did not change at ${context}`,
+        );
+      }
+      assert.notEqual(
+        dark.main.color,
+        light.main.color,
+        `Text color did not change at ${context}`,
       );
-      await toggle.click();
+      assert.deepEqual(
+        await switchTheme("dark"),
+        dark,
+        `Dark theme did not restore at ${context}`,
+      );
+      assert.deepEqual(
+        await switchTheme("light"),
+        light,
+        `Light theme did not restore at ${context}`,
+      );
       const layout = await page.evaluate(() => {
         const card = document.querySelector(".details");
         const lane = card.closest(".lane");
