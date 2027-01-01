@@ -1366,3 +1366,12 @@ article > header {
 .deadlines time.overdue {
   color: var(--warn);
 }
+
+/* A canceled reload must not leave the previous account's content visible. */
+.session-recovery::backdrop {
+  background: var(--bg, #171717);
+  opacity: 1;
+}
+main:has(.session-recovery) > :not(.session-recovery) {
+  display: none;
+}

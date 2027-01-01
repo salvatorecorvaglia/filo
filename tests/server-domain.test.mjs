@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { encodePassword, verifyPassword } from "../apps/server/password.ts";
 import { validateSettings } from "../apps/server/settingsValidation.ts";
-import { nextRank, rebalance } from "../apps/server/taskOrder.ts";
+import { appendRanks, nextRank, rebalance } from "../apps/server/taskOrder.ts";
 import { defaults } from "../packages/contracts/config.ts";
 
 test("lane ranks use available gaps and rebalance at boundaries", () => {
@@ -58,4 +58,44 @@ test("device hints use broad product names and ignore unknown agents", () => {
     "Safari · macOS",
   );
   assert.equal(sessionDevice("Linux Android Chrome/100"), "Chrome · Android");
+});
+
+test("bulk appends reserve spaced ranks and compact before overflow", async () => {
+  const queries = [];
+  const replies = [
+    [],
+    [{ position: 2146998976 }],
+    [{ num: 8 }, { num: 4 }],
+    [],
+  ];
+  const tx = async (_strings, ...args) => {
+    queries.push(args);
+    return replies.shift();
+  };
+  assert.deepEqual(await appendRanks(tx, "id", "Ready", []), []);
+  assert.deepEqual(await appendRanks(tx, "id", "Ready", [1, 2]), [1024, 2048]);
+  assert.deepEqual(await appendRanks(tx, "id", "Ready", [1, 2]), [3072, 4096]);
+  assert.deepEqual(queries[2].at(-1), [1, 2]);
+  assert.deepEqual(queries[3][1], [8, 4]);
+  assert.equal(replies.length, 0);
+});
+
+test("choice fields reject repeated trimmed options", () => {
+  for (const kind of ["Select", "Multi-select"]) {
+    const config = defaults();
+    config.fields.push({
+      id: crypto.randomUUID(),
+      kind,
+      name: "Channel",
+      options: "Web, Mobile, Web ",
+      required: false,
+      archived: false,
+    });
+    assert.throws(() => validateSettings(defaults(), config), {
+      id: "duplicateChoices",
+      params: { name: "Channel" },
+    });
+    config.fields[0].options = "Web, Mobile";
+    validateSettings(defaults(), config);
+  }
 });

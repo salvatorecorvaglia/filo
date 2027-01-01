@@ -42,7 +42,8 @@ export function registerAuth(
     async (req, res) => {
       const { mode } = req.params as { mode: string };
       if (mode === "logout") {
-        await db`delete from sessions where token=${digest(req.cookies.sid)}`;
+        await db`with removed as (delete from sessions where token=${digest(req.cookies.sid)} returning account)
+ select pg_notify('filo_board','access:'||account::text) from removed`;
         res.clearCookie("sid", {
           path: "/",
           httpOnly: true,

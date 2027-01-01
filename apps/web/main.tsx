@@ -22,6 +22,7 @@ import { AuthForm } from "./AuthForm.tsx";
 import { logo } from "./Brand.tsx";
 import { CommandPalette } from "./CommandPalette.tsx";
 import { Navigation } from "./Navigation.tsx";
+import { SessionRecovery } from "./SessionRecovery.tsx";
 
 const Overview = lazy(() =>
   import("./Overview.tsx").then((m) => ({ default: m.Overview })),
@@ -376,6 +377,7 @@ function App() {
           </article>
         </div>
       )}
+      <SessionRecovery previous={session} />
     </main>
   );
 }

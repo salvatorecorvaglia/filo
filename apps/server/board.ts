@@ -5,7 +5,14 @@ import {
   membership,
   newProject,
 } from "../../packages/contracts/api.ts";
-import { type Authorization, admin, checkWriter } from "./access.ts";
+import {
+  type Authorization,
+  admin,
+  checkSession,
+  checkWriter,
+  digest,
+  lockManagement,
+} from "./access.ts";
 import { customize } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { registerManagement } from "./manage.ts";
@@ -49,15 +56,19 @@ export async function registerBoard(
     const user = await current(req);
     if (!user || !admin(user.role)) fail(403, "administratorRequired");
     const { name, code } = newProject.parse(req.body);
-    return (
-      await db`insert into projects(name,code) values(${name},${code}) returning id`
-    )[0];
+    return db.begin(async (tx) => {
+      await checkSession(tx, user, digest(req.cookies.sid));
+      return (
+        await tx`insert into projects(name,code) values(${name},${code}) returning id`
+      )[0];
+    });
   });
   app.post(`${route}/members`, async (req) => {
-    const { id, user } = await access(req.params, req);
+    const { id, user, sessionHash } = await access(req.params, req);
     if (!admin(user.role)) fail(403, "administratorRequired");
     const { email, role } = membership.parse(req.body);
     await db.begin(async (tx) => {
+      await lockManagement(tx, id, user, sessionHash);
       const [account] =
         await tx`select id from accounts where email=${email} and role='Member'`;
       if (!account) fail(404, "noRegularAccount");
@@ -71,7 +82,7 @@ export async function registerBoard(
   });
   for (const endpoint of ["planning", "settings"])
     app.post(`${route}/${endpoint}`, async (req) => {
-      const { id, user, lead } = await access(
+      const { id, user, lead, sessionHash } = await access(
         req.params,
         req.cookies.sid,
         true,
@@ -82,6 +93,7 @@ export async function registerBoard(
           ProjectRow[]
         >`select * from projects where id=${id} for update`;
         if (!project) fail(404, "projectNotFound");
+        await checkSession(tx, user, sessionHash);
         await checkWriter(tx, id, user, true);
         if (endpoint === "settings")
           await customize(tx, id, user.id, project, req.body);

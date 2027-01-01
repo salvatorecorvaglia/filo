@@ -3,6 +3,9 @@ import { fail } from "./errors.ts";
 
 const spacing = 1024;
 const ceiling = 2_147_000_000;
+function rankStep(count: number) {
+  return Math.max(1, Math.min(spacing, Math.floor((ceiling - 1) / count)));
+}
 export function nextRank(lower: number, upper?: number) {
   const rank =
     upper === undefined ? lower + spacing : Math.floor((lower + upper) / 2);
@@ -15,10 +18,7 @@ export function rebalance(
 ) {
   const order = [...existing];
   order.splice(before === null ? order.length : order.indexOf(before), 0, num);
-  const step = Math.max(
-    1,
-    Math.min(spacing, Math.floor(ceiling / order.length)),
-  );
+  const step = rankStep(order.length);
   return { order, step };
 }
 // The caller holds the project row lock for the entire operation.
@@ -51,4 +51,26 @@ export async function positionTask(
     );
     await tx`update tasks set position=x.pos*${step}::int from unnest(${order}::int[]) with ordinality as x(n,pos) where project=${id} and num=x.n and position!=x.pos*${step}::int`;
   }
+}
+
+// Reserve a contiguous batch under the project lock. Only compact the target
+// lane when the entire batch cannot fit with normal spacing.
+export async function appendRanks(
+  tx: postgres.TransactionSql,
+  id: string,
+  status: string,
+  nums: number[],
+) {
+  if (!nums.length) return [];
+  const [last] =
+    await tx`select position from tasks where project=${id} and status=${status} order by position desc,num desc limit 1`;
+  const lower = last?.position ?? 0;
+  if (nextRank(lower + (nums.length - 1) * spacing) !== null)
+    return nums.map((_, i) => lower + (i + 1) * spacing);
+  const rows =
+    await tx`select num from tasks where project=${id} and status=${status} and num<>all(${nums}::int[]) order by position,num`;
+  const step = rankStep(rows.length + nums.length);
+  if (rows.length)
+    await tx`update tasks set position=x.pos*${step}::int from unnest(${rows.map((r) => r.num)}::int[]) with ordinality as x(n,pos) where project=${id} and num=x.n and position!=x.pos*${step}::int`;
+  return nums.map((_, i) => (rows.length + i + 1) * step);
 }

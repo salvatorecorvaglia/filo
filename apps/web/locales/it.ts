@@ -84,6 +84,7 @@ const it = {
         "Mantieni i tipi di campo e le scelte esistenti. Archivia i campi invece di eliminarli.",
       replacementExceedsWip: "Il sostituto supera il limite WIP.",
       unknownArchivedField: "Campo sconosciuto o archiviato.",
+      duplicateChoices: "Le scelte per {{name}} devono essere univoche.",
       provideChoices: "Fornisci le scelte per {{name}}",
       fieldRequired: "{{name}} è obbligatorio.",
       invalidValueFor: "Valore non valido per {{name}}",
@@ -453,7 +454,7 @@ const it = {
     },
     hints: {
       columns:
-        "Le regole di trascinamento si applicano ai normali spostamenti delle attività. La pianificazione sprint può comunque riportare il lavoro in Backlog o Pronto.",
+        "Le regole di transizione valgono anche per le assegnazioni e la chiusura degli sprint. Consenti il passaggio a Backlog o Pronto prima di spostarvi le attività incomplete.",
       fields:
         "Archivia i campi per conservarne i valori. I tipi di campo sono fissi dopo il salvataggio.",
       layouts:

@@ -59,8 +59,9 @@ for (const [name, { ms, bytes, gzip }] of Object.entries({
 console.log("Payload checks passed");
 
 import { randomUUID } from "node:crypto";
-import { validateValues } from "../apps/server/customize.ts";
 // Exercise the actual query builder and count SQL statements without logging parameters.
+import { authorization } from "../apps/server/access.ts";
+import { validateValues } from "../apps/server/customize.ts";
 import { snapshot } from "../apps/server/snapshot.ts";
 import { mutateTask } from "../apps/server/tasks.ts";
 import { defaults } from "../packages/contracts/config.ts";
@@ -68,8 +69,11 @@ import { defaults } from "../packages/contracts/config.ts";
 const statements = [];
 const probe = postgres({ debug: (_, sql) => statements.push(sql) });
 try {
-  const [user] = await probe`select id,role from accounts where role='Owner'`;
-  const access = { id: project.id, user, admin: true, lead: true };
+  const access = await authorization(probe).access(
+    { id: project.id },
+    sid,
+    true,
+  );
   statements.length = 0;
   const start = performance.now();
   const page = await snapshot(probe, access, { view: "board", compact: "1" });
@@ -83,7 +87,7 @@ try {
     Buffer.byteLength(JSON.stringify(page)),
     "bytes",
   );
-  assert.equal(reads, 4);
+  assert.equal(reads, 5); // Includes transaction-local session verification.
   assert.equal(page.tasks[0].comments, 20);
   const config = defaults(),
     values = {};
@@ -97,7 +101,7 @@ try {
       archived: false,
       options: "",
     });
-    values[id] = user.id;
+    values[id] = access.user.id;
   }
   statements.length = 0;
   await validateValues(probe, project.id, config, values);

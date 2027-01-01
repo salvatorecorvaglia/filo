@@ -58,6 +58,7 @@ export function TaskDrawer({
   const editor = stale ? base : data;
   const config = editor.settings;
   const options = useMemo(() => availableLabels(data.tasks), [data.tasks]);
+  const touched = useRef(new Set<string>());
   const [dirty, markDirty] = useState(false);
   const titleInput = useRef<HTMLInputElement>(null);
   const [collapsed, shrink] = useState(quick);
@@ -118,6 +119,7 @@ export function TaskDrawer({
               if (!latest || !canDiscard(dirty)) return;
               setBase(data);
               edit(latest);
+              touched.current.clear();
               markDirty(false);
               warn("");
             }}
@@ -150,7 +152,16 @@ export function TaskDrawer({
           }
         }}
         aria-busy={waiting && !syncError}
-        onChange={() => markDirty(true)}
+        onChange={(event) => {
+          const field = event.target;
+          if (
+            field instanceof HTMLInputElement ||
+            field instanceof HTMLTextAreaElement ||
+            field instanceof HTMLSelectElement
+          )
+            touched.current.add(field.name || "labels");
+          markDirty(true);
+        }}
         key={`${draft.num ? editor.revision : 0}-${draft.num}-${draft.version}-${created}`}
         onSubmit={async (e) => {
           e.preventDefault();
@@ -164,9 +175,11 @@ export function TaskDrawer({
             description,
             config,
             editor.revision,
+            touched.current,
           );
           if (command && !(await send(command))) return;
           if (command?.type === "create" && another) {
+            touched.current.clear();
             markDirty(false);
             added((count) => count + 1);
           } else edit(undefined);
@@ -261,7 +274,10 @@ export function TaskDrawer({
             <LabelInput
               initial={draft.labels}
               options={options}
-              dirty={() => markDirty(true)}
+              dirty={() => {
+                touched.current.add("labels");
+                markDirty(true);
+              }}
             />
           </div>
           {!viewer && (
@@ -322,6 +338,7 @@ export function TaskDrawer({
             type="button"
             onClick={() => {
               if (!canDiscard(dirty)) return;
+              touched.current.clear();
               markDirty(false);
               edit(latest);
               warn("");

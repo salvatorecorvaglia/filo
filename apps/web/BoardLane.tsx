@@ -81,7 +81,7 @@ export function Card({
 }) {
   const { t } = useTranslation();
   const drag = useDraggable({ id: task.num, disabled: locked });
-  const drop = useDroppable({ id: task.num, disabled: drag.isDragging });
+  const drop = useDroppable({ id: task.num });
   return (
     <div ref={drop.setNodeRef} className={`slot ${drop.isOver ? "over" : ""}`}>
       <div

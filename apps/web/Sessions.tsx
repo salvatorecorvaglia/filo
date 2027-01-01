@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SessionCommand } from "../../packages/contracts/api.ts";
 import {
@@ -16,7 +16,15 @@ export function Sessions() {
   const [error, setError] = useState("");
   const format = (date: string) =>
     new Date(date).toLocaleString(localeFor(i18n.resolvedLanguage ?? "it"));
+  const reading = useRef<AbortController | null>(null);
+  const writing = useRef(false);
+  useEffect(() => () => reading.current?.abort(), []);
   async function load(command?: SessionCommand) {
+    if (writing.current) return;
+    writing.current = !!command;
+    reading.current?.abort();
+    const read = new AbortController();
+    reading.current = read;
     setBusy(true);
     setError("");
     try {
@@ -28,11 +36,19 @@ export function Sessions() {
         location.reload();
         return;
       }
-      setSessions(sessionList.parse(await api("sessions")));
+      if (read.signal.aborted) return;
+      if (command) setSessions([]);
+      const list = sessionList.parse(
+        await api("sessions", undefined, read.signal),
+      );
+      if (!read.signal.aborted) setSessions(list);
     } catch (e) {
-      setError(errorMessage(e));
+      if (!read.signal.aborted) setError(errorMessage(e));
     } finally {
-      setBusy(false);
+      if (reading.current === read) {
+        writing.current = false;
+        setBusy(false);
+      }
     }
   }
   return (

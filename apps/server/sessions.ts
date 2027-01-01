@@ -27,7 +27,7 @@ export function registerSessions(
         const [account] =
           await tx`select password from accounts where id=${user.id} for update`;
         const [active] =
-          await tx`select session_id from sessions where account=${user.id} and token=${digest(req.cookies.sid)} and expires>now()`;
+          await tx`select session_id from sessions where account=${user.id} and token=${digest(req.cookies.sid)} and expires>clock_timestamp()`;
         if (!active) fail(401, "signInAgain");
         if (command.action === "password") {
           if (!(await verifyPassword(command.current, account.password)))
@@ -40,6 +40,7 @@ export function registerSessions(
             await tx`delete from sessions where account=${user.id} and session_id=${command.id} returning session_id`;
           if (!deleted.length) fail(404, "sessionUnavailable");
         } else await tx`delete from sessions where account=${user.id}`;
+        await tx`select pg_notify('filo_board',${`access:${user.id}`})`;
         await audit(tx, user.id, `session.${command.action}`);
         return command.action !== "revoke" || active.session_id === command.id;
       });

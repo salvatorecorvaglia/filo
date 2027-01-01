@@ -11,6 +11,7 @@ export function taskFormCommand(
   description: string,
   config: Config,
   revision: number,
+  touched?: ReadonlySet<string>,
 ): TaskCommand | undefined {
   const values = Object.fromEntries(form);
   const extras = Object.fromEntries(
@@ -39,7 +40,11 @@ export function taskFormCommand(
   if (!draft.num) return { type: "create", fields };
   for (const [id, value] of Object.entries(extras)) {
     const previous = draft.extras[id] ?? (Array.isArray(value) ? [] : "");
-    if (JSON.stringify(previous) === JSON.stringify(value)) delete extras[id];
+    if (
+      (touched && !touched.has(id)) ||
+      JSON.stringify(previous) === JSON.stringify(value)
+    )
+      delete extras[id];
   }
   const original = {
     ...draft,
@@ -51,7 +56,8 @@ export function taskFormCommand(
     Object.entries(fields).filter(([key, value]) =>
       key === "extras"
         ? Object.keys(extras).length > 0
-        : original[key as keyof typeof original] !== value,
+        : (!touched || touched.has(key)) &&
+          original[key as keyof typeof original] !== value,
     ),
   );
 

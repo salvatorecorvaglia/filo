@@ -91,6 +91,24 @@ assert.deepEqual(
   (await call(path)).tasks.map((t) => t.num),
   [2, 1],
 );
+const orderedBoard = await call(path);
+await call(path, {
+  type: "move",
+  num: 2,
+  version: 2,
+  status: "Ready",
+  before: 1,
+});
+await call(path, {
+  type: "move",
+  num: 1,
+  version: 1,
+  status: "Ready",
+  before: null,
+});
+const unchangedBoard = await call(path);
+assert.deepEqual(unchangedBoard.tasks, orderedBoard.tasks);
+assert.deepEqual(unchangedBoard.activity, orderedBoard.activity);
 await call(
   path,
   { type: "move", num: 2, version: 1, status: "Done", before: null },

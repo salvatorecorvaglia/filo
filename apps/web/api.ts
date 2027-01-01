@@ -1,5 +1,9 @@
 import { ZodError } from "zod";
-import { apiError } from "../../packages/contracts/api.ts";
+import {
+  apiError,
+  type Session,
+  session,
+} from "../../packages/contracts/api.ts";
 import { messages } from "../../packages/contracts/errors.ts";
 import i18n from "./i18n.ts";
 import { stageLabel } from "./labels.ts";
@@ -43,13 +47,51 @@ export class ApiError extends Error {
   }
 }
 let invalidated = false;
+let generation = 0;
+const listeners = new Set<() => void>();
+export const sessionBlocked = () => invalidated;
+export function observeSession(listener: () => void) {
+  listeners.add(listener);
+  return () => {
+    listeners.delete(listener);
+  };
+}
+function setBlocked(value: boolean) {
+  invalidated = value;
+  generation++;
+  for (const listener of listeners) listener();
+}
+export async function recoverSession(previous: Session | undefined) {
+  const attempt = generation;
+  const next = session.parse(
+    await request("session", undefined, AbortSignal.timeout(15000)),
+  );
+  if (attempt !== generation) return;
+  if (
+    !previous?.user ||
+    !next.user ||
+    previous.user.id !== next.user.id ||
+    previous.user.role !== next.user.role ||
+    previous.projects.some(
+      (p) => !next.projects.some((n) => n.id === p.id && n.role === p.role),
+    )
+  ) {
+    location.reload();
+    return;
+  }
+  setBlocked(false);
+  window.dispatchEvent(new Event("focus"));
+}
 const sessions =
   typeof window !== "undefined" && typeof BroadcastChannel !== "undefined"
     ? new BroadcastChannel("filo-session")
     : null;
-function invalidate() {
-  if (invalidated) return;
-  invalidated = true;
+export function invalidate() {
+  if (invalidated) {
+    generation++;
+    return;
+  }
+  setBlocked(true);
   location.reload();
 }
 sessions?.addEventListener("message", invalidate);
@@ -65,7 +107,11 @@ export async function api(
   const timeout = AbortSignal.timeout(data ? 30000 : 15000);
   const bounded = signal ? AbortSignal.any([signal, timeout]) : timeout;
   try {
-    return await request(path, data, bounded);
+    const started = generation;
+    const result = await request(path, data, bounded);
+    if (started !== generation)
+      throw Error(i18n.t("errors.server.signInAgain"));
+    return result;
   } catch (e) {
     if (bounded.reason?.name === "TimeoutError")
       throw Error(i18n.t(data ? "errors.writeTimeout" : "errors.readTimeout"));

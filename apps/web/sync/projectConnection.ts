@@ -66,9 +66,9 @@ export function subscribeToProject(
           void refresh();
         }, 100);
     };
-    client.onclose = () => {
+    client.onclose = (event) => {
       socket = undefined;
-      if (failures) void refresh();
+      if (failures || event?.code === 4001) void refresh();
       disconnect();
     };
   }

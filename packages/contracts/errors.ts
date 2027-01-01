@@ -50,6 +50,7 @@ export const messages = {
   replacementExceedsWip: "Replacement exceeds WIP limit.",
   unknownArchivedField: "Unknown or archived field.",
   wipLimit: "{{name}} is at its WIP limit ({{limit}}).",
+  duplicateChoices: "Choices for {{name}} must be unique.",
   provideChoices: "Provide choices for {{name}}",
   fieldRequired: "{{name}} is required.",
   invalidValueFor: "Invalid value for {{name}}",

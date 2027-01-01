@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import type { FastifyInstance } from "fastify";
 import type postgres from "postgres";
 import { invitation } from "../../packages/contracts/api.ts";
-import { type Authorization, admin, digest } from "./access.ts";
+import { type Authorization, admin, digest, lockManagement } from "./access.ts";
 import { fail } from "./errors.ts";
 import { audit } from "./security.ts";
 export function registerInvitations(
@@ -20,6 +20,7 @@ export function registerInvitations(
       fail(404, "unknownProject");
     const token = randomBytes(32).toString("hex");
     await db.begin(async (tx) => {
+      await lockManagement(tx, project, user, digest(req.cookies.sid));
       const [invite] =
         await tx`insert into invites(token,project,role) values(${digest(token)},${project},${role}) returning invite_id`;
       await audit(tx, user.id, `invite.${role}`, project, invite.invite_id);

@@ -76,6 +76,7 @@ const en = {
         "Preserve field types and existing choices. Archive fields instead of deleting them.",
       replacementExceedsWip: "Replacement exceeds WIP limit.",
       unknownArchivedField: "Unknown or archived field.",
+      duplicateChoices: "Choices for {{name}} must be unique.",
       provideChoices: "Provide choices for {{name}}",
       fieldRequired: "{{name}} is required.",
       invalidValueFor: "Invalid value for {{name}}",
@@ -442,7 +443,7 @@ const en = {
     },
     hints: {
       columns:
-        "Drag rules apply to ordinary task moves. Sprint planning can still return work to Backlog or Ready.",
+        "Transition rules also apply when assigning tasks and closing sprints. Allow moves to Backlog or Ready before moving unfinished work there.",
       fields:
         "Archive fields to preserve their values. Field types are fixed after saving.",
       layouts:

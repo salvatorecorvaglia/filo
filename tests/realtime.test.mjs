@@ -74,3 +74,66 @@ test("backpressure closes only the slow subscriber and releases its heartbeat", 
   assert.equal(fast.messages.length, 3);
   await shutdown();
 });
+
+test("access notification rechecks only affected sockets and cleans up", async (t) => {
+  t.mock.timers.enable({ apis: ["setInterval"] });
+  let validate, attach, notify;
+  const origin = "https://filo.test";
+  const app = {
+    register: async () => {},
+    addHook() {},
+    get(_, opts, handler) {
+      validate = opts.preValidation;
+      attach = handler;
+    },
+  };
+  const db = {
+    async listen(_, callback) {
+      notify = callback;
+      return { unlisten: async () => {} };
+    },
+  };
+  let revoked = false;
+  const checked = [];
+  await registerRealtime(
+    app,
+    db,
+    {
+      async access(_, sid) {
+        checked.push(sid);
+        if (revoked && sid === "expired") throw Error("revoked");
+        return { user: { id: sid === "other" ? "b" : "a" } };
+      },
+    },
+    origin,
+    "/projects/:id",
+  );
+  const closed = [];
+  for (const sid of ["expired", "valid", "other"]) {
+    const req = {
+      params: { id: "project" },
+      headers: { origin },
+      cookies: { sid },
+      log: { debug() {} },
+    };
+    await validate(req);
+    const socket = Object.assign(new EventEmitter(), {
+      readyState: 1,
+      send() {},
+      close(code) {
+        closed.push([sid, code]);
+        this.emit("close", code);
+      },
+    });
+    attach(socket, req);
+  }
+  checked.length = 0;
+  revoked = true;
+  notify("access:a");
+  await Promise.resolve();
+  assert.deepEqual(checked, ["expired", "valid"]);
+  assert.deepEqual(closed, [["expired", 4001]]);
+  checked.length = 0;
+  notify("access:a");
+  assert.deepEqual(checked, ["valid"]);
+});

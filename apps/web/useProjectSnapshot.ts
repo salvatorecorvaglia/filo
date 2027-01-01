@@ -10,7 +10,7 @@ import {
   detailSnapshot,
   type Snapshot,
 } from "../../packages/contracts/tasks.ts";
-import { api, errorMessage } from "./api.ts";
+import { api, errorMessage, invalidate } from "./api.ts";
 import {
   type Connection,
   subscribeToProject,
@@ -99,7 +99,7 @@ export function useProjectSnapshot(
           "projectRole" in snapshot &&
           snapshot.projectRole !== expectedRole
         ) {
-          location.reload();
+          invalidate();
           return false;
         }
         if (task) {

@@ -3,6 +3,7 @@ import { planningCommand } from "../../packages/contracts/api.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
 import type { ProjectRow } from "./projectQueries.ts";
+import { appendRanks } from "./taskOrder.ts";
 import { checkTransition } from "./workflow.ts";
 
 type Tx = postgres.TransactionSql;
@@ -83,12 +84,21 @@ export async function plan(
           await checkTransition(tx, id, config, task, status, false);
         statuses.push(status);
       }
-      await tx`with items as (select n,stage,ord from unnest(${nums}::int[],${statuses}::text[]) with ordinality as x(n,stage,ord)),
- offsets as (select coalesce(max(position),0) base from tasks where project=${id})
- update tasks set sprint=${a.to},version=version+1,
- position=case when ${!destination || a.type === "close"} or status='Backlog' then offsets.base+items.ord else position end,
- status=items.stage
- from items,offsets where project=${id} and num=items.n`;
+      const append = moving.filter(
+        (task) =>
+          !destination || a.type === "close" || task.status === "Backlog",
+      );
+      const ranks = await appendRanks(
+        tx,
+        id,
+        destination ? "Ready" : "Backlog",
+        append.map((task) => task.num),
+      );
+      const positions = new Map(append.map((task, i) => [task.num, ranks[i]]));
+      await tx`update tasks set sprint=${a.to},version=version+1,
+ position=coalesce(items.rank,position),status=items.stage
+ from unnest(${nums}::int[],${statuses}::text[],${nums.map((num) => positions.get(num) ?? null)}::int[]) as items(n,stage,rank)
+ where project=${id} and num=items.n`;
       if (
         a.type === "assign" &&
         active &&
@@ -100,7 +110,8 @@ export async function plan(
       const body = destination
         ? `assigned to ${destination.name}`
         : "returned to backlog";
-      await tx`insert into activity ${tx(nums.map((num) => ({ project: id, num, actor, kind: "sprint", body })))}`;
+      await tx`insert into activity(project,num,actor,kind,body)
+ select ${id},n,${actor},'sprint',${body} from unnest(${nums}::int[]) as moved(n)`;
     }
   }
 }

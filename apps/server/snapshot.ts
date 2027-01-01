@@ -3,13 +3,13 @@ import {
   activityPageSize,
   snapshotQuery,
 } from "../../packages/contracts/api.ts";
-import type { ProjectAccess } from "./access.ts";
+import { checkSession, type ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { type ProjectSettings, projectPeople } from "./projectQueries.ts";
 export function snapshot(
   db: postgres.Sql,
-  { id, admin }: ProjectAccess,
+  { id, admin, user, sessionHash, role }: ProjectAccess,
   query: unknown,
 ) {
   const {
@@ -28,6 +28,12 @@ export function snapshot(
   const lazy = view === "planning" && history === "lazy";
   const metrics = !view || view === "planning";
   return db.begin("isolation level repeatable read", async (tx) => {
+    await checkSession(tx, user, sessionHash);
+    if (!admin) {
+      const [membership] =
+        await tx`select role from memberships where project=${id} and account=${user.id}`;
+      if (!membership || membership.role !== role) fail(403, "accessDenied");
+    }
     const [project] = await tx<
       (ProjectSettings & { revision: number; code: string })[]
     >`select settings,revision,doing,review,coalesce(code,'FIL') code from projects where id=${id}`;

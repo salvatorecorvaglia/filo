@@ -43,9 +43,13 @@ export function validateSettings(old: Config, settings: Config) {
     )
       fail(400, "preserveFieldTypes");
   }
-  for (const f of settings.fields)
-    if (hasChoices(f) && !options(f).length)
-      fail(400, "provideChoices", { name: f.name });
+  for (const f of settings.fields) {
+    if (!hasChoices(f)) continue;
+    const choices = options(f);
+    if (!choices.length) fail(400, "provideChoices", { name: f.name });
+    if (new Set(choices).size !== choices.length)
+      fail(400, "duplicateChoices", { name: f.name });
+  }
   const doing = find("In progress");
   const review = find("Review");
   if (!doing || !review) fail(400, "builtInRoles");

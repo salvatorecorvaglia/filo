@@ -93,7 +93,7 @@ export function BoardGrid({
       onDragCancel={() => drag(undefined)}
       onDragEnd={({ over }) => {
         drag(undefined);
-        if (!moving || !over) return;
+        if (!moving || !over || over.id === moving.num) return;
         const before = tasks.find((t) => t.num === over.id);
         if (
           group(moving) !== (before ? group(before) : over.data.current?.row)
@@ -101,11 +101,17 @@ export function BoardGrid({
           warn(tr("grid.sameLane"));
           return;
         }
+        const status = before?.status ?? over.data.current?.status;
+        if (status === moving.status) {
+          const lane = data.tasks.filter((task) => task.status === status);
+          const index = lane.findIndex((task) => task.num === moving.num);
+          if (index >= 0 && lane[index + 1]?.num === before?.num) return;
+        }
         void send({
           type: "move",
           num: moving.num,
           version: moving.version,
-          status: before?.status ?? over.data.current?.status,
+          status,
           before: before?.num ?? null,
         });
       }}

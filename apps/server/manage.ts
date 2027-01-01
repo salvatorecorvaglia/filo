@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type postgres from "postgres";
 import { accessChange } from "../../packages/contracts/api.ts";
-import { type Authorization, admin } from "./access.ts";
+import { type Authorization, admin, lockManagement } from "./access.ts";
 import { fail } from "./errors.ts";
 import { audit } from "./security.ts";
 
@@ -25,9 +25,10 @@ export function registerManagement(
     return { members, invites };
   });
   app.post(route, async (req) => {
-    const { id, user } = await manager(req);
+    const { id, user, sessionHash } = await manager(req);
     const change = accessChange.parse(req.body);
     await db.begin(async (tx) => {
+      await lockManagement(tx, id, user, sessionHash);
       if (change.action === "revoke") {
         const [invite] =
           await tx`delete from invites where project=${id} and invite_id=${change.id} and expires>now() and (role!='Admin' or ${user.role === "Owner"}) returning role`;
@@ -41,9 +42,6 @@ export function registerManagement(
         );
         return;
       }
-      const [project] =
-        await tx`select id from projects where id=${id} for update`;
-      if (!project) fail(404, "projectNotFound");
       const match = tx`project=${id} and account=${change.id} and role=${change.previous} and exists(select from accounts where id=${change.id} and role='Member')`;
       const changed =
         change.role === null
@@ -59,6 +57,7 @@ export function registerManagement(
         id,
         change.id,
       );
+      await tx`select pg_notify('filo_board',${`access:${change.id}`})`;
       await tx`select pg_notify('filo_board',${id})`;
     });
     return { ok: true };

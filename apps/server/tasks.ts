@@ -1,6 +1,6 @@
 import type postgres from "postgres";
 import { taskCommand } from "../../packages/contracts/tasks.ts";
-import { checkWriter, type ProjectAccess } from "./access.ts";
+import { checkSession, checkWriter, type ProjectAccess } from "./access.ts";
 import { configOf } from "./customize.ts";
 import { fail } from "./errors.ts";
 import { recordBurn } from "./planning.ts";
@@ -13,7 +13,7 @@ import { positionTask } from "./taskOrder.ts";
 import { checkTransition } from "./workflow.ts";
 export function mutateTask(
   db: postgres.Sql,
-  { id, user }: ProjectAccess,
+  { id, user, sessionHash }: ProjectAccess,
   body: unknown,
 ) {
   const command = taskCommand.parse(body);
@@ -22,6 +22,7 @@ export function mutateTask(
       ProjectRow[]
     >`select id,counter,revision,settings,doing,review from projects where id=${id} for update`;
     if (!project) fail(404, "projectNotFound");
+    await checkSession(tx, user, sessionHash);
     await checkWriter(tx, id, user);
     if (
       command.type === "edit" &&
@@ -35,6 +36,12 @@ export function mutateTask(
     if (!old && command.type !== "create") fail(404, "taskNotFound");
     if ("version" in command && command.version !== old?.version)
       fail(409, "taskChangedReopen");
+    if (command.type === "move" && old?.status === command.status) {
+      const [next] =
+        await tx`select num from tasks where project=${id} and status=${old.status} and (position,num)>(${old.position},${num}) order by position,num limit 1`;
+      if (command.before === num || (next?.num ?? null) === command.before)
+        return { num };
+    }
     if ("fields" in command && command.fields.assignee) {
       const [person] = await projectPeople(
         tx,

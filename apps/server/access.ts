@@ -43,7 +43,10 @@ export function authorization(db: postgres.Sql) {
       role = member.role;
       lead = role === "Lead";
     }
-    return { id, user, admin: administrator, lead, role };
+    const sessionHash = digest(
+      typeof token === "string" ? token : token?.cookies.sid,
+    );
+    return { id, user, sessionHash, admin: administrator, lead, role };
   }
 
   return { access, current };
@@ -64,4 +67,28 @@ export async function checkWriter(
     await tx`select role from memberships where project=${id} and account=${user.id}`;
   if (!member || member.role === "Viewer" || (lead && member.role !== "Lead"))
     fail(403, "accessDenied");
+}
+
+// Use wall clock time because now() can predate a long project lock wait.
+export async function checkSession(
+  tx: postgres.TransactionSql,
+  user: Account,
+  hash: string,
+) {
+  const [active] =
+    await tx`select role from accounts join sessions on account=id where id=${user.id} and token=${hash} and expires>clock_timestamp()`;
+  if (!active) fail(401, "signInAgain");
+  if (active.role !== user.role) fail(403, "accessDenied");
+}
+
+export async function lockManagement(
+  tx: postgres.TransactionSql,
+  id: string,
+  user: Account,
+  hash: string,
+) {
+  const [project] = await tx`select id from projects where id=${id} for update`;
+  if (!project) fail(404, "projectNotFound");
+  await checkSession(tx, user, hash);
+  if (!admin(user.role)) fail(403, "administratorRequired");
 }
