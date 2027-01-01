@@ -43,6 +43,7 @@ docker compose up -d --build
 Run these from the repository root:
 
 ```sh
+pnpm audit --audit-level high
 pnpm check
 pnpm build
 ```
@@ -61,9 +62,8 @@ The smoke tests use a temporary PostgreSQL database and require no external serv
 
 ### Release checks
 
-CI runs the following checks after installing dependencies. The Docker suites create separate projects with random credentials and clean up their own resources. Set `FILO_BROWSER_PORT` to change the isolated browser port from 38675.
-
 ```sh
+pnpm audit --audit-level high
 pnpm check
 pnpm build
 pnpm test:coverage

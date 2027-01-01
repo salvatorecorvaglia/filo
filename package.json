@@ -9,7 +9,7 @@
     "dev": "node scripts/dev.mjs",
     "build": "tsc && vite build apps/web",
     "start": "node apps/server/main.ts",
-    "test:coverage": "node --experimental-test-coverage --test-coverage-include='packages/contracts/*.ts' --test-coverage-include='apps/server/*.ts' --test-coverage-include='apps/web/*.ts' --test-coverage-include='apps/web/board/*.ts' --test-coverage-include='apps/web/tasks/*.ts' --test-coverage-include='apps/web/sync/*.ts' --test tests/*.test.mjs",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-lines=70 --test-coverage-branches=80 --test-coverage-functions=65 --test-coverage-include='packages/contracts/*.ts' --test-coverage-include='apps/server/*.ts' --test-coverage-include='apps/web/*.ts' --test-coverage-include='apps/web/board/*.ts' --test-coverage-include='apps/web/tasks/*.ts' --test-coverage-include='apps/web/sync/*.ts' --test tests/*.test.mjs",
     "test:regression": "node --test tests/regression.mjs tests/realtime.mjs tests/phase0.mjs",
     "test:baseline": "sh tests/baseline.sh",
     "test:scale": "node tests/board-scale.mjs && node tests/visual.mjs",

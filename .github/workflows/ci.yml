@@ -4,30 +4,176 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read
 
+concurrency:
+  group: filo-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
 jobs:
-  test:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
+  workflows:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v6
-      - uses: actions/setup-node@v7
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+        env:
+          GOBIN: ${{ runner.temp }}/bin
+      - run: '"$RUNNER_TEMP/bin/actionlint" -color'
+
+  quality:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - &pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115
+      - &node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: 24
-          package-manager-cache: false
-      - run: npm install --global pnpm@12.31.0
-      - run: pnpm install --frozen-lockfile
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+      - &install
+        run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm build
-      - run: pnpm test:coverage
-      - run: pnpm exec playwright install --with-deps chromium firefox webkit
-      - run: pnpm test:regression
-      - run: pnpm test:interface
-      - run: pnpm test:scale
-      - name: API, security, concurrency and payload budgets
-        run: pnpm test:baseline
-      - name: Browser and accessibility checks
-        run: sh tests/browser-isolated.sh
+
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - run: pnpm audit --audit-level high
+
+  unit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm test:coverage 2>&1 | tee coverage.log
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: node-coverage
+          path: coverage.log
+          retention-days: 7
+
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FILO_DIAGNOSTICS: test-results
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: mkdir -p test-results
+      - run: pnpm test:regression 2>&1 | tee test-results/output.log
+      - run: pnpm test:interface 2>&1 | tee test-results/interface.log
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: regression-diagnostics
+          path: test-results/
+          retention-days: 7
+
+  performance:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FILO_DIAGNOSTICS: test-results
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm build
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: mkdir -p test-results
+      - run: pnpm test:scale 2>&1 | tee test-results/output.log
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: performance-diagnostics
+          path: test-results/
+          retention-days: 7
+
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      FILO_DIAGNOSTICS: test-results
+    steps:
+      - *checkout
+      - run: mkdir -p test-results
+      - run: pnpm test:baseline 2>&1 | tee test-results/output.log
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: integration-diagnostics
+          path: test-results/
+          retention-days: 7
+
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    env:
+      FILO_DIAGNOSTICS: test-results
+      BROWSER: ${{ matrix.browser }}
+    steps:
+      - *checkout
+      - *pnpm
+      - *node
+      - *install
+      - run: pnpm exec playwright install --with-deps "$BROWSER"
+      - run: mkdir -p test-results
+      - run: sh tests/browser-isolated.sh "$BROWSER" 2>&1 | tee test-results/output.log
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: browser-${{ matrix.browser }}-diagnostics
+          path: test-results/
+          retention-days: 7
+
+  test:
+    if: always()
+    needs:
+      - workflows
+      - quality
+      - audit
+      - unit
+      - regression
+      - performance
+      - integration
+      - browser
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require all checks to pass
+        env:
+          SUCCESS: ${{ !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped') }}
+        run: test "$SUCCESS" = true

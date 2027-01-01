@@ -150,6 +150,19 @@ try {
   await scan("Login");
   assert.deepEqual(errors, []);
   console.log("Browser and accessibility checks passed");
+} catch (error) {
+  if (process.env.FILO_DIAGNOSTICS) {
+    const pages = browser.contexts().flatMap((context) => context.pages());
+    for (const [index, page] of pages.entries()) {
+      await page
+        .screenshot({
+          path: `${process.env.FILO_DIAGNOSTICS}/page-${index}.png`,
+          timeout: 5000,
+        })
+        .catch(console.error);
+    }
+  }
+  throw error;
 } finally {
   await browser.close();
 }
