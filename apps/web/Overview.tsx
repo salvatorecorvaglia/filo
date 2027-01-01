@@ -88,6 +88,7 @@ function InviteForm({
   changed: () => void;
 }) {
   const { t } = useTranslation();
+  const [admin, setAdmin] = useState(false);
   const [grant, share] = useState<{
     link: string;
     role: string;
@@ -130,7 +131,11 @@ function InviteForm({
           aria-label={t("overview.accessRole")}
           name="role"
           disabled={busy}
-          onChange={() => share(undefined)}
+          onChange={(e) => {
+            setAdmin(e.target.value === "Admin");
+            share(undefined);
+            warn("");
+          }}
         >
           <option value="Member">{roleLabel("Member", t)}</option>
           <option value="Viewer">{roleLabel("Viewer", t)}</option>
@@ -142,18 +147,53 @@ function InviteForm({
         </button>
       </div>
       {error && <p role="alert">{error}</p>}
+      {admin && (
+        <p role="status" className="result-notice">
+          {t("common.adminScope")}
+        </p>
+      )}
       {grant && (
-        <label>
-          <Check /> {t("overview.invitationReady")} {grant.project} ·{" "}
-          {roleLabel(grant.role, t)}
-          <input
-            readOnly
-            value={grant.link}
-            onFocus={(e) => e.target.select()}
-          />
-        </label>
+        <>
+          <label>
+            <Check /> {t("overview.invitationReady")} {grant.project} ·{" "}
+            {roleLabel(grant.role, t)}
+            <input
+              readOnly
+              value={grant.link}
+              onFocus={(e) => e.target.select()}
+            />
+          </label>
+          <CopyInvitation key={grant.link} link={grant.link} />
+        </>
       )}
     </form>
+  );
+}
+function CopyInvitation({ link }: { link: string }) {
+  const { t } = useTranslation();
+  const [result, setResult] = useState<"copied" | "manual">();
+  return (
+    <div className="row">
+      <button
+        type="button"
+        onClick={async (e) => {
+          const input = e.currentTarget.form?.querySelector("input[readonly]");
+          try {
+            await navigator.clipboard.writeText(link);
+            setResult("copied");
+          } catch {
+            if (input instanceof HTMLInputElement && input.isConnected) {
+              input.focus();
+              input.select();
+            }
+            setResult("manual");
+          }
+        }}
+      >
+        {t("common.copy")}
+      </button>
+      <span role="status">{result && t(`common.${result}`)}</span>
+    </div>
   );
 }
 export function Overview({
@@ -191,6 +231,7 @@ export function Overview({
             })}
           </div>
           <ProjectDashboard
+            role={project.role}
             key={project.id}
             project={project.id}
             user={user.id}

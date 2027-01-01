@@ -20,8 +20,8 @@ const field = {
   archived: false,
   options: "",
 };
-async function board(t, data) {
-  const page = await boardPage(browser, data, fixture().session, {
+async function board(t, data, session = fixture().session) {
+  const page = await boardPage(browser, data, session, {
     width: 1366,
     height: 850,
   });
@@ -343,4 +343,58 @@ test("planning loads history only on expansion and pages through older updates",
   await page.getByText("Later updates").click();
   await page.getByText("Earlier updates").waitFor();
   assert.deepEqual(cursors, [null, "2", null]);
+});
+
+test("keyboard users can clear search and open a deadline in place", async (t) => {
+  const { data, session } = fixture();
+  session.user.id = crypto.randomUUID();
+  Object.assign(data.tasks[0], {
+    assignee: session.user.id,
+    due: "2031-02-11",
+  });
+  const page = await board(t, data, session);
+  await page.keyboard.press("Alt+Slash");
+  const search = page.locator(".task-search input");
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await search.fill("Initial");
+  await page.getByRole("button", { name: "Open FIL-1", exact: true }).click();
+  await page.locator("dialog input[name=title]").waitFor();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Clear search" }).click();
+  assert.equal(await search.inputValue(), "");
+  assert.ok(await search.evaluate((el) => el === document.activeElement));
+  await page
+    .locator("aside nav")
+    .getByRole("button", { name: "Overview", exact: true })
+    .click();
+  const deadline = page.locator(".deadline-title");
+  await deadline.press("Enter");
+  assert.equal(
+    await page.locator("dialog input[name=title]").inputValue(),
+    "Initial",
+  );
+  await page.keyboard.press("Escape");
+  await page.locator(".deadline-title:focus").waitFor();
+});
+test("invitation scope and manual copy fallback", async (t) => {
+  const page = await board(t, fixture().data);
+  await page.route("**/invites", (route) =>
+    route.fulfill({ json: { link: "https://filo.test/invite/example" } }),
+  );
+  await page
+    .getByRole("button", { name: "Manage workspace", exact: true })
+    .click();
+  const role = page.getByLabel("Access role", { exact: true });
+  await role.selectOption("Admin");
+  const warning = page.getByText(/Admins can manage every project/);
+  await warning.waitFor();
+  await role.selectOption("Viewer");
+  assert.equal(await warning.count(), 0);
+  await page.getByRole("button", { name: "Create link" }).click();
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await page.getByText(/copy it manually/).waitFor();
+  assert.equal(
+    await page.evaluate(() => window.getSelection().toString()),
+    "https://filo.test/invite/example",
+  );
 });

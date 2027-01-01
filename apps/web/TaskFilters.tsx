@@ -89,7 +89,8 @@ export function TaskFilters({
         {active.map(({ key, options, title }) => (
           <span key={key}>
             {title} ·{" "}
-            {options.find(([id]) => id === current[key])?.[1] ?? current[key]}
+            {options.find(([id]) => id === current[key])?.[1] ??
+              (key === "label" ? current[key] : t("common.unavailable"))}
           </span>
         ))}
       </summary>

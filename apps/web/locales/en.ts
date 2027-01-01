@@ -1,5 +1,15 @@
 const en = {
   common: {
+    matches: "Matching tasks · {{total}}",
+    openMatch: "Open {{id}}",
+    recovered: "Live updates restored.",
+    interrupted: "Live updates paused. Data may be out of date.",
+    adminScope: "Admins can manage every project in this workspace.",
+    copy: "Copy link",
+    copied: "Link copied",
+    manual: "Select the link and copy it manually.",
+    clearSearch: "Clear search",
+    unavailable: "Unavailable",
     language: "Language",
     choose: "Choose…",
     points: "{{value}} pts",

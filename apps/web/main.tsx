@@ -237,7 +237,9 @@ function App() {
             >
               <Search />
               <span>{t("ui.commands")}</span>
-              <kbd>⌘ K</kbd>
+              <kbd>
+                {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K
+              </kbd>
             </button>
             <Navigation
               admin={user.role !== "Member"}

@@ -1,4 +1,4 @@
-import { lazy, useEffect, useMemo, useState } from "react";
+import { lazy, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../packages/contracts/config.ts";
 import type { Task } from "../../packages/contracts/tasks.ts";
@@ -26,8 +26,7 @@ import "./planning.css";
 import { Agenda } from "./Agenda.tsx";
 import { BoardGrid } from "./BoardGrid.tsx";
 import { selectTasks } from "./board/filters.ts";
-import { TaskDrawer } from "./TaskDrawer.tsx";
-import { useProjectSnapshot } from "./useProjectSnapshot.ts";
+import { useTaskWorkspace } from "./useTaskWorkspace.tsx";
 
 type Status = Task["status"];
 export function Board({
@@ -52,34 +51,30 @@ export function Board({
   const filters = useBoardFilters(user, project.id, page, mine);
   const { layoutId, agenda, extra, activeFilters, sprint, query, archive } =
     filters;
-  const [quick, setQuick] = useState(false);
-  const [draft, setDraft] = useState<Task>();
-  const viewer = project.role === "Viewer";
 
   const {
     data,
-    error,
-    warn,
     status,
     busy,
-    history,
+    warn,
     missingResults,
-    historyPending,
-    changeHistory,
     syncError,
-    loadedTask,
-    saved,
-    refresh,
     afterSave,
     send,
     sendPlanning,
-  } = useProjectSnapshot(
+    draft,
+    setDraft,
+    setQuick,
+    viewer,
+    alert,
+    syncAlert,
+    drawer,
+  } = useTaskWorkspace(
     path,
     page,
-    draft?.num,
+    project.role,
     archive || page === "Customize",
     !!query,
-    project.role,
   );
   const planning = page === "Planning",
     backlog = page === "Backlog",
@@ -110,35 +105,21 @@ export function Board({
       extra,
     });
   }, [data, query, scope, backlog, archive, layout, mine, user, extra]);
-  const taskIndex = useMemo(
-    () => new Map(data?.tasks.map((task) => [task.num, task])),
-    [data],
-  );
-  useEffect(() => {
-    if (
-      !draft?.num ||
-      draft.description !== undefined ||
-      loadedTask !== draft.num
-    )
-      return;
-    const full = taskIndex.get(draft.num);
-    if (full?.version === draft.version && full.description !== undefined)
-      setDraft(full);
-  }, [draft, loadedTask, taskIndex]);
   const visible = useMemo(() => new Set(columns.map((c) => c.id)), [columns]);
+  const matches =
+    query.trim() &&
+    !planning &&
+    !list &&
+    !backlog &&
+    !agenda &&
+    !missingResults &&
+    !syncError
+      ? tasks.filter((task) => visible.has(task.status))
+      : [];
   const indicator = (
     <small className="sync-state" data-state={status}>
       {t(`board.${status}`)}
     </small>
-  );
-  const syncAlert = syncError && (
-    <div role="alert">
-      {saved ? `${t("board.savedOutdated")} ` : ""}
-      <span>{syncError}</span>{" "}
-      <button type="button" onClick={() => void refresh()}>
-        {t("board.retryRefresh")}
-      </button>
-    </div>
   );
   if (!data)
     return (
@@ -203,7 +184,7 @@ export function Board({
             : null,
       archived: false,
     });
-  const alert = error && <p role="alert">{error}</p>;
+
   return (
     <div className="board">
       <span className="sr-only" id="move-help">
@@ -237,6 +218,16 @@ export function Board({
           add(status);
         }}
       />
+      {matches.length > 0 && (
+        <div className="row search-results">
+          <span role="status">
+            {t("common.matches", { total: matches.length })}
+          </span>
+          <button type="button" onClick={() => setDraft(matches[0])}>
+            {t("common.openMatch", { id: `${data.code}-${matches[0].num}` })}
+          </button>
+        </div>
+      )}
       {missingResults && !syncError && (
         <p className="result-notice" role="status">
           {t(archive ? "board.loadingArchive" : "board.searching")}
@@ -361,31 +352,7 @@ export function Board({
           }}
         />
       )}
-      {draft && (
-        <TaskDrawer
-          quick={quick}
-          {...{
-            draft,
-            data,
-            viewer,
-            taskIndex,
-            history,
-            change: changeHistory,
-            pending: historyPending,
-            send,
-            alert,
-            syncAlert,
-            edit: (next) => {
-              setQuick(false);
-              setDraft(next);
-            },
-            warn,
-            loadedTask,
-            syncError,
-            busy,
-          }}
-        />
-      )}
+      {drawer}
     </div>
   );
 }

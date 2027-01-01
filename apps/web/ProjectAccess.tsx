@@ -56,7 +56,7 @@ export function ProjectAccess({
           {!data.members.length && <p>{t("access.empty")}</p>}
           {data.members.map((m) => (
             <div className="line" key={m.id}>
-              <span>
+              <span id={`access-m-${m.id}`}>
                 {m.name} · {m.email}
               </span>
               <select
@@ -88,6 +88,7 @@ export function ProjectAccess({
                 ))}
               </select>
               <button
+                aria-describedby={`access-m-${m.id}`}
                 type="button"
                 disabled={busy}
                 onClick={() => {
@@ -110,13 +111,14 @@ export function ProjectAccess({
           {!data.invites.length && <p>{t("access.empty")}</p>}
           {data.invites.map((invite) => (
             <div className="line" key={invite.id}>
-              <span>
+              <span id={`access-invite-${invite.id}`}>
                 {roleLabel(invite.role, t)} · {t("access.expires")}{" "}
                 {new Date(invite.expires).toLocaleString(
                   localeFor(i18n.resolvedLanguage ?? "it"),
                 )}
               </span>
               <button
+                aria-describedby={`access-invite-${invite.id}`}
                 disabled={busy}
                 type="button"
                 onClick={() => {

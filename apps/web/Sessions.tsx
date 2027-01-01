@@ -41,9 +41,9 @@ export function Sessions() {
       }}
     >
       <summary>{t("sessions.summary")}</summary>
-      {sessions.map((s) => (
+      {sessions.map((s, index) => (
         <div className="line" key={s.id}>
-          <span>
+          <span id={`session-info-${index}`}>
             {s.current ? t("sessions.thisSession") : t("sessions.otherSession")}{" "}
             ·{" "}
             {t("sessions.expires", {
@@ -53,6 +53,7 @@ export function Sessions() {
             })}
           </span>
           <button
+            aria-describedby={`session-info-${index}`}
             type="button"
             disabled={busy}
             onClick={() => void load({ action: "revoke", id: s.id })}

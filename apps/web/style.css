@@ -718,7 +718,7 @@ aside nav button svg {
   color: var(--hint);
   background: transparent;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
 .theme:hover:enabled {
@@ -903,7 +903,7 @@ section form .brandLogo {
   font-weight: 700;
   color: #fff;
   background: linear-gradient(135deg, #6366f1, #4f46e5);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
 .workspace div {
@@ -1333,6 +1333,15 @@ article > header {
 }
 .deadlines .deadline-title {
   flex: 1 1 160px;
+  min-width: 0;
+  text-align: left;
+  justify-content: flex-start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--accent-ink);
+  padding: var(--space-1);
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .deadlines time,
 .deadlines small {

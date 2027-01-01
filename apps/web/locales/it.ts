@@ -1,5 +1,17 @@
 const it = {
   common: {
+    matches: "Attività trovate · {{total}}",
+    openMatch: "Apri {{id}}",
+    recovered: "Aggiornamenti in tempo reale ripristinati.",
+    interrupted:
+      "Aggiornamenti in tempo reale sospesi. I dati potrebbero non essere aggiornati.",
+    adminScope:
+      "Gli amministratori possono gestire tutti i progetti di questo spazio di lavoro.",
+    copy: "Copia link",
+    copied: "Link copiato",
+    manual: "Seleziona il link e copialo manualmente.",
+    clearSearch: "Cancella ricerca",
+    unavailable: "Non disponibile",
     language: "Lingua",
     choose: "Scegli…",
     points: "{{value}} punti",

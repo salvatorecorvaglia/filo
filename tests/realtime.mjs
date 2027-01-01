@@ -43,11 +43,13 @@ test("slow snapshots make progress during refresh bursts and reconnect after a d
     await page.getByText("Updated", { exact: true }).waitFor();
     await sockets[0].close();
     await page.getByText(/Disconnected/).waitFor();
+    await page.getByText(/Live updates paused/).waitFor();
     await until(() => sockets.length === 2);
     sockets[1].send("refresh");
     await until(() => requests.length >= 3);
     await requests[2].fulfill({ json: data });
     await page.getByText("● Live").waitFor();
+    await page.getByText("Live updates restored.").waitFor();
     await page.locator(".details").click();
     await until(() =>
       requests.some((r) => r.request().url().includes("task=")),

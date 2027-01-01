@@ -63,7 +63,14 @@ export function SprintSummary({
               })}
             </small>
           </div>
-          <progress max={Math.max(s.capacity, estimate)} value={estimate} />
+          <progress
+            aria-label={t("planning.capacity", {
+              estimate,
+              capacity: s.capacity,
+            })}
+            max={Math.max(s.capacity, estimate)}
+            value={estimate}
+          />
           {s.state === "active" && (
             <div>
               {t("planning.activeProgress", {

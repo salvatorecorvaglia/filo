@@ -2,40 +2,36 @@ import { ArrowRight, CalendarDays, Columns3, ListChecks } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { byDeadline } from "./groupAgenda.ts";
 import { localeFor } from "./labels.ts";
-import { useProjectSnapshot } from "./useProjectSnapshot.ts";
+import { useTaskWorkspace } from "./useTaskWorkspace.tsx";
 import { useToday } from "./useToday.ts";
 
 export function ProjectDashboard({
   project,
+  role,
   user,
   openPage,
 }: {
   project: string;
+  role: string;
   user: string;
   openPage: (page: string) => void;
 }) {
   const { t, i18n } = useTranslation();
   const today = useToday();
-  const { data, syncError, refresh, status } = useProjectSnapshot(
+  const { data, syncAlert, alert, drawer, setDraft } = useTaskWorkspace(
     `projects/${project}`,
     "Board",
+    role,
   );
-  if (syncError)
-    return (
-      <div role="alert">
-        {syncError}{" "}
-        <button type="button" onClick={() => void refresh()}>
-          {t("board.retryRefresh")}
-        </button>
-      </div>
-    );
-  if (!data) return <p role="status">{t("auth.opening")}</p>;
+  if (!data) return syncAlert || <p role="status">{t("auth.opening")}</p>;
   const open = data.tasks.filter((task) => !task.complete && !task.archived);
   const mine = open.filter((task) => task.assignee === user);
   const due = mine
     .sort(byDeadline)
     .flatMap((task) =>
-      task.due ? [{ num: task.num, title: task.title, date: task.due }] : [],
+      task.due
+        ? [{ num: task.num, title: task.title, date: task.due, source: task }]
+        : [],
     )
     .slice(0, 4);
   const sprint = data.sprints.find((s) => s.state === "active");
@@ -49,9 +45,12 @@ export function ProjectDashboard({
   );
   return (
     <>
-      {status === "disconnected" || status === "stale" ? (
-        <p role="status">{t(`board.${status}`)}</p>
-      ) : null}
+      {drawer || (
+        <>
+          {syncAlert}
+          {alert}
+        </>
+      )}
       <div className="dashboard-links">
         <button
           className="dashboard-link"
@@ -121,7 +120,13 @@ export function ProjectDashboard({
                 <small>
                   {data.code}-{task.num}
                 </small>
-                <span className="deadline-title">{task.title}</span>
+                <button
+                  type="button"
+                  className="deadline-title"
+                  onClick={() => setDraft(task.source)}
+                >
+                  {task.title}
+                </button>
                 <time
                   dateTime={task.date}
                   className={task.date < today ? "overdue" : undefined}

@@ -51,21 +51,29 @@ dialog form label {
   margin: 12px 0;
 }
 
-.toolbar label {
+.toolbar .task-search {
   position: relative;
   display: flex;
   align-items: center;
   margin: 0;
 }
 
-.toolbar label input {
+.toolbar .task-search input {
   width: 190px;
   height: var(--control-size);
-  padding: 7px 10px 7px 32px;
+  padding: 7px var(--control-size) 7px 32px;
   margin: 0;
   font-size: var(--font-control);
 }
 
+.task-search .clear-search {
+  position: absolute;
+  right: 0;
+  width: var(--control-size);
+  height: var(--control-size);
+  padding: 0;
+  justify-content: center;
+}
 .board select.scope,
 .toolbar select.scope {
   width: auto;
@@ -350,7 +358,7 @@ dialog form > .row {
   height: 14px;
 }
 
-.toolbar label svg {
+.toolbar .task-search > svg {
   position: absolute;
   left: 10px;
   width: 15px;
@@ -520,12 +528,12 @@ dialog > .toolbar button:hover:enabled {
     font-size: 20px;
   }
 
-  .toolbar label {
+  .toolbar .task-search {
     order: 3;
     width: 100%;
   }
 
-  .toolbar label input {
+  .toolbar .task-search input {
     width: 100%;
   }
 
@@ -574,4 +582,19 @@ dialog .task-actions .archive {
 dialog input[name="title"] {
   font-size: 16px;
   font-weight: 600;
+}
+
+@media (max-width: 760px) {
+  .toolbar .task-search input,
+  dialog :is(input, textarea, select) {
+    font-size: 16px;
+  }
+}
+
+.search-results {
+  margin-block: var(--space-2);
+  font-size: var(--font-control);
+}
+.search-results [role="status"] {
+  color: var(--ink-soft);
 }

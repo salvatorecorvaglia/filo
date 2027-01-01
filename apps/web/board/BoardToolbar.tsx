@@ -1,4 +1,4 @@
-import { Archive, Plus, Search } from "lucide-react";
+import { Archive, Plus, Search, X } from "lucide-react";
 import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../../packages/contracts/config.ts";
@@ -79,7 +79,7 @@ export function BoardToolbar({
             </option>
           ))}
         </select>
-        <label>
+        <div className="task-search">
           <Search />
           <input
             ref={searchInput}
@@ -94,7 +94,20 @@ export function BoardToolbar({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
-        </label>
+          {query && (
+            <button
+              type="button"
+              className="clear-search"
+              aria-label={t("common.clearSearch")}
+              onClick={() => {
+                setQuery("");
+                searchInput.current?.focus();
+              }}
+            >
+              <X />
+            </button>
+          )}
+        </div>
         <button
           type="button"
           aria-pressed={archive}

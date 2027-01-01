@@ -84,6 +84,19 @@ export function TaskDrawer({
     draft.description ??
     (latest?.version === draft.version ? latest.description : undefined);
   const waiting = description === undefined;
+  const wasWaiting = useRef(waiting);
+  useLayoutEffect(() => {
+    const input = titleInput.current;
+    if (
+      wasWaiting.current &&
+      !waiting &&
+      input &&
+      document.activeElement ===
+        input.closest("dialog")?.querySelector(".toolbar button")
+    )
+      input.focus();
+    wasWaiting.current = waiting;
+  }, [waiting]);
   return (
     <Dialog
       label={t("drawer.label")}
@@ -304,17 +317,19 @@ export function TaskDrawer({
         </fieldset>
       </form>
       {!stale && latest && latest.version !== draft.version && (
-        <button
-          type="button"
-          onClick={() => {
-            if (!canDiscard(dirty)) return;
-            markDirty(false);
-            edit(latest);
-            warn("");
-          }}
-        >
-          {t("drawer.changedElsewhere")}
-        </button>
+        <div role="alert">
+          <button
+            type="button"
+            onClick={() => {
+              if (!canDiscard(dirty)) return;
+              markDirty(false);
+              edit(latest);
+              warn("");
+            }}
+          >
+            {t("drawer.changedElsewhere")}
+          </button>
+        </div>
       )}
       {!!draft.num && (
         <TaskActivity
