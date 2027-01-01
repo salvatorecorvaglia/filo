@@ -70,7 +70,13 @@ export const apiError = z.object({
 });
 
 export const sessions = z.array(
-  z.object({ id: z.uuid(), current: z.boolean(), expires: z.string() }),
+  z.object({
+    id: z.uuid(),
+    current: z.boolean(),
+    expires: z.string(),
+    device: z.string().max(64).nullish(),
+    signedInAt: z.string().nullish(),
+  }),
 );
 export const projectRole = z.enum(["Lead", "Member", "Viewer"]);
 export const session = z.union([

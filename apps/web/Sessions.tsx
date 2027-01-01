@@ -14,6 +14,8 @@ export function Sessions() {
   const [sessions, setSessions] = useState<SessionInfo[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const format = (date: string) =>
+    new Date(date).toLocaleString(localeFor(i18n.resolvedLanguage ?? "it"));
   async function load(command?: SessionCommand) {
     setBusy(true);
     setError("");
@@ -45,12 +47,12 @@ export function Sessions() {
         <div className="line" key={s.id}>
           <span id={`session-info-${index}`}>
             {s.current ? t("sessions.thisSession") : t("sessions.otherSession")}{" "}
-            ·{" "}
-            {t("sessions.expires", {
-              date: new Date(s.expires).toLocaleString(
-                localeFor(i18n.resolvedLanguage ?? "it"),
-              ),
-            })}
+            {s.device && <>· {s.device} </>}
+            <br />
+            {s.signedInAt && (
+              <>{t("sessions.signedIn", { date: format(s.signedInAt) })} · </>
+            )}
+            {t("sessions.expires", { date: format(s.expires) })}
           </span>
           <button
             aria-describedby={`session-info-${index}`}

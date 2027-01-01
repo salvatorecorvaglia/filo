@@ -9,6 +9,8 @@ async function request(path, body, cookie = "", status = 200) {
     method: body ? "POST" : "GET",
     headers: {
       origin,
+      "user-agent":
+        "Mozilla/5.0 (Android 13) Chrome/121.0 Mobile private-marker",
       cookie,
       "content-type": "application/json",
       "x-forwarded-for": "192.0.2.1",
@@ -39,6 +41,10 @@ const credentials = {
 const first = await request("auth/login", credentials);
 const second = await request("auth/login", credentials);
 const sessions = (await request("sessions", undefined, first.cookie)).data;
+const own = sessions.find((s) => s.current);
+assert.equal(own.device, "Chrome · Android");
+assert.ok(Date.parse(own.signedInAt) < Date.parse(own.expires));
+assert.ok(!JSON.stringify(sessions).includes("private-marker"));
 assert.ok(sessions.some((s) => !s.current));
 const secondId = (
   await request("sessions", undefined, second.cookie)

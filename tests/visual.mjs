@@ -12,6 +12,7 @@ try {
     width: 1366,
     height: 850,
   });
+  await page.clock.setFixedTime(new Date("2026-12-30T12:00:00Z"));
   await page.goto("http://filo.test");
   await page.locator(".details").waitFor();
   await page

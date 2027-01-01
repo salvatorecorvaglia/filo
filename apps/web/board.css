@@ -92,7 +92,7 @@ dialog form label {
 }
 
 dialog form > textarea + button {
-  margin-top: 8px;
+  margin-top: var(--space-2);
 }
 
 .board button {
@@ -109,7 +109,7 @@ dialog form > textarea + button {
   color: var(--hint);
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 
 dialog > .toolbar button {
@@ -124,7 +124,7 @@ dialog > .toolbar button {
 }
 
 dialog form > .row {
-  margin-top: 16px;
+  margin-top: var(--space-4);
 }
 
 .board .primary {
@@ -160,7 +160,7 @@ dialog form > .row {
   padding: 8px 6px 8px 8px;
   background: var(--lane);
   border: 1px solid transparent;
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   transition:
     background 0.15s,
     border-color 0.15s;
@@ -192,7 +192,7 @@ dialog form > .row {
 
 .laneTitle small {
   margin-left: 2px;
-  font-size: 11.5px;
+  font-size: var(--font-caption-large);
   font-weight: 500;
   color: var(--hint);
   font-variant-numeric: tabular-nums;
@@ -218,7 +218,7 @@ dialog form > .row {
 }
 
 .slot {
-  padding-bottom: 8px;
+  padding-bottom: var(--space-2);
 }
 
 /* Let the browser skip offscreen layout while keeping keyboard and drag targets mounted. */
@@ -233,7 +233,7 @@ dialog form > .row {
   overflow-wrap: anywhere;
   background: var(--panel);
   border: 1px solid var(--card-border);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-sm);
   transition:
     background 0.15s,
@@ -256,7 +256,7 @@ dialog form > .row {
   text-align: left;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--radius-control);
 }
 
 .board .details:focus-visible {
@@ -269,7 +269,7 @@ dialog form > .row {
 
 .details small {
   display: block;
-  font-size: 11px;
+  font-size: var(--font-caption);
   line-height: 1.4;
   color: var(--hint);
 }
@@ -290,14 +290,14 @@ dialog form > .row {
   padding: 2px 8px;
   margin: 6px 4px 0 0;
   overflow: hidden;
-  font-size: 10.5px;
+  font-size: var(--font-caption-small);
   font-style: normal;
   font-weight: 500;
   color: var(--ink-soft);
   text-overflow: ellipsis;
   white-space: nowrap;
   border: 1px solid var(--line);
-  border-radius: 999px;
+  border-radius: var(--radius-pill);
 }
 
 .grip {
@@ -316,7 +316,7 @@ dialog form > .row {
   cursor: grab;
   background: transparent;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   opacity: 0;
   transition:
     opacity 0.15s,
@@ -349,7 +349,7 @@ dialog form > .row {
   gap: var(--space-2);
   align-items: center;
   margin-top: 10px;
-  font-size: 11px;
+  font-size: var(--font-caption);
   color: var(--hint);
 }
 
@@ -407,7 +407,7 @@ dialog form > .row {
   font-size: var(--font-control);
   background: var(--panel);
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: var(--radius-control);
   box-shadow: var(--shadow-md);
   transform: rotate(2deg);
 }
@@ -425,7 +425,7 @@ dialog {
   color: var(--ink);
   background: var(--modal);
   border: 1px solid var(--line-soft);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-lg);
 }
 
@@ -499,19 +499,19 @@ dialog > .toolbar button:hover:enabled {
 .event {
   padding: 12px 0;
   overflow-wrap: anywhere;
-  font-size: 12.5px;
+  font-size: var(--font-label);
   white-space: pre-wrap;
   border-bottom: 1px solid var(--line-soft);
 }
 
 .event small {
   margin-left: 6px;
-  font-size: 11px;
+  font-size: var(--font-caption);
   color: var(--hint);
 }
 
 .event div {
-  margin-top: 4px;
+  margin-top: var(--space-1);
   color: var(--ink-soft);
 }
 
@@ -525,7 +525,7 @@ dialog > .toolbar button:hover:enabled {
   }
 
   .toolbar h1 {
-    font-size: 20px;
+    font-size: var(--font-heading);
   }
 
   .toolbar .task-search {
@@ -571,7 +571,7 @@ dialog > .toolbar button:hover:enabled {
 }
 dialog .task-actions {
   justify-content: flex-end;
-  padding-top: 16px;
+  padding-top: var(--space-4);
   border-top: 1px solid var(--line-soft);
   margin-bottom: 0;
 }
@@ -580,14 +580,14 @@ dialog .task-actions .archive {
   margin-right: auto;
 }
 dialog input[name="title"] {
-  font-size: 16px;
+  font-size: var(--font-input);
   font-weight: 600;
 }
 
 @media (max-width: 760px) {
   .toolbar .task-search input,
   dialog :is(input, textarea, select) {
-    font-size: 16px;
+    font-size: var(--font-input);
   }
 }
 

@@ -14,7 +14,7 @@ export function registerSessions(
   app.get("/api/v1/sessions", async (req) => {
     const user = await current(req.cookies.sid);
     if (!user) fail(401, "signInAgain");
-    return db`select session_id as id,expires::text,token=${digest(req.cookies.sid)} as current from sessions where account=${user.id} and expires>now() order by sessions.expires desc`;
+    return db`select session_id as id,device,signed_in_at::text as "signedInAt",expires::text,token=${digest(req.cookies.sid)} as current from sessions where account=${user.id} and expires>now() order by sessions.expires desc`;
   });
   app.post(
     "/api/v1/sessions",

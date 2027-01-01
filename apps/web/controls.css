@@ -1,4 +1,24 @@
 main {
+  --font-micro: 9.5px;
+  --font-badge: 10px;
+  --font-caption-small: 10.5px;
+  --font-caption: 11px;
+  --font-caption-large: 11.5px;
+  --font-label: 12.5px;
+  --font-lead: 15px;
+  --font-input: 16px;
+  --font-subtitle: 18px;
+  --font-heading: 20px;
+  --font-title-compact: 23px;
+  --font-display: 28px;
+  --radius-xs: 4px;
+  --radius-sm: 5px;
+  --radius-compact: 6px;
+  --radius-md: 9px;
+  --radius-lg: 10px;
+  --radius-panel-compact: 11px;
+  --radius-xl: 14px;
+  --radius-pill: 999px;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
@@ -283,7 +303,7 @@ kbd {
 }
 .custom input[type="color"]::-webkit-color-swatch {
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
 }
 .custom input[type="color"]::-webkit-color-swatch-wrapper {
   padding: 1px;
@@ -302,7 +322,7 @@ kbd {
 .custom .swatch span {
   width: 22px;
   height: 22px;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
 }
 .swatch[aria-pressed="true"] {
   outline: 2px solid var(--focus);

@@ -288,6 +288,7 @@ const en = {
     createProject: "Create project",
   },
   sessions: {
+    signedIn: "Signed in {{date}}",
     summary: "Sessions and password",
     thisSession: "This session",
     otherSession: "Other session",

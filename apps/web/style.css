@@ -153,7 +153,7 @@ h1 {
 
 h2 {
   margin: 10px 0 4px;
-  font-size: 18px;
+  font-size: var(--font-subtitle);
   font-weight: 600;
   letter-spacing: -0.02em;
 }
@@ -175,7 +175,7 @@ p {
 }
 
 main .content p:first-child {
-  font-size: 11px;
+  font-size: var(--font-caption);
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -198,7 +198,7 @@ a {
 label {
   display: block;
   margin: 12px 0;
-  font-size: 12.5px;
+  font-size: var(--font-label);
   font-weight: 600;
   color: var(--ink-soft);
 }
@@ -236,13 +236,13 @@ select:not([multiple]):where(:hover:not(:disabled)) {
 }
 
 select[multiple] {
-  padding: 4px;
+  padding: var(--space-1);
   background: var(--panel);
 }
 
 select[multiple] option {
   padding: 5px 7px;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
 }
 
 select[multiple] option:checked {
@@ -257,7 +257,7 @@ select[multiple] option:checked {
     gap: var(--space-2);
     align-items: center;
     justify-content: space-between;
-    padding-right: 8px;
+    padding-right: var(--space-2);
     vertical-align: middle;
     cursor: pointer;
     appearance: base-select;
@@ -310,7 +310,7 @@ select[multiple] option:checked {
     color: var(--ink);
     background: var(--modal);
     border: 1px solid var(--line);
-    border-radius: 11px;
+    border-radius: var(--radius-panel-compact);
     box-shadow: var(--shadow-lg);
     opacity: 0;
     transform: translateY(-5px) scale(0.98);
@@ -386,7 +386,7 @@ select[multiple] option:checked {
 
   select optgroup {
     padding: 10px 10px 4px;
-    font-size: 11px;
+    font-size: var(--font-caption);
     font-weight: 700;
     letter-spacing: 0.06em;
     color: var(--hint);
@@ -445,7 +445,7 @@ details[open] > summary::after {
 }
 
 summary:focus-visible {
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   outline: 2px solid var(--focus);
   outline-offset: 3px;
 }
@@ -648,13 +648,13 @@ section form label {
 }
 
 .box h3 {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .banner {
   position: relative;
-  padding: 24px;
-  margin-bottom: 16px;
+  padding: var(--space-6);
+  margin-bottom: var(--space-4);
   overflow: hidden;
   background:
     radial-gradient(
@@ -664,7 +664,7 @@ section form label {
     ),
     var(--panel);
   border: 1px solid var(--line-soft);
-  border-radius: 14px;
+  border-radius: var(--radius-xl);
   box-shadow: var(--shadow-sm);
 }
 
@@ -697,10 +697,10 @@ aside nav button svg {
 .banner svg {
   width: 36px;
   height: var(--control-size);
-  padding: 8px;
+  padding: var(--space-2);
   color: #fff;
   background: linear-gradient(135deg, #6366f1, #4f46e5);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 .banner h2 {
@@ -738,7 +738,7 @@ aside nav button svg {
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--space-1);
 }
 
 .languageSwitch {
@@ -753,7 +753,7 @@ aside nav button svg {
   cursor: default;
   background: var(--panel-2);
   border: 1px solid var(--line-soft);
-  border-radius: 9px;
+  border-radius: var(--radius-md);
 }
 
 .languageSwitch > svg {
@@ -769,13 +769,13 @@ aside nav button svg {
   height: 26px;
   padding: 0 5px;
   margin: 0;
-  font-size: 10.5px;
+  font-size: var(--font-caption-small);
   font-weight: 700;
   letter-spacing: 0.03em;
   color: var(--hint);
   background: transparent;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-compact);
 }
 
 .languageOption:hover:enabled {
@@ -818,7 +818,7 @@ section form.box {
 
 section form h1 {
   margin: 0 0 24px;
-  font-size: 20px;
+  font-size: var(--font-heading);
   font-weight: 600;
   letter-spacing: -0.03em;
   text-align: center;
@@ -839,7 +839,7 @@ section form button[type="submit"]:hover:enabled {
 
 section form [role="alert"] {
   margin-top: 10px;
-  font-size: 12.5px;
+  font-size: var(--font-label);
 }
 
 .shell {
@@ -890,7 +890,7 @@ section form .brandLogo {
   gap: 10px;
   min-width: 0;
   padding: 7px 8px;
-  margin-bottom: 4px;
+  margin-bottom: var(--space-1);
 }
 
 .workspaceIcon {
@@ -923,7 +923,7 @@ section form .brandLogo {
 
 .workspace small {
   display: block;
-  font-size: 11px;
+  font-size: var(--font-caption);
   color: var(--hint);
 }
 
@@ -935,8 +935,8 @@ section form .brandLogo {
 .projectPicker span {
   display: block;
   padding: 0 8px;
-  margin-bottom: 4px;
-  font-size: 10.5px;
+  margin-bottom: var(--space-1);
+  font-size: var(--font-caption-small);
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--hint);
@@ -947,7 +947,7 @@ section form .brandLogo {
   height: 34px;
   padding: 5px 28px 5px 10px;
   margin: 0;
-  font-size: 12.5px;
+  font-size: var(--font-label);
   font-weight: 500;
   background-color: transparent;
   border-color: var(--control-border);
@@ -956,7 +956,7 @@ section form .brandLogo {
 
 @supports (appearance: base-select) {
   .projectPicker select {
-    padding-right: 8px;
+    padding-right: var(--space-2);
   }
 }
 
@@ -970,7 +970,7 @@ aside nav {
 .navLabel {
   display: block;
   padding: 14px 8px 5px;
-  font-size: 10.5px;
+  font-size: var(--font-caption-small);
   font-weight: 700;
   letter-spacing: 0.08em;
   color: var(--hint);
@@ -1012,7 +1012,7 @@ aside nav button[aria-current="true"] {
 .userChip b {
   display: block;
   overflow: hidden;
-  font-size: 12.5px;
+  font-size: var(--font-label);
   font-weight: 600;
   line-height: 1.3;
   color: var(--ink);
@@ -1023,7 +1023,7 @@ aside nav button[aria-current="true"] {
 .userChip small {
   display: block;
   overflow: hidden;
-  font-size: 11px;
+  font-size: var(--font-caption);
   line-height: 1.35;
   color: var(--hint);
   text-overflow: ellipsis;
@@ -1070,7 +1070,7 @@ article > header {
   align-items: center;
   height: 48px;
   padding: 0 24px;
-  font-size: 12.5px;
+  font-size: var(--font-label);
   color: var(--hint);
   background: var(--bg);
   border-bottom: 1px solid var(--line-soft);
@@ -1085,12 +1085,12 @@ article > header {
 
 .content h1 {
   margin: 6px 0 22px;
-  font-size: 28px;
+  font-size: var(--font-display);
   letter-spacing: -0.04em;
 }
 
 .content .box form {
-  margin-top: 4px;
+  margin-top: var(--space-1);
 }
 
 .content .box .row button {
@@ -1104,7 +1104,7 @@ article > header {
   width: 24px;
   height: 24px;
   margin-left: auto;
-  font-size: 9.5px;
+  font-size: var(--font-micro);
   font-weight: 700;
   color: #3730a3;
   background: linear-gradient(135deg, #e0e7ff, #c7d2fe);
@@ -1129,7 +1129,7 @@ article > header {
   width: 28px;
   height: 28px;
   margin: 0;
-  font-size: 10px;
+  font-size: var(--font-badge);
 }
 
 .skip {
@@ -1202,7 +1202,7 @@ article > header {
 
   aside nav {
     flex-flow: row nowrap;
-    gap: 4px;
+    gap: var(--space-1);
     width: 100%;
     margin: 0;
     padding-bottom: 2px;
@@ -1258,7 +1258,7 @@ article > header {
   }
 
   .content h1 {
-    font-size: 23px;
+    font-size: var(--font-title-compact);
   }
 
   .pair {
@@ -1303,7 +1303,7 @@ article > header {
   color: var(--ink-soft);
 }
 .dashboard-link strong {
-  font-size: 20px;
+  font-size: var(--font-heading);
 }
 .dashboard-link span:last-child {
   margin-top: auto;
@@ -1312,7 +1312,7 @@ article > header {
 }
 .deadlines h2,
 .account-heading {
-  font-size: 16px;
+  font-size: var(--font-input);
   margin: 0;
 }
 .account-heading {
@@ -1328,7 +1328,7 @@ article > header {
   align-items: baseline;
   flex-wrap: wrap;
   gap: 6px 12px;
-  padding-top: 12px;
+  padding-top: var(--space-3);
   overflow-wrap: anywhere;
 }
 .deadlines .deadline-title {

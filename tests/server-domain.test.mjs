@@ -42,3 +42,20 @@ test("password storage retains its salt and digest format", async () => {
   assert.equal(await verifyPassword("other phrase", encoded), false);
   assert.equal(await verifyPassword(password), false);
 });
+
+import { sessionDevice } from "../apps/server/sessionDevice.ts";
+
+test("device hints use broad product names and ignore unknown agents", () => {
+  assert.equal(sessionDevice(), null);
+  assert.equal(sessionDevice("custom-device-private"), null);
+  assert.equal(
+    sessionDevice("Windows Chrome/120 Safari/500 Edg/120"),
+    "Edge · Windows",
+  );
+  assert.equal(sessionDevice("iPhone FxiOS/100 Safari/500"), "Firefox · iOS");
+  assert.equal(
+    sessionDevice("Macintosh Version/17 Safari/600"),
+    "Safari · macOS",
+  );
+  assert.equal(sessionDevice("Linux Android Chrome/100"), "Chrome · Android");
+});

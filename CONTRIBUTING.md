@@ -69,6 +69,7 @@ pnpm build
 pnpm test:coverage
 pnpm exec playwright install --with-deps chromium firefox webkit
 pnpm test:regression
+pnpm test:interface
 pnpm test:scale
 pnpm test:baseline
 sh tests/browser-isolated.sh

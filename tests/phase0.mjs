@@ -397,4 +397,75 @@ test("invitation scope and manual copy fallback", async (t) => {
     await page.evaluate(() => window.getSelection().toString()),
     "https://filo.test/invite/example",
   );
+  await page.evaluate(() =>
+    Object.defineProperty(navigator, "clipboard", {
+      value: {
+        writeText: async (value) => {
+          window.copiedLink = value;
+        },
+      },
+    }),
+  );
+  await page.getByRole("button", { name: "Copy link" }).press("Enter");
+  await page.getByText("Link copied", { exact: true }).waitFor();
+  assert.equal(
+    await page.evaluate(() => window.copiedLink),
+    "https://filo.test/invite/example",
+  );
+  await role.selectOption("Member");
+  assert.equal(await page.getByText("Link copied").count(), 0);
+});
+
+test("session actions describe the device, support older sessions and refresh after revocation", async (t) => {
+  const page = await board(t, fixture().data);
+  const expires = "2027-01-08T11:00:00Z";
+  const current = {
+    id: crypto.randomUUID(),
+    current: true,
+    device: "Safari · macOS",
+    signedInAt: "2027-01-01T11:00:00Z",
+    expires,
+  };
+  const other = { id: crypto.randomUUID(), current: false, expires };
+  let command;
+  await page.route("**/sessions", (route) => {
+    if (route.request().method() === "POST") {
+      command = route.request().postDataJSON();
+      return route.fulfill({ json: { logout: false } });
+    }
+    return route.fulfill({ json: command ? [current] : [current, other] });
+  });
+  await page.locator(".userChip").click();
+  await page.getByText("Profile and security", { exact: true }).click();
+  await page.getByText("Sessions and password", { exact: true }).click();
+  const controls = page.locator("button[aria-describedby^=session-info]");
+  await controls.first().waitFor();
+  assert.equal(await controls.count(), 2);
+  assert.match(await page.locator("#session-info-0").innerText(), /Signed in/);
+  assert.doesNotMatch(
+    await page.locator("#session-info-1").innerText(),
+    /Signed in|Invalid Date/,
+  );
+  const ax = await page.context().newCDPSession(page);
+  const { nodes } = await ax.send("Accessibility.getFullAXTree");
+  assert.ok(
+    nodes.some(
+      (n) =>
+        n.role.value === "button" &&
+        n.name?.value === "Sign out" &&
+        /This session.*Safari · macOS.*Signed in/.test(n.description?.value),
+    ),
+  );
+  await ax.detach();
+  await controls.nth(1).press("Enter");
+  await controls.nth(1).waitFor({ state: "detached" });
+  assert.deepEqual(command, { action: "revoke", id: other.id });
+  await page.locator("aside .languageOption").filter({ hasText: "IT" }).click();
+  await page.getByText(/Accesso effettuato il/).waitFor();
+  await page.setViewportSize({ width: 320, height: 800 });
+  assert.ok(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth + 1,
+    ),
+  );
 });

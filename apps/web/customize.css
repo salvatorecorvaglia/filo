@@ -83,11 +83,11 @@
 }
 
 .custom > .line {
-  margin-bottom: 12px;
+  margin-bottom: var(--space-3);
 }
 
 .custom .entry {
-  padding: 16px;
+  padding: var(--space-4);
   margin: 12px 0;
   background: var(--panel);
   border: 1px solid var(--line-soft);
@@ -111,10 +111,10 @@
 .custom .pair,
 .custom details {
   padding: 10px 12px;
-  margin-top: 12px;
+  margin-top: var(--space-3);
   background: var(--lane);
   border: 1px solid var(--line-soft);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
 }
 
 :is(.custom, dialog) input[type="checkbox"] {

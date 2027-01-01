@@ -297,6 +297,7 @@ const it = {
     createProject: "Crea progetto",
   },
   sessions: {
+    signedIn: "Accesso effettuato il {{date}}",
     summary: "Sessioni e password",
     thisSession: "Questa sessione",
     otherSession: "Altra sessione",

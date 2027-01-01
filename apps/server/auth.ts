@@ -12,6 +12,7 @@ import { fail } from "./errors.ts";
 import { registerInvitations } from "./invitations.ts";
 import { encodePassword, verifyPassword } from "./password.ts";
 import { audit } from "./security.ts";
+import { sessionDevice } from "./sessionDevice.ts";
 import { registerSessions } from "./sessions.ts";
 
 export function registerAuth(
@@ -92,7 +93,7 @@ export function registerAuth(
           await tx`insert into memberships values(${id},${project},${role === "Admin" ? "Lead" : role})`;
         }
 
-        await tx`insert into sessions(token,account) values(${digest(token)},${id})`;
+        await tx`insert into sessions(token,account,device) values(${digest(token)},${id},${sessionDevice(req.headers["user-agent"])})`;
       });
       res.setCookie("sid", token, {
         httpOnly: true,
