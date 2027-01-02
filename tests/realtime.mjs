@@ -60,8 +60,12 @@ test("slow snapshots make progress during refresh bursts and reconnect after a d
     await until(() => requests.at(-1).request().url().includes("/B?"));
     await requests.at(-1).fulfill({ json: data });
     await page.getByRole("heading", { name: "Project B" }).waitFor();
+    const open = page.locator(".dashboard-link strong").first();
+    await open.waitFor();
+    assert.equal(await open.innerText(), "1");
     await old.fulfill({ json: { ...data, tasks: [] } }).catch(() => {});
-    assert.equal(await page.locator(".details").count(), 1);
+    assert.equal(await page.locator("dialog").count(), 0);
+    assert.equal(await open.innerText(), "1");
   } finally {
     await browser.close();
   }

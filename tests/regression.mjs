@@ -70,9 +70,13 @@ try {
     await nav("Board").click();
     await a.getByText("No tasks match these filters.").waitFor();
     await a.getByLabel("Current project").selectOption("B");
+    await a.getByRole("heading", { name: "Project B" }).waitFor();
+    await nav("Board").click();
     await a.locator(".details").waitFor();
     assert.equal(await search.inputValue(), "");
     await a.getByLabel("Current project").selectOption("A");
+    await a.getByRole("heading", { name: "Project A" }).waitFor();
+    await nav("Board").click();
     await a.getByText("Clear filters").click();
     await a.locator(".details").waitFor();
     assert.equal(await a.evaluate(() => performance.timeOrigin), origin);
@@ -128,28 +132,38 @@ try {
     await a.locator("[name=title]").fill("Local changes");
     const comment = a.locator("[name=text]");
     await comment.fill("Not posted");
-    let prompt;
-    a.once("dialog", async (d) => {
-      prompt = d.message();
-      await d.dismiss();
-    });
     await a.getByText("Save changes").click();
-    assert.match(prompt, /unsent comment/);
+    const confirm = a.locator(".confirmDialog");
+    assert.match(await confirm.innerText(), /unsent comment/);
+    const box = await confirm.boundingBox();
+    assert.ok(box && box.height < 300, "confirmation should hug its content");
+    await confirm.getByRole("button", { name: "Cancel", exact: true }).click();
+    await confirm.waitFor({ state: "detached" });
     assert.equal(await comment.inputValue(), "Not posted");
     assert.equal(await a.locator("[name=title]").inputValue(), "Local changes");
-    a.once("dialog", (d) => d.accept());
     await a.keyboard.press("Escape");
+    await a
+      .locator(".confirmDialog")
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .click();
     await a.locator("dialog").waitFor({ state: "detached" });
   });
   await test("Escape preserves drafts on cancel and restores focus on discard", async () => {
     const card = a.locator(".details");
     await card.press("Enter");
     await a.locator("[name=title]").fill("Draft");
-    a.once("dialog", (d) => d.dismiss());
     await a.keyboard.press("Escape");
+    await a
+      .locator(".confirmDialog")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
+    await a.locator(".confirmDialog").waitFor({ state: "detached" });
     assert.equal(await a.locator("[name=title]").inputValue(), "Draft");
-    a.once("dialog", (d) => d.accept());
     await a.keyboard.press("Escape");
+    await a
+      .locator(".confirmDialog")
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .click();
     await a.locator("dialog").waitFor({ state: "detached" });
     assert.ok(await card.evaluate((el) => document.activeElement === el));
   });
@@ -157,8 +171,11 @@ try {
     await a.locator(".details").click();
     await a.locator("[name=title]").fill("");
     const post = a.waitForRequest((r) => r.method() === "POST");
-    a.once("dialog", (d) => d.accept());
     await a.locator("dialog").getByText("Archive", { exact: true }).click();
+    await a
+      .locator(".confirmDialog")
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .click();
     assert.deepEqual((await post).postDataJSON().fields, { archived: true });
     await a.locator("dialog").waitFor({ state: "detached" });
   });
@@ -167,12 +184,18 @@ try {
     await nav("Customize").click();
     const name = a.locator(".custom [aria-label=Name]").first();
     await name.fill("Local edit");
-    a.once("dialog", (d) => d.dismiss());
     await a.getByLabel("Current project").selectOption("B");
+    await a
+      .locator(".confirmDialog")
+      .getByRole("button", { name: "Cancel", exact: true })
+      .click();
     assert.equal(await a.getByLabel("Current project").inputValue(), "A");
     assert.equal(await name.inputValue(), "Local edit");
-    a.once("dialog", (d) => d.accept());
     await nav("Board").click();
+    await a
+      .locator(".confirmDialog")
+      .getByRole("button", { name: "Discard changes", exact: true })
+      .click();
     await a.locator(".details").waitFor();
   });
   await test("BUG-04 settings cannot change during a delayed save", async () => {
@@ -205,8 +228,11 @@ try {
     });
     const role = a.getByLabel("Access role", { exact: true }).first();
     await role.selectOption("Admin");
-    a.once("dialog", (dialog) => dialog.accept());
     await role.locator("xpath=ancestor::form").locator("button").click();
+    await a
+      .locator(".confirmDialog")
+      .getByRole("button", { name: "Create link", exact: true })
+      .click();
     const result = a.locator("input[readonly]").first();
     await result.waitFor();
     assert.equal(await result.inputValue(), link);
@@ -237,6 +263,8 @@ try {
     await form.waitFor();
     assert.equal(await form.getByText(/Added to/).count(), 0);
     await a.getByLabel("Current project").selectOption("A");
+    await a.getByRole("heading", { name: "Project A" }).waitFor();
+    await nav("Board").click();
     await a.locator(".details").waitFor();
   });
   await test("List caps bulk assignment and displays one empty state", async () => {

@@ -2,9 +2,10 @@ import { Moon, PanelLeft, Search, Sun } from "lucide-react";
 import { lazy, Suspense, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { useTranslation } from "react-i18next";
+import packageJson from "../../package.json" with { type: "json" };
 import { authResponse } from "../../packages/contracts/api.ts";
 import { api, errorMessage, notifySessionChange } from "./api.ts";
-import { canDiscard } from "./Dialog.tsx";
+import { useConfirm } from "./Dialog.tsx";
 import { ProfileActions } from "./ProfileActions.tsx";
 import { local, rememberProject } from "./storage.ts";
 import { useWorkspaceSession } from "./useWorkspaceSession.ts";
@@ -34,6 +35,7 @@ function systemDark() {
 }
 function App() {
   const { t } = useTranslation();
+  const { confirmDiscard, dialog: confirmDialog } = useConfirm();
   const { session, project, selectProject, Board, startupError, retry } =
     useWorkspaceSession();
   const [error, warn] = useState("");
@@ -126,8 +128,8 @@ function App() {
     }
   }
   const alert = error && <p role="alert">{error}</p>;
-  function openPage(title: string) {
-    if (page !== title && canDiscard(dirty)) {
+  async function openPage(title: string) {
+    if (page !== title && (await confirmDiscard(dirty))) {
       markDirty(false);
       navigate(title);
     }
@@ -193,14 +195,19 @@ function App() {
                 aria-label={t("auth.currentProject")}
                 disabled={busy}
                 value={project.id}
-                onChange={(e) => {
-                  if (!canDiscard(dirty)) return;
+                onChange={async (e) => {
+                  const select = e.currentTarget;
+                  const next = select.value;
+                  if (!(await confirmDiscard(dirty))) {
+                    select.value = project.id;
+                    return;
+                  }
                   markDirty(false);
                   warn("");
 
-                  rememberProject(e.target.value);
-                  selectProject(e.target.value);
-                  navigate("Board");
+                  rememberProject(next);
+                  selectProject(next);
+                  navigate("Overview");
                 }}
               >
                 {session.projects.map((p) => (
@@ -232,13 +239,14 @@ function App() {
                 user={user}
                 busy={busy}
                 account={() => openPage("Account")}
-                logout={() => {
-                  if (canDiscard(dirty)) void submit("auth/logout");
+                logout={async () => {
+                  if (await confirmDiscard(dirty)) await submit("auth/logout");
                 }}
               />
               <div className="sidebarActions">
                 <LanguageSwitch />
                 {theme}
+                <span className="appVersion">v{packageJson.version}</span>
               </div>
             </div>
           </aside>
@@ -331,6 +339,7 @@ function App() {
           </article>
         </div>
       )}
+      {confirmDialog}
       <SessionRecovery previous={session} />
     </main>
   );

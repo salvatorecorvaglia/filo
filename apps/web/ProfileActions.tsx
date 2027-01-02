@@ -1,4 +1,4 @@
-import { ChevronUp, LogOut } from "lucide-react";
+import { ChevronUp, LogOut, UserRound } from "lucide-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Session } from "../../packages/contracts/api.ts";
@@ -61,6 +61,7 @@ export function ProfileActions({
               account();
             }}
           >
+            <UserRound />
             {t("ui.account")}
           </button>
           <button

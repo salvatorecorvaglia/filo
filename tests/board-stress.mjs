@@ -69,7 +69,9 @@ try {
   for (let i = 0; i < 16; i++) {
     const id = i % 2 ? "A" : "B";
     await picker.selectOption(id);
-    await page.locator("h1", { hasText: `Project ${id}` }).waitFor();
+    await page.locator(".banner h2", { hasText: `Project ${id}` }).waitFor();
+    await page.locator(".dashboard-link").first().click();
+    await page.locator(".details").first().waitFor();
     await page.locator(".details").first().press("Enter");
     await page.locator("dialog").waitFor();
     await page.keyboard.press("Escape");

@@ -129,6 +129,7 @@ kbd {
       .projectPicker,
       .navLabel,
       .languageSwitch,
+      .appVersion,
       .profile-text,
       .userChip > svg,
       .command-launch span,
@@ -359,5 +360,102 @@ dialog .task-actions label.create-another {
   .welcome-tip p span,
   .quick-create kbd {
     display: none;
+  }
+}
+.confirmDialog {
+  position: fixed;
+  inset: 0;
+  width: min(440px, calc(100% - 32px));
+  max-width: none;
+  height: fit-content;
+  max-height: min(88vh, 900px);
+  padding: 24px;
+  margin: auto;
+  overflow-y: auto;
+  color: var(--ink);
+  background: var(--modal);
+  border: 1px solid var(--line-soft);
+  border-radius: var(--radius-xl);
+  box-shadow: var(--shadow-lg);
+}
+.confirmDialog::backdrop {
+  background: rgba(0, 0, 0, 0.4);
+  backdrop-filter: blur(2px);
+}
+.confirmHeader {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+.confirmIcon {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  color: var(--accent-ink);
+  background: var(--accent-soft);
+  border-radius: 50%;
+}
+.confirmIcon[data-tone="danger"] {
+  color: var(--warn);
+  background: color-mix(in srgb, var(--warn) 14%, transparent);
+}
+.confirmIcon svg {
+  width: 20px;
+  height: 20px;
+}
+.confirmHeader h2 {
+  margin: 0;
+  font-size: var(--font-subtitle);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.confirmHeader p {
+  margin: 6px 0 0;
+  font-size: var(--font-control);
+  line-height: 1.5;
+  color: var(--hint);
+}
+.confirmActions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 22px;
+}
+.confirmDialog .confirmActions button {
+  width: auto;
+  min-width: 96px;
+  height: var(--control-size);
+  padding: 0 14px;
+  margin: 0;
+  font-size: var(--font-control);
+  font-weight: 600;
+}
+.confirmActions button.primary {
+  color: var(--primary-ink);
+  background: var(--primary);
+  border-color: transparent;
+}
+.confirmActions button.primary:hover:enabled {
+  background: var(--primary-hover);
+}
+.confirmActions button.danger {
+  color: var(--bg);
+  background: var(--warn);
+  border-color: transparent;
+}
+.confirmActions button.danger:hover:enabled {
+  background: color-mix(in srgb, var(--warn) 86%, var(--ink));
+}
+@media (max-width: 760px) {
+  .confirmDialog {
+    padding: 20px;
+  }
+  .confirmActions {
+    flex-direction: column-reverse;
+  }
+  .confirmDialog .confirmActions button {
+    width: 100%;
   }
 }

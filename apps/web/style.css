@@ -880,7 +880,7 @@ section form .brandLogo {
 .brandRow {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  justify-content: center;
   padding: 4px 8px 14px;
 }
 
@@ -1034,6 +1034,17 @@ aside nav button[aria-current="true"] {
   display: flex;
   align-items: center;
   gap: 2px;
+}
+
+.appVersion {
+  margin-left: auto;
+  font-size: var(--font-caption-small);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  color: var(--hint);
+  white-space: nowrap;
+  user-select: text;
 }
 
 .logout {
@@ -1233,6 +1244,10 @@ article > header {
 
   .sidebarActions {
     gap: 2px;
+  }
+
+  .appVersion {
+    display: none;
   }
 
   .logout {

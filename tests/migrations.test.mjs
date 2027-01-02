@@ -25,6 +25,7 @@ test("SQL migrations are contiguous and historical files are unchanged", async (
     "c642944844c7f253a45eba7f78350a4d3b66ab3cf1d6f992a16df21043e77620",
     "91c558e859c9664be7aea341b453f1206d94f66dcb58ea7769f87efb5abdec27",
     "208d2cabdff11a14f3374f44a67a3f07ec5c6b871529f96dc2818dc56a33cb59",
+    "a932b2b5406292a892f87fabb3aadceca1c54c9611e9f333dd6450bb4e618e00",
   ];
   for (const [i, hash] of hashes.entries())
     assert.equal(

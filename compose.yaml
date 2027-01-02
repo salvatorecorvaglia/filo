@@ -1,12 +1,3 @@
-x-node: &node
-  image: ${FILO_IMAGE:-filo-app:local}
-  read_only: true
-  security_opt: ["no-new-privileges:true"]
-  cap_drop: [ALL]
-  init: true
-  environment: &base
-    PGHOST: db
-    PGDATABASE: ${PGDATABASE:-postgres}
 services:
   db:
     image: postgres:17-alpine
@@ -22,11 +13,16 @@ services:
       interval: 2s
       retries: 30
   migrate:
-    <<: *node
+    image: ${FILO_IMAGE:-filo-app:local}
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    init: true
     pull_policy: never
     command: ["node", "apps/server/migrate.ts"]
     environment:
-      <<: *base
+      PGHOST: db
+      PGDATABASE: ${PGDATABASE:-postgres}
       PGUSER: postgres
       PGPASSWORD: ${DB_PASSWORD}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Run sh scripts/init.sh first}
@@ -34,12 +30,17 @@ services:
       db:
         condition: service_healthy
   app:
-    <<: *node
+    image: ${FILO_IMAGE:-filo-app:local}
+    read_only: true
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    init: true
     build: .
     restart: unless-stopped
     ports: ["127.0.0.1:${PORT:-3000}:3000"]
     environment:
-      <<: *base
+      PGHOST: db
+      PGDATABASE: ${PGDATABASE:-postgres}
       PGUSER: filo_runtime
       PGPASSWORD: ${APP_DB_PASSWORD}
       DB_POOL_MAX: ${DB_POOL_MAX:-10}

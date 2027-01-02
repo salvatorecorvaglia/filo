@@ -170,8 +170,11 @@ test("remote settings preserve task and WIP drafts until explicit reset", async 
   await reset.waitFor();
   assert.equal(await title.inputValue(), "Local change");
   assert.ok(await title.isDisabled());
-  page.once("dialog", (d) => d.accept());
   await reset.click();
+  await page
+    .locator(".confirmDialog")
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
   assert.equal(await title.inputValue(), "Initial");
   await page.keyboard.press("Escape");
   await page
@@ -272,13 +275,18 @@ test("project access actions require confirmation and refresh the list", async (
   await page
     .getByRole("button", { name: "Manage workspace", exact: true })
     .click();
-  await page.getByText("Manage project access", { exact: true }).click();
   const role = page.getByLabel("Project role for sam@example.org");
-  page.once("dialog", (d) => d.dismiss());
   await role.selectOption("Lead");
+  await page
+    .locator(".confirmDialog")
+    .getByRole("button", { name: "Cancel", exact: true })
+    .click();
   assert.equal(await role.inputValue(), "Member");
-  page.on("dialog", (d) => d.accept());
   await role.selectOption("Viewer");
+  await page
+    .locator(".confirmDialog")
+    .getByRole("button", { name: "Confirm", exact: true })
+    .click();
   await page.waitForFunction(
     () =>
       document.querySelector('select[aria-label*="sam@example.org"]')?.value ===
@@ -287,8 +295,16 @@ test("project access actions require confirmation and refresh the list", async (
     { timeout: 5000 },
   );
   await page.getByRole("button", { name: "Remove", exact: true }).click();
+  await page
+    .locator(".confirmDialog")
+    .getByRole("button", { name: "Remove", exact: true })
+    .click();
   await page.getByText("None", { exact: true }).waitFor();
   await page.getByRole("button", { name: "Revoke", exact: true }).click();
+  await page
+    .locator(".confirmDialog")
+    .getByRole("button", { name: "Revoke", exact: true })
+    .click();
   await page.getByText("None", { exact: true }).nth(1).waitFor();
   assert.deepEqual(changes, [
     { action: "member", previous: "Member", id, role: "Viewer" },

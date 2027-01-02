@@ -8,6 +8,7 @@ import {
   type Session,
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
+import { useConfirm } from "./Dialog.tsx";
 import { roleLabel } from "./labels.ts";
 import { ProjectAccess } from "./ProjectAccess.tsx";
 import { ProjectDashboard } from "./ProjectDashboard.tsx";
@@ -91,6 +92,7 @@ function InviteForm({
   changed: () => void;
 }) {
   const { t } = useTranslation();
+  const { ask, dialog: confirmDialog } = useConfirm();
   const [admin, setAdmin] = useState(false);
   const [grant, share] = useState<{
     link: string;
@@ -100,74 +102,85 @@ function InviteForm({
   const [busy, wait] = useState(false);
   const [error, warn] = useState("");
   return (
-    <form
-      className="box"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const role = String(new FormData(e.currentTarget).get("role"));
-        if (role === "Admin" && !window.confirm(t("access.admin"))) return;
-        wait(true);
-        share(undefined);
-        warn("");
-        try {
-          const result = invitationCreated.parse(
-            await api("invites", { project: project.id, role }),
-          );
-          share({ link: result.link, role, project: project.name });
-          changed();
-        } catch (err) {
-          warn(errorMessage(err));
-        } finally {
-          wait(false);
-        }
-      }}
-    >
-      <h3>
-        <UserPlus />
-        {t("overview.inviteTitle")}
-      </h3>
-      {t("overview.inviteHint")}
-      <div className="row">
-        <select
-          aria-label={t("overview.accessRole")}
-          name="role"
-          disabled={busy}
-          onChange={(e) => {
-            setAdmin(e.target.value === "Admin");
-            share(undefined);
-            warn("");
-          }}
-        >
-          <option value="Member">{roleLabel("Member", t)}</option>
-          <option value="Viewer">{roleLabel("Viewer", t)}</option>
-          <option value="Lead">{roleLabel("Lead", t)}</option>
-          {owner && <option value="Admin">{roleLabel("Admin", t)}</option>}
-        </select>
-        <button type="submit" disabled={busy}>
-          {t("overview.createLink")}
-        </button>
-      </div>
-      {error && <p role="alert">{error}</p>}
-      {admin && (
-        <p role="status" className="result-notice">
-          {t("common.adminScope")}
-        </p>
-      )}
-      {grant && (
-        <>
-          <label>
-            <Check /> {t("overview.invitationReady")} {grant.project} ·{" "}
-            {roleLabel(grant.role, t)}
-            <input
-              readOnly
-              value={grant.link}
-              onFocus={(e) => e.target.select()}
-            />
-          </label>
-          <CopyInvitation key={grant.link} link={grant.link} />
-        </>
-      )}
-    </form>
+    <>
+      <form
+        className="box"
+        onSubmit={async (e) => {
+          e.preventDefault();
+          const role = String(new FormData(e.currentTarget).get("role"));
+          if (
+            role === "Admin" &&
+            !(await ask({
+              message: t("access.admin"),
+              confirmLabel: t("overview.createLink"),
+              tone: "danger",
+            }))
+          )
+            return;
+          wait(true);
+          share(undefined);
+          warn("");
+          try {
+            const result = invitationCreated.parse(
+              await api("invites", { project: project.id, role }),
+            );
+            share({ link: result.link, role, project: project.name });
+            changed();
+          } catch (err) {
+            warn(errorMessage(err));
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        <h3>
+          <UserPlus />
+          {t("overview.inviteTitle")}
+        </h3>
+        {t("overview.inviteHint")}
+        <div className="row">
+          <select
+            aria-label={t("overview.accessRole")}
+            name="role"
+            disabled={busy}
+            onChange={(e) => {
+              setAdmin(e.target.value === "Admin");
+              share(undefined);
+              warn("");
+            }}
+          >
+            <option value="Member">{roleLabel("Member", t)}</option>
+            <option value="Viewer">{roleLabel("Viewer", t)}</option>
+            <option value="Lead">{roleLabel("Lead", t)}</option>
+            {owner && <option value="Admin">{roleLabel("Admin", t)}</option>}
+          </select>
+          <button type="submit" disabled={busy}>
+            {t("overview.createLink")}
+          </button>
+        </div>
+        {error && <p role="alert">{error}</p>}
+        {admin && (
+          <p role="status" className="result-notice">
+            {t("common.adminScope")}
+          </p>
+        )}
+        {grant && (
+          <>
+            <label>
+              <Check /> {t("overview.invitationReady")} {grant.project} ·{" "}
+              {roleLabel(grant.role, t)}
+              <input
+                readOnly
+                value={grant.link}
+                onFocus={(e) => e.target.select()}
+              />
+            </label>
+            <CopyInvitation key={grant.link} link={grant.link} />
+          </>
+        )}
+      </form>
+      {confirmDialog}
+    </>
   );
 }
 function CopyInvitation({ link }: { link: string }) {
@@ -305,7 +318,7 @@ export function Overview({
               {t("overview.taskPrefix")}
               <input
                 name="code"
-                placeholder="ENG"
+                placeholder="FILO"
                 pattern="[a-zA-Z][a-zA-Z0-9]{1,7}"
                 required
               />

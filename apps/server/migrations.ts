@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import type postgres from "postgres";
-export const version = 10;
+export const version = 11;
 
 function contiguous(rows: { version: number }[]) {
   return rows.every((row, index) => row.version === index + 1);

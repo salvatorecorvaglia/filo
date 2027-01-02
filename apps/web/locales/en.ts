@@ -97,7 +97,12 @@ const en = {
   },
   dialog: {
     close: "Close",
+    confirmTitle: "Confirm",
+    confirm: "Confirm",
+    cancel: "Cancel",
+    discardTitle: "Unsaved changes",
     discardUnsaved: "Discard unsaved changes?",
+    discardAction: "Discard changes",
   },
   enums: {
     status: {
@@ -282,7 +287,7 @@ const en = {
     addedTo: "Added to {{name}}",
     inviteTitle: "Invite a teammate",
     inviteHint:
-      "Create a single-use link for a new account. It expires in 48 hours.",
+      "Create a single-use link for a new account. It expires in 24 hours.",
     accessRole: "Access role",
     createLink: "Create link",
     invitationReady: "Invitation ready",
@@ -371,6 +376,8 @@ const en = {
     restore: "Restore",
     changedElsewhere: "Changed elsewhere · Load latest and discard edits",
     discardComment: "Save task changes and discard the unsent comment?",
+    discardCommentTitle: "Unsent comment",
+    discardCommentConfirm: "Save and discard",
     loadingDetails: "Loading task details…",
     activity: "Activity",
     commentAria: "Comment",

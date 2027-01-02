@@ -122,9 +122,12 @@ try {
     "#ef5350",
   );
   await scan("workflow");
-  p.once("dialog", (d) => d.accept());
   await p.locator(".userChip").click();
   await p.getByText("Profile and security", { exact: true }).click();
+  await p
+    .locator(".confirmDialog")
+    .getByRole("button", { name: "Discard changes", exact: true })
+    .click();
   await p.locator(".content .box").first().waitFor();
   await scan("account");
   for (const [name, selector] of Object.entries({

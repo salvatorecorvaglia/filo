@@ -124,8 +124,6 @@ try {
     }),
   );
   await page.getByLabel("Current project").selectOption("B");
-  await page.locator(".lanes").waitFor();
-  await navigate("Overview");
   await page.locator(".sprint-progress").waitFor();
   assert.match(
     await page.locator(".sprint-progress").innerText(),
@@ -135,8 +133,7 @@ try {
   assert.match(await page.locator(".deadlines time").innerText(), /Overdue/);
   await checkWidths();
   await page.getByLabel("Current project").selectOption("A");
-  await page.locator(".lanes").waitFor();
-  await navigate("Overview");
+  await page.getByRole("heading", { name: "Project A" }).waitFor();
   await page.locator(".deadlines time").waitFor();
   assert.equal(await page.locator(".deadline-title").innerText(), "Due first");
   assert.equal(await page.locator(".sprint-progress").count(), 0);

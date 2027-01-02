@@ -105,7 +105,12 @@ const it = {
   },
   dialog: {
     close: "Chiudi",
+    confirmTitle: "Conferma",
+    confirm: "Conferma",
+    cancel: "Annulla",
+    discardTitle: "Modifiche non salvate",
     discardUnsaved: "Scartare le modifiche non salvate?",
+    discardAction: "Scarta modifiche",
   },
   enums: {
     status: {
@@ -291,7 +296,7 @@ const it = {
     addToProject: "Aggiungi al progetto",
     addedTo: "Aggiunto a {{name}}",
     inviteTitle: "Invita un collega",
-    inviteHint: "Crea un link monouso per un nuovo account. Scade dopo 48 ore.",
+    inviteHint: "Crea un link monouso per un nuovo account. Scade dopo 24 ore.",
     accessRole: "Ruolo di accesso",
     createLink: "Crea link",
     invitationReady: "Invito pronto",
@@ -382,6 +387,8 @@ const it = {
     changedElsewhere:
       "Modificato altrove · Carica l'ultima versione e scarta le modifiche",
     discardComment: "Salvare le modifiche e scartare il commento non inviato?",
+    discardCommentTitle: "Commento non inviato",
+    discardCommentConfirm: "Salva e scarta",
     loadingDetails: "Caricamento dettagli attività…",
     activity: "Attività",
     commentAria: "Commento",
