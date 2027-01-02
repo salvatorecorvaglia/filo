@@ -37,13 +37,13 @@ export const pageGroups = [
 export function pageTranslationKey(key: string) {
   return key === "manage" ? "ui.manage" : `nav.pages.${key}`;
 }
-export function visiblePages(admin: boolean, lead: boolean) {
+export function visiblePages(manage: boolean, lead: boolean) {
   return pageGroups
     .map((group) => ({
       ...group,
       pages: group.pages.filter(
         ({ title }) =>
-          (title !== "Customize" || lead) && (title !== "Manage" || admin),
+          (title !== "Customize" || lead) && (title !== "Manage" || manage),
       ),
     }))
     .filter((group) => group.pages.length);
@@ -51,18 +51,18 @@ export function visiblePages(admin: boolean, lead: boolean) {
 export function Navigation({
   page,
   lead,
-  admin,
+  manage,
   onNavigate,
 }: {
   page: string;
   lead: boolean;
-  admin: boolean;
+  manage: boolean;
   onNavigate: (title: string) => void;
 }) {
   const { t } = useTranslation();
   return (
     <nav aria-label={t("auth.navigation")}>
-      {visiblePages(admin, lead).map(({ label, pages }) => {
+      {visiblePages(manage, lead).map(({ label, pages }) => {
         return (
           <Fragment key={label}>
             <span className="navLabel">{t(label)}</span>

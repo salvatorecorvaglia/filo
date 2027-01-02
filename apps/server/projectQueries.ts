@@ -47,6 +47,6 @@ export function projectPeople(
   return tx<{ id: string; name: string }[]>`select id,name from accounts
 where (role in ('Owner','Admin') or id in (
  select account from memberships where project=${project}
- ${purpose === "assignment" ? tx`and role!='Viewer'` : tx``}
+ ${purpose === "assignment" ? tx`and role not in ('Viewer','Commenter')` : tx``}
 )) ${Array.isArray(account) ? tx`and id=any(${account}::uuid[])` : account ? tx`and id=${account}` : tx``} order by name`;
 }

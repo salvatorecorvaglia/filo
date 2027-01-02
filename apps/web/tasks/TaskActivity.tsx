@@ -8,7 +8,7 @@ import { activityLabel, localeFor } from "../labels.ts";
 import type { HistoryPage } from "../useProjectSnapshot.ts";
 export function TaskActivity({
   num,
-  viewer,
+  canComment,
   busy,
   comment,
   setComment,
@@ -19,7 +19,7 @@ export function TaskActivity({
   pending,
 }: {
   num: number;
-  viewer: boolean;
+  canComment: boolean;
   busy: boolean;
   comment: string;
   setComment: (text: string) => void;
@@ -33,7 +33,7 @@ export function TaskActivity({
   return (
     <>
       <h3>{t("drawer.activity")}</h3>
-      {!viewer && (
+      {canComment && (
         <form
           onSubmit={async (e) => {
             e.preventDefault();

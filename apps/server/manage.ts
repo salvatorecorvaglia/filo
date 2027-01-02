@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from "fastify";
 import type postgres from "postgres";
 import { accessChange } from "../../packages/contracts/api.ts";
-import { type Authorization, admin, lockManagement } from "./access.ts";
+import { type Authorization, lockManagement } from "./access.ts";
 import { fail } from "./errors.ts";
 import { audit } from "./security.ts";
 
@@ -13,7 +13,7 @@ export function registerManagement(
 ) {
   async function manager(req: FastifyRequest) {
     const context = await auth.access(req.params, req);
-    if (!admin(context.user.role)) fail(403, "administratorRequired");
+    if (!context.manage) fail(403, "administratorRequired");
     return context;
   }
   app.get(route, async (req) => {
@@ -48,7 +48,11 @@ export function registerManagement(
           ? await tx`delete from memberships where ${match} returning account`
           : await tx`update memberships set role=${change.role} where ${match} returning account`;
       if (!changed.length) fail(409, "membershipChanged");
-      if (!change.role || change.role === "Viewer")
+      if (
+        !change.role ||
+        change.role === "Viewer" ||
+        change.role === "Commenter"
+      )
         await tx`update tasks set assignee=null,version=version+1 where project=${id} and assignee=${change.id}`;
       await audit(
         tx,

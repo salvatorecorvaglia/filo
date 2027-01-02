@@ -169,7 +169,7 @@ export function Board({
   const props = {
     data,
     busy,
-    lead: project.role === "Lead",
+    lead: project.role === "Lead" || project.role === "Manager",
     send: sendPlanning,
   };
   if (page === "Customize" && props.lead)

@@ -5,6 +5,7 @@ import {
   acknowledged,
   invitationCreated,
   projectCreated,
+  projectRole,
   type Session,
 } from "../../packages/contracts/api.ts";
 import { api, errorMessage } from "./api.ts";
@@ -65,13 +66,16 @@ function MemberForm({
       <div className="row">
         <select
           disabled={pending}
+          defaultValue="Member"
           onChange={() => confirmAdded(false)}
           name="role"
           aria-label={t("overview.projectRole")}
         >
-          <option value="Member">{roleLabel("Member", t)}</option>
-          <option value="Viewer">{roleLabel("Viewer", t)}</option>
-          <option value="Lead">{roleLabel("Lead", t)}</option>
+          {projectRole.options.map((role) => (
+            <option key={role} value={role}>
+              {roleLabel(role, t)}
+            </option>
+          ))}
         </select>
         <button disabled={pending} type="submit">
           {t("overview.addToProject")}
@@ -143,15 +147,18 @@ function InviteForm({
             aria-label={t("overview.accessRole")}
             name="role"
             disabled={busy}
+            defaultValue="Member"
             onChange={(e) => {
               setAdmin(e.target.value === "Admin");
               share(undefined);
               warn("");
             }}
           >
-            <option value="Member">{roleLabel("Member", t)}</option>
-            <option value="Viewer">{roleLabel("Viewer", t)}</option>
-            <option value="Lead">{roleLabel("Lead", t)}</option>
+            {projectRole.options.map((role) => (
+              <option key={role} value={role}>
+                {roleLabel(role, t)}
+              </option>
+            ))}
             {owner && <option value="Admin">{roleLabel("Admin", t)}</option>}
           </select>
           <button type="submit" disabled={busy}>
@@ -266,69 +273,72 @@ export function Overview({
           <Sessions />
         </>
       )}
-      {page === "Manage" && user.role !== "Member" && (
-        <>
-          <h1>
-            {t("overview.manage")} · {project.name}
-          </h1>
+      {page === "Manage" &&
+        (user.role !== "Member" || project.role === "Manager") && (
+          <>
+            <h1>
+              {t("overview.manage")} · {project.name}
+            </h1>
 
-          <InviteForm
-            changed={changed}
-            key={project.id + revoked}
-            project={project}
-            owner={user.role === "Owner"}
-          />
+            <InviteForm
+              changed={changed}
+              key={project.id + revoked}
+              project={project}
+              owner={user.role === "Owner"}
+            />
 
-          <MemberForm changed={changed} key={project.id} project={project} />
-          <ProjectAccess
-            key={project.id + revision}
-            project={project.id}
-            onRevoke={() => clear((n) => n + 1)}
-          />
+            <MemberForm changed={changed} key={project.id} project={project} />
+            <ProjectAccess
+              key={project.id + revision}
+              project={project.id}
+              onRevoke={() => clear((n) => n + 1)}
+            />
 
-          <form
-            className="box"
-            onSubmit={async (e) => {
-              e.preventDefault();
-              if (busy) return;
-              wait(true);
-              try {
-                rememberProject(
-                  projectCreated.parse(
-                    await api(
-                      "projects",
-                      Object.fromEntries(new FormData(e.currentTarget)),
-                    ),
-                  ).id,
-                );
-                location.reload();
-              } catch (err) {
-                warn(errorMessage(err));
-              } finally {
-                wait(false);
-              }
-            }}
-          >
-            <h3>{t("overview.newProject")}</h3>
-            <label>
-              {t("overview.projectName")}
-              <input name="name" required />
-            </label>
-            <label>
-              {t("overview.taskPrefix")}
-              <input
-                name="code"
-                placeholder="FILO"
-                pattern="[a-zA-Z][a-zA-Z0-9]{1,7}"
-                required
-              />
-            </label>
-            <button disabled={busy} type="submit">
-              {t("overview.createProject")}
-            </button>
-          </form>
-        </>
-      )}
+            {user.role !== "Member" && (
+              <form
+                className="box"
+                onSubmit={async (e) => {
+                  e.preventDefault();
+                  if (busy) return;
+                  wait(true);
+                  try {
+                    rememberProject(
+                      projectCreated.parse(
+                        await api(
+                          "projects",
+                          Object.fromEntries(new FormData(e.currentTarget)),
+                        ),
+                      ).id,
+                    );
+                    location.reload();
+                  } catch (err) {
+                    warn(errorMessage(err));
+                  } finally {
+                    wait(false);
+                  }
+                }}
+              >
+                <h3>{t("overview.newProject")}</h3>
+                <label>
+                  {t("overview.projectName")}
+                  <input name="name" required />
+                </label>
+                <label>
+                  {t("overview.taskPrefix")}
+                  <input
+                    name="code"
+                    placeholder="FILO"
+                    pattern="[a-zA-Z][a-zA-Z0-9]{1,7}"
+                    required
+                  />
+                </label>
+                <button disabled={busy} type="submit">
+                  {t("overview.createProject")}
+                </button>
+              </form>
+            )}
+          </>
+        )}
     </div>
   );
 }

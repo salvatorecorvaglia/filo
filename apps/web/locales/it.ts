@@ -131,7 +131,9 @@ const it = {
       owner: "Proprietario",
       admin: "Amministratore",
       lead: "Responsabile",
+      manager: "Manager di progetto",
       member: "Membro",
+      commenter: "Commentatore",
       viewer: "Osservatore",
     },
     sprintState: {
@@ -261,7 +263,7 @@ const it = {
     empty: "Nessuno",
     role: "Ruolo di {{name}}",
     change:
-      "Cambiare il ruolo di {{name}} in {{role}}? Gli osservatori perdono tutte le assegnazioni.",
+      "Cambiare il ruolo di {{name}} in {{role}}? Osservatori e commentatori perdono tutte le assegnazioni.",
     confirmRemove:
       "Rimuovere {{name}} dal progetto e annullare le assegnazioni?",
     remove: "Rimuovi",

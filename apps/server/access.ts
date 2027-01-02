@@ -5,6 +5,8 @@ import { fail } from "./errors.ts";
 export const digest = (token = "") =>
   createHash("sha256").update(token).digest("hex");
 export const admin = (role: string) => role === "Owner" || role === "Admin";
+export const projectLead = (role: string) =>
+  role === "Lead" || role === "Manager";
 
 type Account = {
   id: string;
@@ -34,6 +36,7 @@ export function authorization(db: postgres.Sql) {
     const { id } = z.object({ id: z.uuid() }).parse(params);
     const administrator = admin(user.role);
     let lead = administrator;
+    let manage = administrator;
     let role = "Lead";
     if (!administrator) {
       const [member] =
@@ -41,12 +44,21 @@ export function authorization(db: postgres.Sql) {
       if (!member || (write && member.role === "Viewer"))
         fail(403, "accessDenied");
       role = member.role;
-      lead = role === "Lead";
+      lead = projectLead(role);
+      manage = role === "Manager";
     }
     const sessionHash = digest(
       typeof token === "string" ? token : token?.cookies.sid,
     );
-    return { id, user, sessionHash, admin: administrator, lead, role };
+    return {
+      id,
+      user,
+      sessionHash,
+      admin: administrator,
+      lead,
+      manage,
+      role,
+    };
   }
 
   return { access, current };
@@ -61,11 +73,17 @@ export async function checkWriter(
   id: string,
   user: Account,
   lead = false,
+  comment = false,
 ) {
   if (admin(user.role)) return;
   const [member] =
     await tx`select role from memberships where project=${id} and account=${user.id}`;
-  if (!member || member.role === "Viewer" || (lead && member.role !== "Lead"))
+  if (
+    !member ||
+    member.role === "Viewer" ||
+    (member.role === "Commenter" && !comment) ||
+    (lead && !projectLead(member.role))
+  )
     fail(403, "accessDenied");
 }
 
@@ -90,5 +108,8 @@ export async function lockManagement(
   const [project] = await tx`select id from projects where id=${id} for update`;
   if (!project) fail(404, "projectNotFound");
   await checkSession(tx, user, hash);
-  if (!admin(user.role)) fail(403, "administratorRequired");
+  if (admin(user.role)) return;
+  const [member] =
+    await tx`select role from memberships where project=${id} and account=${user.id}`;
+  if (member?.role !== "Manager") fail(403, "administratorRequired");
 }

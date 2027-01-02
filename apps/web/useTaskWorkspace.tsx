@@ -15,7 +15,8 @@ export function useTaskWorkspace(
   const { t } = useTranslation();
   const [draft, setDraft] = useState<Task>();
   const [quick, setQuick] = useState(false);
-  const viewer = role === "Viewer";
+  const viewer = role === "Viewer" || role === "Commenter";
+  const canComment = role !== "Viewer";
   const snapshot = useProjectSnapshot(
     path,
     page,
@@ -98,6 +99,7 @@ export function useTaskWorkspace(
         quick,
         data,
         viewer,
+        canComment,
         taskIndex,
         history,
         change: changeHistory,

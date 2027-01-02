@@ -123,7 +123,9 @@ const en = {
       owner: "Owner",
       admin: "Admin",
       lead: "Lead",
+      manager: "Project manager",
       member: "Member",
+      commenter: "Commenter",
       viewer: "Viewer",
     },
     sprintState: {
@@ -251,7 +253,8 @@ const en = {
     members: "Project members",
     empty: "None",
     role: "Project role for {{name}}",
-    change: "Change {{name}} to {{role}}? Viewers lose all task assignments.",
+    change:
+      "Change {{name}} to {{role}}? Viewers and commenters lose all task assignments.",
     confirmRemove:
       "Remove {{name}} from this project and clear their task assignments?",
     remove: "Remove",

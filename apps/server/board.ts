@@ -70,8 +70,9 @@ export async function registerBoard(
     });
   });
   app.post(`${route}/members`, async (req) => {
-    const { id, user, sessionHash } = await access(req.params, req);
-    if (!admin(user.role)) fail(403, "administratorRequired");
+    const context = await access(req.params, req);
+    if (!context.manage) fail(403, "administratorRequired");
+    const { id, user, sessionHash } = context;
     const { email, role } = membership.parse(req.body);
     await db.begin(async (tx) => {
       await lockManagement(tx, id, user, sessionHash);

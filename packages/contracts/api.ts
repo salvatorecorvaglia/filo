@@ -78,7 +78,13 @@ export const sessions = z.array(
     signedInAt: z.string().nullish(),
   }),
 );
-export const projectRole = z.enum(["Lead", "Member", "Viewer"]);
+export const projectRole = z.enum([
+  "Lead",
+  "Manager",
+  "Member",
+  "Commenter",
+  "Viewer",
+]);
 export const session = z.union([
   z.object({
     org: z.string(),

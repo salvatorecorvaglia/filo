@@ -26,7 +26,7 @@ export function mutateTask(
     >`select id,counter,revision,settings,doing,review from projects where id=${id} for update`;
     if (!project) fail(404, "projectNotFound");
     await checkSession(tx, user, sessionHash);
-    await checkWriter(tx, id, user);
+    await checkWriter(tx, id, user, false, command.type === "comment");
     const operation =
       command.type === "create" || command.type === "comment"
         ? await receipt(tx, id, user.id, key, command, taskChanged)

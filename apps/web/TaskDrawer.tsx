@@ -22,6 +22,7 @@ export function TaskDrawer({
   quick,
   data,
   viewer,
+  canComment,
   taskIndex,
   history,
   change,
@@ -39,6 +40,7 @@ export function TaskDrawer({
   quick: boolean;
   data: Snapshot;
   viewer: boolean;
+  canComment: boolean;
   taskIndex: Map<number, Task>;
   history: HistoryPage;
   change: (page: HistoryPage) => void;
@@ -367,7 +369,7 @@ export function TaskDrawer({
           <TaskActivity
             num={draft.num}
             {...{
-              viewer,
+              canComment,
               busy,
               comment,
               setComment,

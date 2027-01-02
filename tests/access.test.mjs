@@ -56,6 +56,55 @@ test("queued writes recheck current project privileges after locking", async () 
     await checkWriter(null, project, { ...member, role }, true);
 });
 
+test("project managers lead and manage while commenters only comment", async () => {
+  const params = { id: randomUUID() };
+  let membership = "Manager";
+  const { access } = authorization(async ([query]) =>
+    query.includes("memberships")
+      ? [{ role: membership }]
+      : [{ role: "Member", id: "u" }],
+  );
+  const manager = await access(params, "sid", true);
+  assert.equal(manager.lead, true);
+  assert.equal(manager.manage, true);
+  membership = "Lead";
+  const lead = await access(params, "sid", true);
+  assert.equal(lead.lead, true);
+  assert.equal(lead.manage, false);
+  membership = "Commenter";
+  const commenter = await access(params, "sid", true);
+  assert.equal(commenter.lead, false);
+  assert.equal(commenter.manage, false);
+  membership = "Viewer";
+  await assert.rejects(access(params, "sid", true), { statusCode: 403 });
+
+  const member = { id: randomUUID(), role: "Member" };
+  const project = randomUUID();
+  for (const role of [
+    "Lead",
+    "Manager",
+    "Member",
+    "Commenter",
+    "Viewer",
+    null,
+  ]) {
+    const tx = async () => (role ? [{ role }] : []);
+    for (const [lead, comment] of [
+      [false, false],
+      [false, true],
+      [true, false],
+    ]) {
+      const allowed =
+        role === "Lead" ||
+        role === "Manager" ||
+        (role === "Member" && !lead) ||
+        (role === "Commenter" && comment && !lead);
+      const attempt = checkWriter(tx, project, member, lead, comment);
+      if (allowed) await attempt;
+      else await assert.rejects(attempt, { statusCode: 403 });
+    }
+  }
+});
 test("management checks the original session after locking even for admins", async () => {
   const user = { id: randomUUID(), role: "Admin" };
   for (const [active, statusCode] of [
@@ -177,4 +226,35 @@ test("authorized snapshots verify scope before returning board, detail and plann
   assert.match(queries[1], /from projects/);
   assert.equal(legacy.activity.length, 51);
   assert.equal(legacy.burn[0].remaining, 3);
+});
+
+test("management lock allows project managers and rechecks their membership", async () => {
+  const user = { id: randomUUID(), role: "Member" };
+  for (const [membership, statusCode] of [
+    ["Manager", 200],
+    ["Lead", 403],
+    ["Viewer", 403],
+    [null, 403],
+  ]) {
+    const order = [];
+    const tx = async ([query]) => {
+      if (query.includes("from projects")) {
+        order.push("lock");
+        return [{}];
+      }
+      if (query.includes("join sessions")) {
+        order.push("session");
+        return [{ role: "Member" }];
+      }
+      if (query.includes("from memberships")) {
+        order.push("membership");
+        return membership ? [{ role: membership }] : [];
+      }
+      throw Error(query);
+    };
+    const attempt = lockManagement(tx, randomUUID(), user, "hash");
+    if (statusCode === 200) await attempt;
+    else await assert.rejects(attempt, { statusCode });
+    assert.deepEqual(order, ["lock", "session", "membership"]);
+  }
 });

@@ -5,12 +5,12 @@ import { altShortcut } from "./labels.ts";
 import { pageTranslationKey, visiblePages } from "./Navigation.tsx";
 
 export function CommandPalette({
-  admin,
+  manage,
   lead,
   close,
   navigate,
 }: {
-  admin: boolean;
+  manage: boolean;
   lead: boolean;
   close: () => void;
   navigate: (page: string) => void;
@@ -18,7 +18,7 @@ export function CommandPalette({
   const { t } = useTranslation();
   const [query, search] = useState("");
   const entries: { label: string; key?: string; run: () => void }[] =
-    visiblePages(admin, lead)
+    visiblePages(manage, lead)
       .flatMap((group) => group.pages)
       .map((p) => ({
         label: t(pageTranslationKey(p.key)),

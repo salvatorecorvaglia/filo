@@ -592,3 +592,75 @@ test("profile actions support keyboard entry, focus restoration and outside dism
   await page.locator("h1").click();
   await page.locator("#profile-options").waitFor({ state: "detached" });
 });
+
+test("commenters can read and comment but cannot edit tasks", async (t) => {
+  const { session, data } = fixture();
+  session.user.role = "Member";
+  session.projects[0].role = "Commenter";
+  const page = await board(t, data, session);
+  const nav = (name) =>
+    page.locator("aside nav").getByRole("button", { name, exact: true });
+  assert.equal(await nav("Customize").count(), 0);
+  assert.equal(await nav("Manage workspace").count(), 0);
+  assert.equal(await page.getByText("New task", { exact: true }).count(), 0);
+  await page.locator(".details").click();
+  assert.ok(await page.locator("dialog input[name=title]").isDisabled());
+  assert.equal(
+    await page
+      .locator("dialog")
+      .getByRole("button", { name: "Save changes", exact: true })
+      .count(),
+    0,
+  );
+  const comment = page.locator("dialog textarea[name=text]");
+  assert.equal(await comment.isDisabled(), false);
+  await comment.fill("Looks good");
+  const post = page.waitForRequest(
+    (r) => r.method() === "POST" && r.url().includes("/api/v1/projects/A"),
+  );
+  await page
+    .locator("dialog")
+    .getByRole("button", { name: "Comment", exact: true })
+    .click();
+  assert.deepEqual((await post).postDataJSON(), {
+    type: "comment",
+    num: 1,
+    text: "Looks good",
+  });
+  await page.waitForFunction(
+    () => document.querySelector("dialog textarea[name=text]")?.value === "",
+  );
+});
+
+test("project managers can customize and manage their project without creating workspace projects", async (t) => {
+  const { session, data } = fixture();
+  session.user.role = "Member";
+  session.projects[0].role = "Manager";
+  const page = await board(t, data, session);
+  const nav = (name) =>
+    page.locator("aside nav").getByRole("button", { name, exact: true });
+  assert.equal(await nav("Customize").count(), 1);
+  assert.equal(await nav("Manage workspace").count(), 1);
+  assert.equal(await page.getByText("New task", { exact: true }).count(), 1);
+  await page.locator(".details").click();
+  assert.equal(
+    await page.locator("dialog input[name=title]").isDisabled(),
+    false,
+  );
+  await page.keyboard.press("Escape");
+  await page.locator("dialog").waitFor({ state: "detached" });
+  await nav("Customize").click();
+  await page.locator(".custom").waitFor();
+  await nav("Manage workspace").click();
+  await page.getByText("Add an existing teammate", { exact: true }).waitFor();
+  assert.equal(await page.getByText("New project", { exact: true }).count(), 0);
+  const accessRole = page.getByLabel("Access role", { exact: true });
+  assert.equal(await accessRole.locator('option[value="Admin"]').count(), 0);
+  assert.equal(await accessRole.locator('option[value="Manager"]').count(), 1);
+  assert.equal(
+    await accessRole.locator('option[value="Commenter"]').count(),
+    1,
+  );
+  assert.match(await accessRole.innerText(), /Project manager/);
+  assert.match(await accessRole.innerText(), /Commenter/);
+});

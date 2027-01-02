@@ -67,6 +67,12 @@ function App() {
     </button>
   );
   const user = session?.user;
+  const canManage =
+    !!user &&
+    !!project &&
+    (user.role !== "Member" || project.role === "Manager");
+  const canLead =
+    !!project && (project.role === "Lead" || project.role === "Manager");
   const [page, navigate] = useState("Board");
   const [collapsed, fold] = useState(
     () => local.getItem("sidebar") === "compact",
@@ -229,9 +235,9 @@ function App() {
               <kbd>{commandShortcut()}</kbd>
             </button>
             <Navigation
-              admin={user.role !== "Member"}
+              manage={canManage}
               page={page}
-              lead={project.role === "Lead"}
+              lead={canLead}
               onNavigate={openPage}
             />
             <div className="sidebarFooter">
@@ -254,8 +260,8 @@ function App() {
             {alert}
             {commands && (
               <CommandPalette
-                admin={user.role !== "Member"}
-                lead={project.role === "Lead"}
+                manage={canManage}
+                lead={canLead}
                 close={() => palette(false)}
                 navigate={openPage}
               />
