@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Dialog } from "./Dialog.tsx";
+import { altShortcut } from "./labels.ts";
 import { pageTranslationKey, visiblePages } from "./Navigation.tsx";
 
 export function CommandPalette({
@@ -28,7 +29,7 @@ export function CommandPalette({
   if (quick)
     entries.push({
       label: t("ui.quick"),
-      key: "Alt + C",
+      key: altShortcut("C"),
       run: () => quick.click(),
     });
   const create = document.getElementById("create-task");
@@ -44,7 +45,7 @@ export function CommandPalette({
   if (input)
     entries.push({
       label: t("board.searchPlaceholder"),
-      key: "Alt + /",
+      key: altShortcut("/"),
       run: () => input.focus(),
     });
   const matches = entries.filter((item) =>

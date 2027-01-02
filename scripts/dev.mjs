@@ -88,3 +88,6 @@ api.once("exit", async (code) => {
   await web.close();
 });
 web.printUrls();
+console.log(
+  "\nOpen http://127.0.0.1:5173 — use 127.0.0.1, not localhost (the dev server listens on IPv4 loopback only).\n",
+);

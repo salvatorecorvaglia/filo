@@ -10,7 +10,7 @@ import { local, rememberProject } from "./storage.ts";
 import { useWorkspaceSession } from "./useWorkspaceSession.ts";
 import "./i18n.ts";
 import { LanguageSwitch } from "./LanguageSwitch.tsx";
-import { pageLabel } from "./labels.ts";
+import { commandShortcut, pageLabel } from "./labels.ts";
 import "@fontsource-variable/inter";
 import "./style.css";
 import "./controls.css";
@@ -219,9 +219,7 @@ function App() {
             >
               <Search />
               <span>{t("ui.commands")}</span>
-              <kbd>
-                {/Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl"} K
-              </kbd>
+              <kbd>{commandShortcut()}</kbd>
             </button>
             <Navigation
               admin={user.role !== "Member"}

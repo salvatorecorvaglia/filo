@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { emptyFilters, selectTasks } from "../apps/web/board/filters.ts";
+import { altShortcut, commandShortcut } from "../apps/web/labels.ts";
 import { subscribeToProject } from "../apps/web/sync/projectConnection.ts";
 import {
   mergeDetail,
@@ -10,6 +11,16 @@ import {
 import { availableLabels } from "../apps/web/tasks/labels.ts";
 import { taskFormCommand } from "../apps/web/tasks/taskForm.ts";
 import { fixture } from "./fixture.mjs";
+
+test("shortcut labels follow the platform", () => {
+  assert.equal(altShortcut("C", "macOS"), "⌥ C");
+  assert.equal(altShortcut("C", "MacIntel"), "⌥ C");
+  assert.equal(altShortcut("C", "iOS"), "⌥ C");
+  assert.equal(altShortcut("C", "Windows"), "Alt + C");
+  assert.equal(altShortcut("C", "Linux x86_64"), "Alt + C");
+  assert.equal(commandShortcut("macOS"), "⌘ K");
+  assert.equal(commandShortcut("Linux x86_64"), "Ctrl K");
+});
 
 test("board filters combine project code, labels, sprint and layout restrictions", () => {
   const { data } = fixture();

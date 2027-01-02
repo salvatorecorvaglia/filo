@@ -11,7 +11,7 @@ pnpm dev
 
 The command initializes `.env.dev` with OpenSSL, starts PostgreSQL on 127.0.0.1:55432 in the separate `filo-dev` project, waits for readiness and applies migrations. Restart the command after changing SQL migrations or `.env.dev`.
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173). Development overrides `PUBLIC_URL` to match this origin. Vite serves the frontend with hot reload and proxies `/api/` (including WebSockets), `/health`, `/live` and `/ready` to Fastify on 127.0.0.1:3001. Node restarts Fastify when imported server files change.
+Open [http://127.0.0.1:5173](http://127.0.0.1:5173) (use `127.0.0.1`, not `localhost`). Development overrides `PUBLIC_URL` to match this origin. Vite serves the frontend with hot reload and proxies `/api/` (including WebSockets), `/health`, `/live` and `/ready` to Fastify on 127.0.0.1:3001. Node restarts Fastify when imported server files change.
 
 Development uses the separate `filo-dev-isolated-data` volume. Existing `filo-dev_data` volumes are left untouched. Export the old dev database before switching and restore it into the new volume if you need that data.
 

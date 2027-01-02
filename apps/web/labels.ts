@@ -41,6 +41,24 @@ export const sprintStateLabel = (state: string, t: TFunction) =>
 export const localeFor = (language: string) =>
   language === "en" ? "en-US" : "it-IT";
 
+type NavigatorWithUAData = Navigator & {
+  userAgentData?: { platform?: string };
+};
+
+export const platformName = () => {
+  const nav = navigator as NavigatorWithUAData;
+  return nav.userAgentData?.platform || nav.platform || "";
+};
+
+export const isApplePlatform = (platform = platformName()) =>
+  /Mac|iP(hone|ad|od)|iOS/i.test(platform);
+
+export const altShortcut = (key: string, platform = platformName()) =>
+  isApplePlatform(platform) ? `⌥ ${key}` : `Alt + ${key}`;
+
+export const commandShortcut = (platform = platformName()) =>
+  isApplePlatform(platform) ? "⌘ K" : "Ctrl K";
+
 export const activityLabel = (body: string, t: TFunction) => {
   const exact: Record<string, string> = {
     "created this task": "activity.created",

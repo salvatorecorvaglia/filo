@@ -3,7 +3,7 @@ import { type ReactNode, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Config } from "../../../packages/contracts/config.ts";
 import type { Snapshot } from "../../../packages/contracts/tasks.ts";
-import { pageLabel, sprintStateLabel } from "../labels.ts";
+import { altShortcut, pageLabel, sprintStateLabel } from "../labels.ts";
 import { PageHeader } from "../PageHeader.tsx";
 import { TaskFilters } from "../TaskFilters.tsx";
 import { emptyFilters } from "./filters.ts";
@@ -223,7 +223,7 @@ export function BoardToolbar({
             id="quick-create"
             onClick={() => startQuick(defaultStatus)}
           >
-            {t("ui.quick")} <kbd>Alt + C</kbd>
+            {t("ui.quick")} <kbd>{altShortcut("C")}</kbd>
           </button>
         )}
         {syncAlert}
