@@ -31,7 +31,7 @@ pnpm install --frozen-lockfile
 pnpm dev
 ```
 
-Open [http://127.0.0.1:5173](http://127.0.0.1:5173) and follow the setup steps above using the setup key from `.env.dev`. Vite reloads the frontend and proxies API and WebSocket requests to Fastify. The development database has its own persistent volume.
+Open [http://localhost:5173](http://localhost:5173) and follow the setup steps above using the setup key from `.env.dev`. Vite reloads the frontend and proxies API and WebSocket requests to Fastify. The development database has its own persistent volume.
 
 ---
 
